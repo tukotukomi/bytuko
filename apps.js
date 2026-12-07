@@ -2,7 +2,8 @@
 // gets the big hero card. Card text stays short on purpose: anything
 // longer belongs in `about`, which only shows in the detail sheet.
 // `focus` (optional) is the CSS object-position used when a tall card
-// crops a wide screenshot.
+// crops a wide screenshot. `wide: true` makes a card span the full row
+// like the first one.
 window.APPS = [
   {
     id: "farm-hop",
@@ -21,6 +22,25 @@ window.APPS = [
     about: [
       "Help Betty Lou and friends hop across farm roads, pastures and creeks before the sun sets.",
       "Pick sunflowers on the way, then spend them growing the farm and the Fish Pond back home. Friends can join a Co-Op Hop or jam along from their phones."
+    ]
+  },
+  {
+    id: "hearth-and-highlands",
+    name: "Hearth & Highlands",
+    tagline: "Build, trade and settle the Isles.",
+    eyebrow: "New game",
+    category: "Board game",
+    url: "https://tuckermills.com/highlands/",
+    domain: "tuckermills.com/highlands",
+    action: "Play",
+    icon: "media/highlands-icon.png",
+    image: "media/highlands.jpg",
+    wide: true,
+    accent: "#d9b44a",
+    facts: ["Free", "2–4 players", "Phones + TV"],
+    about: [
+      "A hex-island trading and building game set in the Highlands and the Isles. Gather timber, turf, wool, oats and stone, then build crofts and roads and trade with friends.",
+      "Everyone plays on their own phone, or put the board on a TV and use phones as your hands. Pick a Farm Hop character, wear your own tartan, and play to an original pipe tune."
     ]
   },
   {

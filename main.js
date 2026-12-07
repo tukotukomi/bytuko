@@ -64,7 +64,7 @@
   // ---- cards ----
   var cards = document.getElementById("cards");
   apps.forEach(function (app, i) {
-    var card = el("article", "card" + (i === 0 ? " hero" : ""));
+    var card = el("article", "card" + (i === 0 || app.wide ? " hero" : ""));
     card.style.setProperty("--accent", app.accent);
 
     var m = el("div", "card-media");
