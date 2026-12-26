@@ -90,7 +90,7 @@ export const music = {
     else if (k === 'bump') { tone('sine', 150, t, 0.28, 0.6, fx, { to: 45 }); hit(t, 0.12, 0.3, 'lowpass', 900, fx); tone('triangle', 420, t + 0.05, 0.3, 0.14, fx, { to: 190 }); }
     else if (k === 'gulp') { tone('sine', 420, t, 0.8, 0.45, fx, { to: 40 }); tone('sine', 70, t + 0.95, 0.25, 0.4, fx, { to: 380 }); }
     else if (k === 'charge') { hit(t, 1.1, 0.12 + 0.2 * x, 'bandpass', 900, fx); tone('sawtooth', 110, t, 1, 0.05 + 0.06 * x, fx, { a: 0.02, to: 420 + 300 * x, cut: 1400 }); c.slice(1).forEach((p, i) => tone('triangle', hz(p + 12), t + i * 0.05, 0.35, 0.12, fx)); }
-    else if (k === 'ollie') { hit(t, 0.05, 0.34, 'bandpass', 1900, fx); tone('triangle', 190 + 60 * x, t, 0.12, 0.3, fx, { to: 120 }); tone('sine', 300, t + 0.02, 0.24 + 0.22 * x, 0.12 + 0.12 * x, fx, { to: 720 + 700 * x }); if (x >= 1) c.slice(1).forEach((p, i) => bell(p + 24, t + 0.05 + i * 0.045, 0.09)); }
+    else if (k === 'trick-ollie') { hit(t, 0.05, 0.34, 'bandpass', 1900, fx); tone('triangle', 190 + 60 * x, t, 0.12, 0.3, fx, { to: 120 }); tone('sine', 300, t + 0.02, 0.24 + 0.22 * x, 0.12 + 0.12 * x, fx, { to: 720 + 700 * x }); if (x >= 1) c.slice(1).forEach((p, i) => bell(p + 24, t + 0.05 + i * 0.045, 0.09)); }
     else if (k === 'wind') { tone('triangle', hz(c[x] + 12), t, 0.2, 0.13, fx); if (x === 4) c.slice(1).forEach((p, i) => bell(p + 12, t + i * 0.03, 0.1)); }
     else if (k === 'boing') { tone('sine', 170, t, 0.42, 0.4, fx, { to: 760 }); tone('sine', 340, t + 0.05, 0.3, 0.14, fx, { to: 1250 }); c.slice(2).forEach((p, i) => bell(p + 12, t + 0.06 + i * 0.05, 0.08)); }
     else if (k === 'flow') { hit(t, 0.8, 0.13, 'bandpass', 1500, fx); c.slice(1).forEach((p, i) => tone('sine', hz(p + 12), t + i * 0.06, 0.35, 0.09, fx)); }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import { WORLDS } from './worlds.js';
+import { TRICKS } from './tricks.js';
 import { t, apply, next as nextLang } from './lang.js';
 import { music } from './music.js';
 
@@ -14,17 +15,18 @@ const FAR = 1000;                 // light years to the next galaxy, from any of
 let GOAL = 400, LY = 2.5, NEED = [0, 60, 170];      // energy that gets you there, light years per energy, and energy before each size of planet (see worlds.js)
 const PAY = [10, 18, 32], RADIUS = [1.15, 1.75, 2.5];
 const RIBBON = 0.95;              // how strongly the thumb ribbon steers, against the keys at 1
-const CHARGE = 2;                 // seconds of holding for a full-power ollie
 const GRAV = 17, WALL = M.HALF - 0.9, POWER_AT = 2500;
 const COLORS = [0xffd24a, 0xff7fb8, 0x6cc8ff];
 
 // ---------- saved progress ----------
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500], ['ollie', 12]];
+const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500], ['trick-ollie', 12]];
 const BEST_OF = new Set(['chain']);   // these keep the best single go; the rest add up through the day
 // w: each galaxy's slope level, pickups to spend and best warp. at: the one you were last in. open: how many you can visit.
 let save = { best: 0, bank: 0, powers: 0, next: 0, runs: 0, day: '', quests: [], w: null, at: 0, open: 1 };
 try { Object.assign(save, JSON.parse(localStorage.getItem('cs-save'))); } catch { /* first visit */ }
+save.tricks ||= {};                                                 // by id: { n: times landed in play, open: unlocked }
+if (save.ollies) { save.tricks['trick-ollie'] = { n: save.ollies }; } delete save.ollies; for (const q of save.quests || []) for (const f in q) if (q[f] === 'ollie') q[f] = 'trick-ollie';
 if (!Array.isArray(save.w)) { save.w = [{ level: save.level || 1, dust: save.dust || [0, 0, 0], best: save.best || 0, runs: save.runs || 0 }]; if (save.best >= FAR) save.open = 2; }   // from when there was one galaxy
 WORLDS.forEach((_, i) => { save.w[i] = { level: 1, dust: [0, 0, 0], best: 0, runs: 0, ...save.w[i] }; });
 save.open = clamp(save.open | 0, 1, WORLDS.length); save.at = clamp(save.at | 0, 0, save.open - 1);
@@ -234,14 +236,17 @@ function bump(o, big) {
   pop(t(big ? 'bump' : 'rock')); music.sfx('bump');
 }
 function bounce(o) {
-  const k = spend(); o.sq = 1; o.cd = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = 9 + (k === null ? 0 : lerp(2.5, 8, k)); if (k !== null) popped(k); P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
+  const k = spend(); o.sq = 1; o.cd = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = 9 + (k === null ? 0 : lift('jelly', k)); if (k !== null) popped(k); P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
   M.place(_v, o.u, o.d, 1.6); burst(_v, JELLY[o.c], 12, 7, 0.32); music.air(true); music.sfx('boing'); buzz(20);
 }
 // ---------- the ollie ----------
 // Double tap for a small one; hold the second tap to wind up a bigger one. A wound-up ollie is
 // spent by letting go, or by itself off the lip of a ramp or the top of a jelly.
+let trick = 'trick-ollie';                                           // the one the double tap does
+const knows = id => !!(TRICKS[id].free || save.tricks[id]?.open), done = id => save.tricks[id]?.n || 0;
+const lift = (from, k) => lerp(...TRICKS[trick][from], k);
 let ch = null;                                                       // what is holding it, for how long, and how many quarters have sounded
-const wound = () => ch ? clamp((ch.t - 0.15) / (CHARGE - 0.15), 0, 1) : 0;
+const wound = () => ch ? clamp((ch.t - 0.15) / (TRICKS[trick].charge - 0.15), 0, 1) : 0;
 function charge(id) { if (G.mode === 'surf' && !G.paused && !G.flick && !ch && P.stun <= 0) ch = { id, t: 0, q: 0 }; }
 function release() {
   if (!ch) return; const k = wound(); ch = null;
@@ -253,10 +258,10 @@ function release() {
 const springAhead = () => rampAt(P.u, P.d) > 0 || rampAt(P.u, P.d + 3) > 0 || rampAt(P.u, P.d + 7) > 0 || items.some(o => o.type === 'jelly' && !o.cd && o.d > P.d && o.d < P.d + 8 && abs(o.u - P.u) < 2);
 // The ollie to add to a ramp or jelly: the one being wound up, or one let go a moment ago.
 function spend() { const k = ch ? wound() : P.recent ? P.recent.k : null; ch = null; P.recent = null; return k; }
-function popped(k) { P.kick = 1; P.big = k; quest('ollie'); save.ollies = (save.ollies || 0) + 1; music.sfx('ollie', k); buzz(12 + 25 * k); if (k >= 1) pop(t('bigOllie')); }
+function popped(k) { P.kick = 1; P.big = k; quest(trick); (save.tricks[trick] ||= { n: 0 }).n++; music.sfx(trick, k); buzz(12 + 25 * k); if (k >= 1) pop(t(trick + '-full')); }
 function hop(k) {
   P.air = true; P.airT = 0; P.spun = 0; P.crouch = 0;
-  P.vy = max(min(P.gvy, P.v * 0.5), -7) + lerp(6.5, 12.5, k); P.y += 0.05; P.recent = { k, t: 0.4 };
+  P.vy = max(min(P.gvy, P.v * 0.5), -7) + lift('air', k); P.y += 0.05; P.recent = { k, t: 0.4 };
   M.place(_v, P.u, P.d, 0.2); burst(_v, k > 0.5 ? C3[0] : WHITE, 6 + round(16 * k), 5 + 5 * k, 0.26 + 0.12 * k); music.air(true); popped(k);
 }
 const buzz = ms => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); } catch { /* not allowed */ } };
@@ -280,13 +285,13 @@ function surf(dt) {
   if (ch) { ch.t += dt; const q = floor(wound() * 4); if (q > ch.q) { ch.q = q; music.sfx('wind', q); if (q === 4) buzz(30); } }
   if (P.recent && (P.recent.t -= dt) <= 0) P.recent = null;
   P.kick = max(0, P.kick - dt * 3.2);
-  if (!G.told && P.d > 95 && (save.ollies || 0) < 3) { G.told = true; hint(t(TOUCH ? 'ollieHint' : 'ollieKeys'), 6500); }
+  if (!G.told && P.d > 95 && done('trick-ollie') < 3) { G.told = true; hint(t(TOUCH ? 'trick-ollie-hint' : 'trick-ollie-keys'), 6500); }
   P.u += P.vu * dt; if (abs(P.u) > WALL) { P.u = sign(P.u) * WALL; P.vu *= 0.2; }
   P.d += P.v * dt;
   const f = floorAt(P.u, P.d);
   if (!P.air) {
     const ball = P.gvy - GRAV * dt, need = (f - P.y) / dt;
-    if (ball - need > 3 && !nearEnd) { P.air = true; P.vy = min(P.gvy, P.v * 0.5) + 1.6; P.spun = 0; P.airT = 0; music.air(true); if (rampAt(P.u, P.d - 1.5) > 0 && (ch || P.recent)) { const k = spend(); P.vy += lerp(3, 8, k); popped(k); } else music.sfx('jump'); P.y += P.vy * dt; }
+    if (ball - need > 3 && !nearEnd) { P.air = true; P.vy = min(P.gvy, P.v * 0.5) + 1.6; P.spun = 0; P.airT = 0; music.air(true); if (rampAt(P.u, P.d - 1.5) > 0 && (ch || P.recent)) { const k = spend(); P.vy += lift('ramp', k); popped(k); } else music.sfx('jump'); P.y += P.vy * dt; }
     else { P.gvy = clamp(need, -30, P.v * 0.5); P.y = f; }
   } else {
     P.airT += dt; P.vy -= GRAV * dt; P.y += P.vy * dt;
@@ -693,4 +698,4 @@ function loop(now) {
 // The version on the splash page is the stamp this very file was loaded with, so it always tells the truth.
 $('version').textContent = 'v' + (new URL(import.meta.url).searchParams.get('v') || '?');
 apply(); resize(); travel(at); toTitle(); requestAnimationFrame(loop);
-if (DEBUG) window.__cs = { cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
+if (DEBUG) window.__cs = { TRICKS, knows, done, cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };

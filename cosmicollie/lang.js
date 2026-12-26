@@ -1,7 +1,7 @@
 // All the words in the game, in English, Spanish and Simplified Chinese.
 const T = {
   en: {
-    bigOllie: 'Full ollie!', ollieHint: 'Double tap to ollie. Hold the second tap to go higher!', ollieKeys: 'Space to ollie. Hold it to go higher!', q_ollie: 'Do {n} ollies',
+    'trick-ollie-full': 'Full ollie!', 'trick-ollie-hint': 'Double tap to ollie. Hold the second tap to go higher!', 'trick-ollie-keys': 'Space to ollie. Hold it to go higher!', 'q_trick-ollie': 'Do {n} ollies',
     galaxy2: 'Coral Nebula', galaxyN: 'Galaxy {n}', prevG: 'Previous galaxy', nextG: 'Next galaxy', locked: 'Locked', unlock: 'Warp here from {n} to unlock', galaxies: 'Galaxies', onward: 'Surf {n}', openedP: '{n} is open. Ready to dive in?', jelly: 'Bounce on the jellies and ride the currents!', got1_2: 'Puffer planets ready!', got2_2: 'Turtle planets ready!', up2_2: 'Next: longer slope, puffer planets', up3_2: 'Next: longer slope, more energy', up4_2: 'Next: longer slope, turtle planets', up5_2: 'Next: longest slope, more planets',
     lang: 'English', go: 'Surf', again: 'Surf again', galaxy: 'Milky Shallows', best: 'Best', ly: 'ly',
     steer: 'Slide your thumb to steer', keys: 'Arrow keys or A and D to steer', flick: 'Flick up to warp!', flickKey: 'Press space to warp!',
@@ -12,7 +12,7 @@ const T = {
     q_yellow: 'Collect {n} gold pickups', q_pink: 'Collect {n} pink pickups', q_blue: 'Collect {n} blue pickups', q_planet: 'Collect {n} planets', q_big: 'Collect {n} giant planets', q_spin: 'Do {n} full spins', q_clean: 'Finish a run without a bump', q_chain: 'Collect {n} of one color in a row', q_warp: 'Reach the next galaxy', q_far: 'Warp {n} ly in total'
   },
   es: {
-    bigOllie: '¡Ollie total!', ollieHint: 'Toca dos veces para saltar. ¡Mantén el segundo toque para llegar más alto!', ollieKeys: 'Espacio para saltar. ¡Mantenlo para llegar más alto!', q_ollie: 'Haz {n} ollies',
+    'trick-ollie-full': '¡Ollie total!', 'trick-ollie-hint': 'Toca dos veces para saltar. ¡Mantén el segundo toque para llegar más alto!', 'trick-ollie-keys': 'Espacio para saltar. ¡Mantenlo para llegar más alto!', 'q_trick-ollie': 'Haz {n} ollies',
     galaxy2: 'Nebulosa de Coral', galaxyN: 'Galaxia {n}', prevG: 'Galaxia anterior', nextG: 'Galaxia siguiente', locked: 'Bloqueada', unlock: 'Salta desde {n} para abrirla', galaxies: 'Galaxias', onward: 'Ir a {n}', openedP: '{n} ya está abierta. ¿Te lanzas?', jelly: '¡Rebota en las medusas y sigue las corrientes!', got1_2: '¡Planetas globo listos!', got2_2: '¡Planetas tortuga listos!', up2_2: 'Próximo: más larga, planetas globo', up3_2: 'Próximo: más larga, más energía', up4_2: 'Próximo: más larga, planetas tortuga', up5_2: 'Próximo: la más larga, más planetas',
     lang: 'Español', go: 'Surfear', again: 'Otra vez', galaxy: 'Bajíos Lácteos', best: 'Récord', ly: 'al',
     steer: 'Desliza el pulgar para girar', keys: 'Flechas o A y D para girar', flick: '¡Desliza hacia arriba para saltar!', flickKey: '¡Pulsa espacio para saltar!',
@@ -23,7 +23,7 @@ const T = {
     q_yellow: 'Recoge {n} objetos dorados', q_pink: 'Recoge {n} objetos rosas', q_blue: 'Recoge {n} objetos azules', q_planet: 'Recoge {n} planetas', q_big: 'Recoge {n} planetas gigantes', q_spin: 'Haz {n} giros completos', q_clean: 'Termina sin chocar', q_chain: 'Recoge {n} seguidas del mismo color', q_warp: 'Llega a la próxima galaxia', q_far: 'Salta {n} al en total'
   },
   zh: {
-    bigOllie: '满力豚跳！', ollieHint: '双击做豚跳，第二下按住不放可以跳得更高！', ollieKeys: '按空格键做豚跳，按住可以跳得更高！', q_ollie: '完成 {n} 次豚跳',
+    'trick-ollie-full': '满力豚跳！', 'trick-ollie-hint': '双击做豚跳，第二下按住不放可以跳得更高！', 'trick-ollie-keys': '按空格键做豚跳，按住可以跳得更高！', 'q_trick-ollie': '完成 {n} 次豚跳',
     galaxy2: '珊瑚星云', galaxyN: '第 {n} 星系', prevG: '上一个星系', nextG: '下一个星系', locked: '未解锁', unlock: '从{n}跃迁到这里即可解锁', galaxies: '选择星系', onward: '前往{n}', openedP: '{n}已开放，准备出发吧！', jelly: '踩着水母弹跳，顺着星流冲浪！', got1_2: '可以收集河豚行星了！', got2_2: '可以收集海龟行星了！', up2_2: '下一级：更长，出现河豚行星', up3_2: '下一级：更长，更多能量', up4_2: '下一级：更长，出现海龟行星', up5_2: '下一级：最长，更多行星',
     lang: '中文', go: '出发', again: '再来一次', galaxy: '银河浅滩', best: '最佳', ly: '光年',
     steer: '滑动拇指来转向', keys: '用方向键或 A、D 转向', flick: '向上快划，开始跃迁！', flickKey: '按空格键跃迁！',
