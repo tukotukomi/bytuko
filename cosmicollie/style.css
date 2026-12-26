@@ -113,3 +113,27 @@ li.done { color: #2f9a3e; }
 #growA .growT b { display: none; } #growA .growT small { font-size: 14px; }
 @media (max-aspect-ratio: 4/5) and (max-height: 740px) { #title .power { display: none; } #title .dock { gap: 10px; } #title .btn:not(.small) { padding: 8px 34px 10px; } }
 @media (min-aspect-ratio: 4/5) and (max-height: 560px) { #over .grow { margin-top: 5px; padding-top: 5px; } #over .power { margin-top: 4px; padding-top: 5px; } .two .after { margin-top: 7px; } .two { padding-top: 9px; padding-bottom: 11px; } #overC { margin-bottom: 0; } }
+
+/* A phone on its side: a wider, shorter panel, one line per thing, and every button in one row. */
+@media (min-aspect-ratio: 4/5) and (max-height: 560px) {
+  section { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #title { padding-left: calc(2.5vw + env(safe-area-inset-left)); padding-right: calc(2.5vw + env(safe-area-inset-right)); gap: 12px; }
+  #title h1 { font-size: clamp(24px, 8.6vh, 36px); margin-top: 6px; } #title h1 small { margin-top: 6px; font-size: 15px; }
+  #title .dock { flex: none; width: min(430px, 56%); height: 100%; flex-flow: column; flex-wrap: nowrap; justify-content: center; gap: 9px; }
+  #questCard { flex: 0 1 auto; min-height: 0; padding: 7px 14px 8px; border-radius: 22px; }
+  #nav { margin: 0 -4px 5px; padding-bottom: 5px; } #nav b { font-size: 18px; } #nav small { font-size: 12.5px; } .arrow { height: 34px; }
+  #title .grow { flex-wrap: nowrap; gap: 8px; } #growA .growT { flex: 1 1 0; min-width: 0; } #growA .growT small { font-size: 12.5px; line-height: 1.15; }
+  #title .grow .btn { flex: none; padding: 1px 11px 3px; font-size: 14.5px; line-height: 1.25; } #title .cost { gap: 6px; font-size: 12px; }
+  #questCard h2 { font-size: 15px; margin-top: 5px; padding-top: 4px; margin-bottom: 0; } #questCard li { font-size: 13.5px; padding: 0; line-height: 1.32; }
+  #questCard .power { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding-top: 5px; font-size: 12.5px; white-space: nowrap; } #questCard .mini { flex: 1; min-width: 40px; height: 11px; margin: 0; }
+  #title .dock > .btn, #title .row { flex: none; } #title .dock { position: relative; } #go { min-width: 130px; padding: 5px 26px 7px; font-size: 20px; }
+  .chip { min-height: 40px; padding: 5px 16px; } #title .round { width: 42px; height: 42px; }
+}
+.acts { display: flex; flex-direction: column; align-items: center; gap: 14px; flex: none; }
+@media (min-aspect-ratio: 4/5) and (max-height: 560px) { .acts { flex-direction: row; gap: 12px; } }
+@media (max-aspect-ratio: 4/5) and (max-height: 740px) { .acts { gap: 10px; } }
+/* shorter still: Safari's bars showing, or a small phone */
+@media (min-aspect-ratio: 4/5) and (max-height: 350px) {
+  .two { zoom: .87; width: min(700px, 88vw); } #over { justify-content: center; padding-right: 24px; }
+  #title .dock { width: min(440px, 60%); gap: 7px; } #questCard { zoom: .9; }
+}

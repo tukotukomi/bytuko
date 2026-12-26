@@ -5,7 +5,7 @@ import { WORLDS } from './worlds.js';
 import { t, apply, next as nextLang } from './lang.js';
 import { music } from './music.js';
 
-const $ = id => document.getElementById(id), { sin, cos, abs, min, max, PI, floor, random, atan, atan2, hypot, round, exp, sign } = Math;
+const $ = id => document.getElementById(id), { sin, cos, abs, min, max, PI, floor, ceil, random, atan, atan2, hypot, round, exp, sign } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), lerp = (a, b, k) => a + (b - a) * k, ease = (k, dt) => 1 - exp(-k * dt);
 const DEBUG = new URLSearchParams(location.search).has('debug'), TOUCH = matchMedia('(pointer: coarse)').matches;
 
@@ -14,12 +14,13 @@ const FAR = 1000;                 // light years to the next galaxy, from any of
 let GOAL = 400, LY = 2.5, NEED = [0, 60, 170];      // energy that gets you there, light years per energy, and energy before each size of planet (see worlds.js)
 const PAY = [10, 18, 32], RADIUS = [1.15, 1.75, 2.5];
 const RIBBON = 0.95;              // how strongly the thumb ribbon steers, against the keys at 1
+const CHARGE = 2;                 // seconds of holding for a full-power ollie
 const GRAV = 17, WALL = M.HALF - 0.9, POWER_AT = 2500;
 const COLORS = [0xffd24a, 0xff7fb8, 0x6cc8ff];
 
 // ---------- saved progress ----------
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500]];
+const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500], ['ollie', 12]];
 const BEST_OF = new Set(['chain']);   // these keep the best single go; the rest add up through the day
 // w: each galaxy's slope level, pickups to spend and best warp. at: the one you were last in. open: how many you can visit.
 let save = { best: 0, bank: 0, powers: 0, next: 0, runs: 0, day: '', quests: [], w: null, at: 0, open: 1 };
@@ -91,6 +92,9 @@ wakeGeo.setAttribute('position', new THREE.BufferAttribute(wakeP, 3)); wakeGeo.s
 { const ix = []; for (let i = 0; i < WN - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); wakeGeo.setIndex(ix); }
 const wake = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); wake.frustumCulled = false; wake.renderOrder = 2; scene.add(wake);
 let wakePts = [];
+// The wind-up shows as an arc of light closing round the board.
+const ARC = 48, arcGeo = new THREE.RingGeometry(1.75, 2.12, ARC, 1, PI / 2, -PI * 2).rotateX(-PI / 2), arc = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false })), arcBack = new THREE.Mesh(new THREE.RingGeometry(1.67, 2.2, ARC, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x24123a, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+arc.renderOrder = 4; arcBack.renderOrder = 3; scene.add(arcBack, arc);
 
 // ---------- the run ----------
 const G = { mode: 'title', time: 0, paused: false, cardT: 0 };
@@ -132,6 +136,7 @@ function layOut(seed) {
       const u = (r() - 0.5) * 9, c = col();
       rampList.push({ u, d }); line(d - 9, 3, c, () => u);
       for (let i = 0; i < 9; i++) { const q = (i + 1) / 10; add({ type: i === 4 ? 'wisp' : 'star', c, u, d: d + M.RAMP_LEN + 2 + i * 2.7, up: 1.6 + 13 * q * (1 - q) + (1 - q) * 0.8 }); }
+      for (const x of [17, 21, 25]) add({ type: 'wisp', c: (c + 1) % 3, u, d: d + M.RAMP_LEN + x, up: HIGH });      // for a charged ollie off the lip
       nextRamp = d + 230 + r() * 50; d += 52; continue;
     }
     let k; do k = floor(r() * (reef ? 8 : 6)); while (k === last); if (reef && !seen++) k = 6; last = k;      // the reef opens with a jelly
@@ -149,6 +154,7 @@ function layOut(seed) {
       for (let j = 0; j < n; j++) {
         const to = clamp(u + (r() - 0.5) * 7, -6, 6); add({ type: 'jelly', u, d, up: 0.9, c: floor(r() * 3), sq: 0 });
         for (let i = 1; i <= 9; i++) { const x = i * 3.6, s = x / 23; add({ type: i === 5 ? 'wisp' : 'star', c: (c + j) % 3, u: lerp(u, to, i / 9), d: d + x, up: 1.6 + 14.7 * s - 8.5 * s * s }); }
+        for (const x of [27, 31, 35]) add({ type: 'wisp', c, u: lerp(u, to, min(1, x / 32)), d: d + x, up: 16 });      // up here only with a charged ollie
         u = to; d += 40;
       }
       d += 8;
@@ -167,6 +173,7 @@ function layOut(seed) {
   items.sort((x, y) => x.d - y.d); first = 0;
 }
 const flowU = (f, d) => clamp(f.u + sin((d - f.d) * 0.13 + f.w) * f.k, -6.8, 6.8);
+const HIGH = 11.6;
 function rampAt(u, d) { for (const r of rampList) if (d >= r.d && d <= r.d + M.RAMP_LEN && abs(u - r.u) < M.RAMP_W) return M.rampLift((d - r.d) / M.RAMP_LEN); return 0; }
 const floorAt = (u, d) => M.height(u, d) + rampAt(u, d);
 
@@ -181,6 +188,7 @@ function start(seed) {
   energy = 0; shown = 0; chain = 0; chainColor = -1; counts = [0, 0, 0]; bumps = 0; gap = 40; stage = 0; magnet = shield = false; fly = null; wakePts = []; steer = 0;
   if (save.powers > 0) { const w = powerName(); save.powers--; save.next++; if (w === 'magnet') magnet = true; else if (w === 'shield') shield = true; else energy = 40; pop(t(w)); }
   save.runs++; me().runs++; store();
+  ch = null; P.recent = null; P.kick = 0; G.told = false; G.flick = false; G.armed = null;
   G.mode = 'surf'; G.paused = false; document.body.className = 'surf'; $('over').hidden = true; $('dist').hidden = true; $('flick').classList.remove('show'); drawCounts(); ticks();
   if (WORLDS[at].reef && me().runs <= 2) hint(t('jelly'), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
 }
@@ -222,12 +230,34 @@ function bump(o, big) {
   M.place(_v, o.u, o.d, o.up); burst(_v, WHITE, 12, 8, 0.35); buzz(45);
   P.safe = 1.5; P.vu = (sign(P.u - o.u) || 1) * 9;
   if (shield) { shield = false; pop(t('shielded')); music.sfx('grow'); return; }
-  bumps++; chain = 0; chainColor = -1; energy = max(0, energy - 12); P.stun = 0.75; P.v = 6; P.boost = 0; G.shake = 0.5;
+  ch = null; bumps++; chain = 0; chainColor = -1; energy = max(0, energy - 12); P.stun = 0.75; P.v = 6; P.boost = 0; G.shake = 0.5;
   pop(t(big ? 'bump' : 'rock')); music.sfx('bump');
 }
 function bounce(o) {
-  o.sq = 1; o.cd = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = 9; P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
+  const k = spend(); o.sq = 1; o.cd = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = 9 + (k === null ? 0 : lerp(2.5, 8, k)); if (k !== null) popped(k); P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
   M.place(_v, o.u, o.d, 1.6); burst(_v, JELLY[o.c], 12, 7, 0.32); music.air(true); music.sfx('boing'); buzz(20);
+}
+// ---------- the ollie ----------
+// Double tap for a small one; hold the second tap to wind up a bigger one. A wound-up ollie is
+// spent by letting go, or by itself off the lip of a ramp or the top of a jelly.
+let ch = null;                                                       // what is holding it, for how long, and how many quarters have sounded
+const wound = () => ch ? clamp((ch.t - 0.15) / (CHARGE - 0.15), 0, 1) : 0;
+function charge(id) { if (G.mode === 'surf' && !G.paused && !G.flick && !ch && P.stun <= 0) ch = { id, t: 0, q: 0 }; }
+function release() {
+  if (!ch) return; const k = wound(); ch = null;
+  if (G.mode !== 'surf' || G.flick || P.stun > 0) return;
+  if (!P.air && springAhead()) { P.recent = { k, t: 0.9 }; return; }   // it keeps for the lip of the ramp, or the jelly
+  if (P.air) P.recent = { k, t: 0.3, wait: true };                    // a touch early: it goes off as he lands
+  else hop(k);
+}
+const springAhead = () => rampAt(P.u, P.d) > 0 || rampAt(P.u, P.d + 3) > 0 || rampAt(P.u, P.d + 7) > 0 || items.some(o => o.type === 'jelly' && !o.cd && o.d > P.d && o.d < P.d + 8 && abs(o.u - P.u) < 2);
+// The ollie to add to a ramp or jelly: the one being wound up, or one let go a moment ago.
+function spend() { const k = ch ? wound() : P.recent ? P.recent.k : null; ch = null; P.recent = null; return k; }
+function popped(k) { P.kick = 1; P.big = k; quest('ollie'); save.ollies = (save.ollies || 0) + 1; music.sfx('ollie', k); buzz(12 + 25 * k); if (k >= 1) pop(t('bigOllie')); }
+function hop(k) {
+  P.air = true; P.airT = 0; P.spun = 0; P.crouch = 0;
+  P.vy = max(min(P.gvy, P.v * 0.5), -7) + lerp(6.5, 12.5, k); P.y += 0.05; P.recent = { k, t: 0.4 };
+  M.place(_v, P.u, P.d, 0.2); burst(_v, k > 0.5 ? C3[0] : WHITE, 6 + round(16 * k), 5 + 5 * k, 0.26 + 0.12 * k); music.air(true); popped(k);
 }
 const buzz = ms => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); } catch { /* not allowed */ } };
 
@@ -246,20 +276,26 @@ function surf(dt) {
     if (random() < dt * (20 + 70 * w)) { M.place(_v, P.u + (random() - 0.5) * 1.2, P.d - 0.8, 0.3); burst(_v, C3[floor(random() * 3)], 1, 3, 0.35); }
   } else P.v += ((P.stun > 0 ? 7 : top * (1 - 0.1 * abs(s)) + P.boost) - P.v) * ease(1.7, dt);
   P.vu += (s * 13.5 * (P.air ? 0.55 : 1) - nearEnd * P.u * 1.5 - P.vu) * ease(P.air ? 3 : 8, dt);
+  if (nearEnd) ch = null;
+  if (ch) { ch.t += dt; const q = floor(wound() * 4); if (q > ch.q) { ch.q = q; music.sfx('wind', q); if (q === 4) buzz(30); } }
+  if (P.recent && (P.recent.t -= dt) <= 0) P.recent = null;
+  P.kick = max(0, P.kick - dt * 3.2);
+  if (!G.told && P.d > 95 && (save.ollies || 0) < 3) { G.told = true; hint(t(TOUCH ? 'ollieHint' : 'ollieKeys'), 6500); }
   P.u += P.vu * dt; if (abs(P.u) > WALL) { P.u = sign(P.u) * WALL; P.vu *= 0.2; }
   P.d += P.v * dt;
   const f = floorAt(P.u, P.d);
   if (!P.air) {
     const ball = P.gvy - GRAV * dt, need = (f - P.y) / dt;
-    if (ball - need > 3 && !nearEnd) { P.air = true; P.vy = min(P.gvy, P.v * 0.5) + 1.6; P.y += P.vy * dt; P.spun = 0; P.airT = 0; music.air(true); music.sfx('jump'); }
+    if (ball - need > 3 && !nearEnd) { P.air = true; P.vy = min(P.gvy, P.v * 0.5) + 1.6; P.spun = 0; P.airT = 0; music.air(true); if (rampAt(P.u, P.d - 1.5) > 0 && (ch || P.recent)) { const k = spend(); P.vy += lerp(3, 8, k); popped(k); } else music.sfx('jump'); P.y += P.vy * dt; }
     else { P.gvy = clamp(need, -30, P.v * 0.5); P.y = f; }
   } else {
     P.airT += dt; P.vy -= GRAV * dt; P.y += P.vy * dt;
     if (abs(s) > 0.3) { const q = s * 8.5 * dt; P.spin += q; P.spun += q; } else settle(dt);
     if (P.y <= f) {
-      P.air = false; P.y = f; P.gvy = -5; P.crouch = 1; music.air(false); music.sfx('land');
+      P.air = false; P.big = 0; P.y = f; P.gvy = -5; P.crouch = 1; music.air(false); music.sfx('land');
       M.place(_v, P.u, P.d, 0.2); burst(_v, C3[2], 10, 6, 0.28);
       const n = floor(abs(P.spun) / (PI * 2) + 0.2); if (n > 0) { gain(5 * n); quest('spin', n); pop(t('spin', n)); P.boost = 4; }
+      if (P.recent?.wait && !nearEnd) hop(P.recent.k);
     }
   }
   if (!P.air) settle(dt);
@@ -276,10 +312,10 @@ function surf(dt) {
     const o = items[i]; if (o.d > P.d + 6) break; if (o.gone) continue;
     if (o.sway) o.u = clamp(o.u0 + sin(G.time * 1.25 + o.phase) * o.sway, -8.4, 8.4);
     const dd = o.d - P.d, du = o.u - P.u, dy = M.height(o.u, o.d) + o.up - (P.y + 1);
-    if (o.type === 'jelly') { if (!o.cd && hypot(dd, du) < 2.1 && abs(dy) < 1.7 && P.vy * P.air < 4) bounce(o); }
+    if (o.type === 'jelly') { if (!o.cd && hypot(dd, du) < 2.1 && abs(dy) < 1.7 && (P.vy * P.air < 4 || P.recent)) bounce(o); }
     else if (o.type === 'planet' || o.type === 'rock') {
       const R = (o.type === 'rock' ? o.s : RADIUS[o.kind]) + 0.55, ok = o.type === 'planet' && energy >= NEED[o.kind];
-      if (hypot(dd, du) < R + (ok ? 0.5 : -0.1) && dy > -R - 1) { if (ok) take(o); else if (!P.safe) bump(o, o.type === 'planet'); }
+      if (hypot(dd, du) < R + (ok ? 0.5 : -0.1) && dy > (o.type === 'rock' ? -o.s - 0.7 : -R - 1)) { if (ok) take(o); else if (!P.safe) bump(o, o.type === 'planet'); }
     } else if (abs(dd) < 1.4 + (magnet ? 1.5 : 0) && abs(du) < reach && abs(dy) < reach + 0.4) take(o);
   }
   if (P.d >= M.LEN - 0.5) takeOff();
@@ -367,7 +403,7 @@ function showCard(won) {
   $('overC').innerHTML = counts.map((n, i) => `<span class="c${i}"><i></i><b>${n}</b></span>`).join('');
   drawGrow(); questRows($('overQ')); powerRow($('overL'), $('overF')); music.calm();
 }
-function pause(on) { if (on && G.mode !== 'surf') return; G.paused = on; $('pauseCard').hidden = !on; music.pause(on); ribbonOff(); }
+function pause(on) { if (on && G.mode !== 'surf') return; ch = null; tap.t = -1e9; downs.clear(); G.paused = on; $('pauseCard').hidden = !on; music.pause(on); ribbonOff(); }
 
 // ---------- controls ----------
 // The ribbon: put a thumb down anywhere and slide. The middle follows if you overshoot,
@@ -381,9 +417,13 @@ function drawRibbon() {
   [...$('bands').children].forEach((p, i) => { const o = (i - 2.5) * 5, b = -abs(rib.k) * 13; p.setAttribute('d', `M-88 ${o} Q${(x - 88) / 2} ${o + b} ${x} ${o} Q${(x + 88) / 2} ${o - b} 88 ${o}`); });
 }
 function ribbonOff() { rib.k = 0; $('ribbon').classList.remove('on'); if (G.mode !== 'surf' || G.paused) rib.id = null; }
-const cv = $('game');
+const cv = $('game'), downs = new Map(); let tap = { t: -1e9, x: 0, y: 0 };
 cv.addEventListener('pointerdown', e => {
-  if (G.mode !== 'surf' || G.paused || rib.id !== null) return;
+  if (G.mode !== 'surf' || G.paused) return;
+  // a second tap soon after a quick one, with either thumb, is the ollie
+  downs.set(e.pointerId, { t: e.timeStamp, x: e.clientX, y: e.clientY });
+  if (e.timeStamp - tap.t < 320 && hypot(e.clientX - tap.x, e.clientY - tap.y) < 120) { charge(e.pointerId); tap.t = -1e9; }
+  if (rib.id !== null) { try { cv.setPointerCapture(e.pointerId); } catch { /* already lifted */ } return; }
   rib.id = e.pointerId; rib.x = e.clientX; rib.y = e.clientY; rib.k = 0; rib.trail = [[e.timeStamp, e.clientY]];
   try { cv.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
   if (!G.flick) { $('ribbon').classList.add('on'); drawRibbon(); }
@@ -399,18 +439,22 @@ cv.addEventListener('pointermove', e => {
   let dx = e.clientX - rib.x; if (abs(dx) > REACH) { rib.x += dx - sign(dx) * REACH; dx = sign(dx) * REACH; }
   rib.k = dx / REACH; drawRibbon();
 });
-for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerId === rib.id) { rib.id = null; ribbonOff(); } });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => {
+  const d = downs.get(e.pointerId); downs.delete(e.pointerId);
+  if (ch?.id === e.pointerId) { if (n === 'pointerup') release(); else ch = null; }
+  else if (d && n === 'pointerup' && e.timeStamp - d.t < 240 && hypot(e.clientX - d.x, e.clientY - d.y) < 26) tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (e.pointerId === rib.id) { rib.id = null; ribbonOff(); } });
 addEventListener('keydown', e => {
   if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return;
   keys.add(e.code);
   if (e.repeat) return;
   if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) {
     e.preventDefault();
-    if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.paused) pause(false); else if (G.mode === 'surf' && G.flick) arm(0.7);
+    if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.paused) pause(false); else if (G.mode === 'surf' && G.flick) arm(0.7); else charge('key');
   }
   if (e.code === 'Escape' || e.code === 'KeyP') pause(!G.paused);
 });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+addEventListener('keyup', e => { keys.delete(e.code); if (ch?.id === 'key' && ['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) release(); }); addEventListener('blur', () => { keys.clear(); ch = null; });
 let padA = false;
 function readSteer(dt) {
   const k = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
@@ -418,7 +462,7 @@ function readSteer(dt) {
   const pad = [...(navigator.getGamepads?.() || [])].find(p => p);
   if (pad) {
     const x = pad.axes[0] || 0; if (abs(x) > 0.15) want = x; if (pad.buttons[14]?.pressed) want = -1; if (pad.buttons[15]?.pressed) want = 1;
-    const a = !!pad.buttons[0]?.pressed; if (a && !padA) { if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.flick) arm(0.7); } padA = a;
+    const a = !!pad.buttons[0]?.pressed; if (a && !padA) { if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.flick) arm(0.7); else charge('pad'); } if (!a && ch?.id === 'pad') release(); padA = a;
   }
   steer += (want - steer) * ease(rib.id !== null ? 24 : 11, dt);
 }
@@ -458,11 +502,11 @@ function move(r, dt, T) {
   } else if (P.stun > 0) {                                                                // whoa, whoa: windmilling for balance
     base(S.heel); want[0] = 0.4 + sin(T * 19) * 1.1; want[5] = 0.4 + sin(T * 19 + 2.4) * 1.1; want[1] = want[6] = 0.2; want[12] = sin(T * 15) * 0.3; quick = 26;
   } else if (P.air) {
-    base(S.air); mix(S.grab, clamp(abs(steer) * 1.6 - 0.4, 0, 1)); want[0] += sin(T * 8) * 0.1; want[5] += cos(T * 8) * 0.1; quick = 12;
+    base(S.air); mix(S.grab, clamp(max(abs(steer) * 1.6 - 0.4, (P.airT > 0.25 && P.big > 0.6 ? 0.9 : 0)), 0, 1)); mix(S.throwUp, clamp(P.kick * 2 - 1, 0, 1)); want[0] += sin(T * 8) * 0.1; want[5] += cos(T * 8) * 0.1; quick = 12;
   } else if (G.mode === 'surf' && G.flick) {
     if (G.armed === null) { base(S.ready); want[17] += sin(T * 9) * 0.1; } else { base(S.wind); quick = 9; }
   } else {
-    base(S.ride); mix(S.tuck, clamp(P.boost / 5 - 0.25, 0, 0.75)); mix(L > 0 ? S.toe : S.heel, clamp(abs(L) * 1.15, 0, 1)); mix(S.land, clamp(P.crouch, 0, 1));
+    base(S.ride); mix(S.tuck, clamp(P.boost / 5 - 0.25, 0, 0.75)); mix(L > 0 ? S.toe : S.heel, clamp(abs(L) * 1.15, 0, 1)); mix(S.land, clamp(P.crouch, 0, 1)); if (ch) { const k = min(1, ch.t * 4); mix(S.wind, k * (0.45 + 0.55 * wound())); want[12] += sin(T * 34) * 0.03 * wound(); }
     want[0] += sin(T * 3.1) * 0.09; want[5] += sin(T * 2.7 + 1.3) * 0.11; want[3] += sin(T * 3.1 + 0.6) * 0.08; want[8] += sin(T * 3.4) * 0.1; want[16] += sin(T * 1.9) * 0.008;   // always finding his balance
     want[17] += sin(P.d * 0.24) * 0.1 + sin(beat) * 0.035;                                  // knees soak up the swell, and nod to the song
   }
@@ -494,7 +538,7 @@ function pose(dt) {
     P.lean = lerp(P.lean, clamp(P.vu / 13, -1, 1) * 0.55, ease(9, dt));
     r.root.rotation.order = 'YXZ';
     r.root.rotation.y = -(yaw + atan(M.curveSlope(P.d)));
-    r.root.rotation.x = lerp(r.root.rotation.x, P.air ? 0.05 : pitch, ease(P.air ? 3 : 16, dt));
+    r.root.rotation.x = lerp(r.root.rotation.x, P.air ? 0.05 + max(0, P.kick - 0.35) * 0.95 : pitch, ease(P.kick > 0.35 ? 18 : P.air ? 5 : 16, dt));
     r.root.rotation.z = -P.lean + (P.air ? 0 : roll * 0.7);
     r.flip.rotation.x = 0; r.flip.rotation.z = P.stun > 0 ? sin(P.stun * 26) * 0.35 * P.stun : 0;
   }
@@ -563,6 +607,9 @@ function draw(dt) {
   // moons you have gathered
   moons.forEach((m, i) => { m.at = min(1, m.at + dt * 1.8); const a = T * 1.9 + i * PI * 2 / moons.length, R = 2.1 + (i % 2) * 0.4; _w.set(p.x + cos(a) * R, p.y + 1.7 + sin(a * 1.3 + i) * 0.5, p.z + sin(a) * R); m.mesh.position.lerp(_w, m.at < 1 ? ease(9, dt) + m.at * 0.2 : 1); m.mesh.scale.setScalar(lerp(m.k, 0.15 + m.kind * 0.045, m.at)); m.mesh.rotation.y = sin(T + i) * 0.5; m.mesh.visible = ollie.root.visible; });
   aura.position.set(p.x, p.y + 1.1, p.z); aura.scale.setScalar((3.6 + k * 6 + sin(T * 5) * 0.2) * (ollie.root.visible ? 1 : 0.01)); aura.material.opacity = 0.16 + k * 0.4 + white * 0.5; aura.material.color.setHSL(shield ? 0.52 : 0.12 - k * 0.05, 1, 0.72);
+  { const k = wound(), on = !!ch && k > 0; arc.visible = arcBack.visible = on;
+    if (on) { arcGeo.setDrawRange(0, ceil(k * ARC) * 6); const s = k >= 1 ? 1.08 + sin(T * 14) * 0.07 : 1; for (const m of [arc, arcBack]) { m.position.copy(p); m.position.y += 0.3; m.rotation.set(atan(M.height(P.u, P.d + 0.5) - M.height(P.u, P.d - 0.5)), 0, 0); m.scale.setScalar(s); } if (k >= 1) arc.material.color.setHSL(T * 0.9 % 1, 1, 0.72); else arc.material.color.set(0xfff1c9).lerp(C3[0], k); if (k >= 1 && random() < dt * 40) { _v.set(p.x + (random() - 0.5) * 3, p.y + 0.3, p.z + (random() - 0.5) * 3); burst(_v, C3[floor(random() * 3)], 1, 3, 0.24); } }
+  }
   // wake and spray
   if (onSlope && G.mode === 'surf') {
     const l = wakePts[wakePts.length - 1]; M.place(_v, P.u, P.d, 0.1);
@@ -613,9 +660,9 @@ function view(dt, p) {
     const far = P.d - M.LEN, lip = M.height(0, M.LEN), x = M.curve(M.LEN - 9);
     cam.p.set(lerp(x, p.x, 0.3) + (tall ? 1.5 : 4), lip + 3.4 + (p.y - lip) * 0.18, -(M.LEN - 9.5 + far * 0.55)); cam.l.set(p.x, p.y + (tall ? -0.5 : 0) - 1, p.z); k = 9; fov = tall ? 70 : 56;
   } else {
-    const back = tall ? 9.2 : 8, h = M.height(P.u, P.d), air = max(0, P.y - h);
-    M.place(cam.p, P.u * 0.82, P.d - back); cam.p.y = max(M.height(P.u * 0.82, P.d - back) + 1.8, h + (tall ? 6 : 5) + air * 0.55);
-    M.place(cam.l, P.u * 0.9, P.d + 9); cam.l.y = M.height(P.u * 0.9, P.d + 9) + (tall ? 0.6 : 1.4) + air * 0.5; fov += min(30, (P.v - 17) * 0.55); k = 16;
+    const back = tall ? 9.2 : 8, h = M.height(P.u, P.d), air = max(0, P.y - h), up = max(0, air - 2.5);      // follow him all the way up on a big one
+    M.place(cam.p, P.u * 0.82, P.d - back); cam.p.y = max(M.height(P.u * 0.82, P.d - back) + 1.8, h + (tall ? 6 : 5) + air * 0.55 + up * 0.25);
+    M.place(cam.l, P.u * 0.9, P.d + 9); cam.l.y = M.height(P.u * 0.9, P.d + 9) + (tall ? 0.6 : 1.4) + air * 0.5 + up * (tall ? 0.45 : 0.6); fov += min(30, (P.v - 17) * 0.55); k = 16;
   }
   const snap = cam.snap; cam.snap = false;
   if (snap) { view.p = cam.p.clone(); view.l = cam.l.clone(); }
@@ -646,4 +693,4 @@ function loop(now) {
 // The version on the splash page is the stamp this very file was loaded with, so it always tells the truth.
 $('version').textContent = 'v' + (new URL(import.meta.url).searchParams.get('v') || '?');
 apply(); resize(); travel(at); toTitle(); requestAnimationFrame(loop);
-if (DEBUG) window.__cs = { WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
+if (DEBUG) window.__cs = { cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
