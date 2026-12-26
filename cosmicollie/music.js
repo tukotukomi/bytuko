@@ -12,8 +12,12 @@ const LEAD1 = [[0, 78, 3], [3, 76, 3], [6, 74, 4], [12, 69, 4], [16, 73, 3], [19
 const CH2 = [[46, 62, 65, 69, 72], [45, 60, 64, 67, 72], [43, 58, 62, 65, 69], [36, 58, 62, 64, 67], [46, 62, 65, 69, 74], [36, 60, 64, 67, 69], [41, 60, 64, 67, 69], [41, 57, 60, 62, 69]];
 const BASS2 = [0, -1, -1, 0, -1, -1, 7, -1, -1, -1, 12, -1, 7, -1, -1, 5];
 const LEAD2 = [[0, 81, 3], [3, 79, 3], [6, 77, 4], [10, 74, 6], [16, 76, 3], [19, 79, 3], [22, 76, 9], [32, 74, 3], [35, 77, 3], [38, 81, 4], [42, 82, 5], [48, 79, 6], [54, 76, 4], [58, 74, 5], [64, 74, 3], [67, 77, 3], [70, 82, 6], [76, 81, 4], [80, 79, 3], [83, 81, 3], [86, 84, 9], [96, 81, 8], [104, 79, 4], [108, 76, 4], [112, 77, 12]];
+// Io's song: tom-toms and a rolling bass under a brave tune, eight bars in D minor: Dm, Bbmaj7, C6, Am7, Dm7, Gm9, Bbmaj7, C7
+const CH3 = [[38, 57, 60, 65, 69], [46, 57, 62, 65, 69], [36, 55, 60, 64, 69], [45, 55, 60, 64, 67], [38, 57, 60, 65, 72], [43, 58, 62, 65, 69], [46, 58, 62, 65, 69], [36, 58, 60, 64, 67]];
+const BASS3 = [0, -1, 0, 12, -1, 0, -1, 7, 0, -1, 0, 12, -1, 7, 10, -1];
+const LEAD3 = [[0, 74, 2], [2, 77, 2], [4, 81, 6], [10, 79, 2], [12, 77, 4], [16, 79, 2], [18, 77, 2], [20, 74, 8], [30, 72, 2], [32, 76, 3], [35, 79, 3], [38, 84, 6], [44, 81, 4], [48, 79, 3], [51, 76, 3], [54, 72, 8], [64, 81, 2], [66, 84, 2], [68, 86, 6], [74, 84, 2], [76, 81, 4], [80, 82, 3], [83, 79, 3], [86, 74, 6], [92, 77, 4], [96, 77, 2], [98, 79, 2], [100, 81, 6], [106, 82, 2], [108, 81, 4], [112, 79, 6], [118, 76, 4], [122, 72, 2], [124, 74, 4]];
 const mapped = l => new Map(l.map(n => [n[0], n]));
-const SONGS = [{ bpm: 104, CH: CH1, BASS: BASS1, lead: mapped(LEAD1), key: 0 }, { bpm: 92, CH: CH2, BASS: BASS2, lead: mapped(LEAD2), key: 3, reef: true }];   // key: how far its bells sit above D
+const SONGS = [{ bpm: 104, CH: CH1, BASS: BASS1, lead: mapped(LEAD1), key: 0 }, { bpm: 92, CH: CH2, BASS: BASS2, lead: mapped(LEAD2), key: 3, reef: true }, { bpm: 112, CH: CH3, BASS: BASS3, lead: mapped(LEAD3), key: 3, fire: true }];   // key: how far its bells sit above D
 let song = SONGS[0], CH = CH1, S16 = 60 / 104 / 4, echo = null;
 
 function tone(type, f, t, len, vol, out, { a = 0.005, to, cut } = {}) {
@@ -36,7 +40,7 @@ function build() {
   windG = hum('bandpass', 700, 0.6); carveG = hum('bandpass', 2600, 0.8); humG = hum('lowpass', 95, 1);
 }
 function sixteenth(n, t) {
-  if (song.reef) return reef(n, t);
+  if (song.reef) return reef(n, t); if (song.fire) return fire(n, t);
   const BASS = song.BASS, leadAt = song.lead;
   const i = n % 16, bar = (n >> 4) % 8, c = CH[bar], sw = i % 2 ? S16 * 0.14 : 0; t += sw;
   if (i === 0 || i === 7 || i === 10) tone('sine', 135, t, 0.24, i ? 0.5 : 0.7, band, { to: 42 });
@@ -62,6 +66,19 @@ function reef(n, t) {
   if (level > 0 && i % 2 === 0) { const p = c[1 + [0, 1, 2, 3, 2, 3, 1, 2][(n >> 1) % 8]] + 12; tone('sine', hz(p), t, 0.3, 0.12, band); tone('sine', hz(p) * 4, t, 0.05, 0.05, band); }
   if (level > 1) { const l = song.lead.get(n % 128); if (l) pan(l[1], t, S16 * l[2] * 1.25, 0.13); }
   if (level > 2 && i % 8 === 6) for (let k = 0; k < 3; k++) tone('sine', hz(c[4] + 24) * (1 + k * 0.12), t + k * 0.07, 0.08, 0.035, band, { to: hz(c[4] + 24) * (1.5 + k * 0.2) });   // bubbles
+}
+// Toms and a steady heartbeat, a plucked rolling bass, warm chords, kalimba sparks, then a flute and horn together.
+function fire(n, t) {
+  const i = n % 16, bar = (n >> 4) % 8, c = CH[bar]; if (i % 2) t += S16 * 0.1;
+  if (i % 4 === 0) tone('sine', 130, t, 0.25, i ? 0.46 : 0.66, band, { to: 40 });
+  const tom = { 3: 150, 6: 190, 10: 150, 11: 128, 14: 210, 15: 170 }[i]; if (tom && (level > 0 || i > 9)) tone('sine', tom, t, 0.19, 0.2, band, { to: tom * 0.6 });
+  if (i === 4 || i === 12) { hit(t, 0.15, 0.2, 'bandpass', 1700); tone('triangle', 230, t, 0.08, 0.14, band, { to: 150 }); }
+  hit(t, i % 4 === 2 ? 0.08 : 0.03, i % 4 === 2 ? 0.07 : 0.026, 'highpass', 7500);
+  const b = song.BASS[i]; if (b >= 0) { tone('sawtooth', hz(c[0] + b), t, 0.19, 0.2, band, { cut: 420 }); tone('sine', hz(c[0] + b), t, 0.22, 0.2, band); }
+  if (i === 0) for (const p of c.slice(1)) for (const k of [-4, 4]) tone('sawtooth', hz(p) * 2 ** (k / 1200), t, S16 * 17, 0.024, band, { a: 0.4, cut: 1050 });
+  if (level > 0) { const o = [0, 2, 3, 1, 2, 3, 1, 2][n % 8]; if (i % 8 !== 7) { const p = c[1 + o] + 12; tone('sine', hz(p), t, 0.26, 0.085, band); tone('triangle', hz(p) * 2, t, 0.09, 0.03, band); } }
+  if (level > 1) { const l = song.lead.get(n % 128); if (l) { const f = hz(l[1]), len = S16 * l[2] * 1.2; tone('triangle', f, t, len, 0.13, band, { a: 0.03 }); tone('sine', f * 2, t, len, 0.03, band, { a: 0.04 }); tone('sawtooth', f / 2, t, len, 0.05, band, { a: 0.05, cut: 1100 }); } }
+  if (level > 2 && (i === 0 || i === 6)) c.slice(2).forEach((p, k) => tone('sawtooth', hz(p + 12), t + k * 0.008, 0.2, 0.026, band, { a: 0.012, cut: 1900 }));
 }
 function tick() { if (!on || paused || ac.state !== 'running') return; if (at < ac.currentTime - 0.1) at = ac.currentTime + 0.05; while (at < ac.currentTime + 0.14) { sixteenth(stepN++, at); at += S16; } }
 const ok = () => ac && ac.state === 'running';
@@ -96,12 +113,24 @@ export const music = {
     else if (k === 'round') bell(c[1 + (x - 1) % 4] + 24, t, 0.13);
     else if (k === 'landed') c.slice(1).forEach((p, i) => { bell(p + 12, t + i * 0.05, 0.13); if (x > 1) bell(p + 24, t + 0.22 + i * 0.05, 0.1); });
     else if (k === 'wind') { tone('triangle', hz(c[x] + 12), t, 0.2, 0.13, fx); if (x === 4) c.slice(1).forEach((p, i) => bell(p + 12, t + i * 0.03, 0.1)); }
+    else if (k === 'geyser') { hit(t, 0.7, 0.34, 'bandpass', 1500, fx); hit(t, 0.35, 0.2, 'highpass', 4200, fx); tone('sine', 150, t, 0.5, 0.32, fx, { to: 620 }); c.slice(2).forEach((p, i) => bell(p + 12, t + 0.08 + i * 0.05, 0.08)); }
+    else if (k === 'rumble') { hit(t, 0.9, 0.26, 'lowpass', 190, fx); tone('sine', 52, t, 0.8, 0.22, fx, { a: 0.2, to: 74 }); }
+    else if (k === 'thud') { tone('sine', 105, t, 0.26, 0.34, fx, { to: 38 }); hit(t, 0.16, 0.16, 'lowpass', 700, fx); }
     else if (k === 'boing') { tone('sine', 170, t, 0.42, 0.4, fx, { to: 760 }); tone('sine', 340, t + 0.05, 0.3, 0.14, fx, { to: 1250 }); c.slice(2).forEach((p, i) => bell(p + 12, t + 0.06 + i * 0.05, 0.08)); }
     else if (k === 'flow') { hit(t, 0.8, 0.13, 'bandpass', 1500, fx); c.slice(1).forEach((p, i) => tone('sine', hz(p + 12), t + i * 0.06, 0.35, 0.09, fx)); }
     else if (k === 'jump') tone('triangle', 260, t, 0.3, 0.16, fx, { to: 700 });
     else if (k === 'land') { tone('sine', 120, t, 0.18, 0.4, fx, { to: 50 }); hit(t, 0.2, 0.14, 'bandpass', 1800, fx); }
     else if (k === 'ready') [69, 74, 78, 81].forEach((p, i) => tone('triangle', hz(p + K), t + i * 0.12, 0.6, 0.13, fx));
-    else if (k === 'warp') { tone('sawtooth', 80, t, x * 0.8, 0.13, fx, { a: 0.3, to: 640, cut: 1500 }); hit(t, x, 0.3, 'bandpass', 1100, fx); tone('sine', 90, t, 0.6, 0.6, fx, { to: 35 }); }
+    else if (k === 'warp') { tone('sawtooth', 80, t, x * 0.8, 0.1, fx, { a: 0.7, to: 640, cut: 1500 }); tone('sine', 82, t, 0.8, 0.34, fx, { a: 0.06, to: 38 }); }
+    else if (k === 'gale') {                                            // wind: gathers through the jump, opens up at the ring, then streams away
+      for (const [f0, f1, f2, q, v] of [[260, 1500, 620, 0.7, 0.62], [900, 4200, 1900, 1.1, 0.26]]) {
+        const s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; l.type = 'bandpass'; l.Q.value = q;
+        l.frequency.setValueAtTime(f0, t); l.frequency.exponentialRampToValueAtTime(f1, t + x.hang + 0.12); l.frequency.exponentialRampToValueAtTime(f2, t + x.len);
+        g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(v, t + x.hang + 0.08); g.gain.exponentialRampToValueAtTime(v * 0.4, t + x.hang + 0.9); g.gain.linearRampToValueAtTime(0.0001, t + x.len);
+        s.connect(l).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + x.len + 0.05);
+      }
+    }
+    else if (k === 'ring') { c.slice(1).forEach((p, i) => { bell(p + 24, t + i * 0.035, 0.1, 1.1); tone('sine', hz(p + 12), t, 1.2, 0.06, fx, { a: 0.05 }); }); }
     else if (k === 'arrive') [62, 66, 69, 74, 78, 81, 86, 90].forEach((p, i) => bell(p + K, t + i * 0.08, 0.15, 1.8));
     else if (k === 'drift') [78, 74, 69].forEach((p, i) => bell(p + K, t + i * 0.2, 0.12, 1));
   }

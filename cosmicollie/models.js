@@ -199,7 +199,28 @@ const REEF = [
     b.torus(1.02, 0.09, Math.PI * 2, 0, -0.22, 0, 0xffb07a, Math.PI / 2, 0, 0);
   }
 ];
-const planetGeo = [PLANETS, REEF].map(set => set.map(f => ['happy', 'sleepy'].map(mood => { const b = new Build(); f(b); face(b, 0.93, 1, mood, 0.12); return b.geo(); })));
+const crack = (x, y, z, k = 1) => Math.abs(Math.sin(x * 3.1 * k + Math.sin(y * 4 + z * 2) * 1.2) * Math.sin(y * 3.4 * k + Math.sin(z * 3.7 + x * 2) * 1.3));
+const IO = [
+  b => {                                                            // an ice moon, criss-crossed with rusty lines
+    b.add(new THREE.SphereGeometry(1, 44, 34), (x, y, z) => crack(x, y, z, 1.1) < 0.075 && (z < 0.72 || y > 0.55) ? 0xd98a6a : y > 0.3 ? 0xf6fdff : 0xcfeaff);
+  },
+  b => {                                                            // a pizza moon: golden, saucy round the edge, with toppings
+    b.add(new THREE.SphereGeometry(1, 36, 28), (x, y, z) => { const k = y + Math.sin(x * 5 + z * 3) * 0.09; return k > 0.55 ? 0xfff0b0 : k > -0.42 ? 0xffd04a : 0xff9a3a; });
+    for (const [x, y, r, c] of [[-0.62, 0.55, 0.2, 0xe4503a], [0.58, 0.62, 0.17, 0xe4503a], [0.72, -0.42, 0.19, 0xe4503a], [-0.66, -0.52, 0.16, 0xe4503a], [0.02, 0.86, 0.12, 0x7a3a4a], [0.1, -0.78, 0.15, 0x7a3a4a], [-0.3, 0.8, 0.08, 0xffffff], [0.86, 0.12, 0.1, 0xffffff]]) {
+      const z = Math.sqrt(Math.max(0.02, 1 - x * x - y * y)); b.ball(r, r, 0.05, x, y, z, c, -Math.asin(y), Math.atan2(x, z), 0);
+    }
+  },
+  b => {                                                            // the big one: a little world with a volcano for a hat
+    b.add(new THREE.SphereGeometry(1, 48, 38), (x, y, z) => { const k = crack(x, y, z); return k < 0.06 && (z < 0.75 || Math.abs(x) > 0.62) ? 0xffb52e : k < 0.11 && (z < 0.75 || Math.abs(x) > 0.62) ? 0xff6a2b : y > 0.2 ? 0x8a5470 : 0x6e4260; });
+    b.add(volcano(20), (x, y) => y > 1.62 ? 0xffd04a : y > 1.42 ? 0xff7a2e : 0x9c627c, 0, 0.8, 0, 0, 0, 0, 0.5, 0.5, 0.5);
+    for (const [x, y, z, r, c] of [[0, 1.8, 0, 0.2, 0xffe27a], [0.24, 2.02, 0.05, 0.16, 0xffb52e], [-0.18, 2.1, 0, 0.13, 0xff8a3d], [0.05, 2.3, 0, 0.1, 0xffe27a]]) b.ball(r, r, r, x, y, z, c);
+  }
+];
+// A volcano: wide feet, a pinched top and a hollow crater. About 1.7 tall.
+function volcano(n = 18) {
+  const g = new THREE.LatheGeometry([[1.75, 0], [1.3, 0.35], [0.92, 0.85], [0.66, 1.4], [0.6, 1.62], [0.5, 1.7], [0.4, 1.6], [0.28, 1.45], [0.01, 1.42]].map(p => new THREE.Vector2(...p)), n); return g;
+}
+const planetGeo = [PLANETS, REEF, IO].map(set => set.map(f => ['happy', 'sleepy'].map(mood => { const b = new Build(); f(b); face(b, 0.93, 1, mood, 0.12); return b.geo(); })));
 const geoOf = kind => planetGeo[WORLDS.indexOf(W)][kind];
 export function buildPlanet(kind) {
   const both = geoOf(kind), m = inked(both[0]);
@@ -253,6 +274,37 @@ export const jellyGeo = (() => {                                     // a moon j
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.4; b.add(new THREE.CapsuleGeometry(0.1, 0.5, 2, 7), 0xd9cdea, Math.cos(a) * 0.72, -0.5, Math.sin(a) * 0.72, Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25); }
   return face(b, 1.13, 0.95, 'happy', 0.24).geo();
 })();
+export const lavaGeo = (() => {                                      // Io's rock: a lump of lava with a skin on it
+  const b = new Build(), g = new THREE.IcosahedronGeometry(1, 4), Q = g.attributes.position;
+  for (let i = 0; i < Q.count; i++) { _v.fromBufferAttribute(Q, i).normalize(); const k = 1 + 0.1 * Math.sin(_v.x * 5 + 1) * Math.sin(_v.y * 4) + 0.07 * Math.sin(_v.z * 6); g.attributes.normal.setXYZ(i, _v.x, _v.y, _v.z); Q.setXYZ(i, _v.x * k, _v.y * k, _v.z * k); }
+  b.add(g, (x, y, z) => { const k = crack(x, y, z, 1.15); return k < 0.13 ? 0xffe27a : k < 0.25 ? 0xff7a2e : y > 0.3 ? 0x94607e : 0x74466a; });
+  return b.geo();
+})();
+export const ventGeo = (() => {                                      // a geyser asleep in the river, puffing a little
+  const b = new Build(); b.add(volcano(22), (x, y) => y > 0.86 ? 0xfff6d8 : y > 0.7 ? 0xffd04a : y > 0.32 ? 0xc77a8a : 0xa85f7a, 0, -0.1, 0, 0, 0, 0, 1.05, 0.66, 1.05);
+  return face(b, 1.12, 0.8, 'happy', 0.42).geo();
+})();
+export const plumeGeo = (() => {                                     // an eruption: arcs of lava thrown up and out, about 3 tall
+  const b = new Build(), N = 8;
+  const jet = (a, out, top, r, end) => {
+    const p = []; for (let k = 0; k <= 7; k++) { const s = k / 7 * end; p.push(new THREE.Vector3(Math.cos(a) * out * s, top * 4 * s * (1 - s), Math.sin(a) * out * s)); }
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 9, r, 6), Q = g.attributes.position, L = p[7], n = g.attributes.normal;
+    for (let k = 0; k < Q.count; k++) { const t = Math.floor(k / 7) / 9, w = 1.25 - t * 0.6; const nx = n.getX(k), ny = n.getY(k), nz = n.getZ(k); Q.setXYZ(k, Q.getX(k) + nx * r * (w - 1), Q.getY(k) + ny * r * (w - 1), Q.getZ(k) + nz * r * (w - 1)); }
+    const tint = (x, y, z) => { const o = Math.hypot(x, z) / 1.7; return o < 0.22 ? 0xffffff : o < 0.55 ? 0xffd9b0 : 0xffa27a; };
+    b.add(g, tint); b.add(new THREE.SphereGeometry(r * 1.35, 9, 7), tint, L.x, L.y, L.z);
+  };
+  for (let k = 0; k < N; k++) jet(k / N * Math.PI * 2 + (k % 2) * 0.2, k % 2 ? 1.75 : 2.3, k % 2 ? 2.9 : 2.1, k % 2 ? 0.17 : 0.15, k % 2 ? 0.8 : 0.86);
+  b.cap(0.26, 1.7, 0, 1.0, 0, 0xffffff).ball(0.3, 0.42, 0.3, 0.05, 2.35, 0, 0xffffff).ball(0.16, 0.2, 0.16, -0.12, 2.95, 0.05, 0xffe2c0).ball(0.12, 0.13, 0.12, 0.5, 3.2, 0.1, 0xffc49a).ball(0.1, 0.1, 0.1, -0.7, 3.0, -0.2, 0xffc49a);
+  return b.geo();
+})();
+const veilGeo = (() => { const g = new THREE.LatheGeometry([[0.3, 0], [0.24, 1.2], [0.5, 2.3], [1.2, 2.75], [2, 2.4], [2.6, 1.5], [2.85, 0.5]].map(p => new THREE.Vector2(...p)), 40); return g; })();      // the thin umbrella of gas over Io's tallest plumes
+export const isleGeo = [0, 1, 2].map(k => {                           // islands beside the lava: a volcano, basalt columns, sulfur crystals
+  const b = new Build(), base = r => b.add(new THREE.SphereGeometry(1, 14, 9), (x, y) => y > -0.12 ? 0xf2bf4c : y > -0.4 ? 0xb8623f : 0x5c3350, 0, -0.35, 0, 0, 0, 0, r, 0.8, r);
+  if (k === 0) { base(2.05); b.add(volcano(20), (x, y, z) => { const a = Math.atan2(z, x), s = Math.sin(a * 3 + 0.6) + Math.sin(y * 5) * 0.16; return y > 1.5 ? 0xffe27a : y > 1.32 || s > 0.8 ? 0xff7a2e : s > 0.64 ? 0xc7402e : y > 0.75 ? 0x7d4a5e : 0x93566a; }); b.ball(0.4, 0.14, 0.4, 0, 1.5, 0, 0xfff0a0); }
+  else if (k === 1) { base(1.7); for (const [x, z, h] of [[0, 0, 2.5], [0.62, 0.15, 1.9], [-0.6, 0.2, 1.6], [0.28, -0.58, 2.1], [-0.35, -0.55, 1.3], [0.3, 0.66, 1.1], [-0.35, 0.74, 0.75], [0.95, -0.42, 0.9], [-1.1, -0.2, 0.7]]) b.add(new THREE.CylinderGeometry(0.36, 0.38, h, 6), (px, y) => y > h - 0.06 ? 0xffd76a : y < 0.5 ? 0x4a2b45 : 0x6a4060, x, h / 2, z); }
+  else { base(1.6); for (const [x, z, h, rz, rx, c] of [[0, 0, 2.1, 0.05, 0, 0xffe27a], [0.55, 0.1, 1.5, -0.4, 0, 0xffc93c], [-0.5, 0.15, 1.6, 0.42, 0, 0xffd04a], [0.1, 0.55, 1.1, -0.1, 0.45, 0xfff0a8], [0.25, -0.5, 1.4, -0.2, -0.4, 0xffb52e]]) b.add(new THREE.CylinderGeometry(0.02, 0.26, h, 5), (px, y) => y > h * 0.6 ? 0xfff6cf : c, x, h / 2 - 0.05, z, rx, 0, rz).add(new THREE.CylinderGeometry(0.26, 0.2, 0.2, 5), c, x * 0.95, 0.02, z * 0.95); b.ball(0.5, 0.22, 0.5, -0.95, 0.32, 0.55, 0xff7a2e).ball(0.32, 0.14, 0.32, -0.95, 0.48, 0.55, 0xffe27a); }
+  return b.geo();
+});
 export const arrowGeo = (() => { const b = new Build(); for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(1.75, 0.04, 0.4), 0xffffff, s * 0.5, 0, 0.6, 0, s * -0.92, 0); return b.geo(); })();   // one chevron of a current
 export const coralGeo = [0, 1, 2].map(k => {                          // a floating clump of reef, for beside the river
   const b = new Build(), cap = (r, l, x, y, z, c, ax, az) => b.add(new THREE.CapsuleGeometry(r, l, 2, 6), c, x, y, z, ax, 0, az), ball = (r, ry, x, y, z, c) => b.add(new THREE.SphereGeometry(1, r > 0.4 ? 12 : 7, r > 0.4 ? 8 : 5), c, x, y, z, 0, 0, 0, r, ry, r);
@@ -288,7 +340,7 @@ export const rampGeo = WORLDS.map(w => {                                      //
   b.add(g, w.ramp);
   for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
     const t = 0.3 + k * 0.24;
-    b.box(1.5, 0.08, 0.36, 0.04, s * 0.6, rampLift(t) + 0.1, -t * RAMP_LEN, [0xffc93c, 0xff8a3d, 0xff7fb8][k], Math.atan(RAMP_H * 1.6 * t ** 0.6 / RAMP_LEN), s * 0.5, 0);
+    b.box(1.5, 0.08, 0.36, 0.04, s * 0.6, rampLift(t) + 0.1, -t * RAMP_LEN, [0xffc93c, 0xff8a3d, 0xff7fb8][k], Math.atan(RAMP_H * 1.6 * t ** 0.6 / RAMP_LEN), s * -0.5, 0);
   }
   return b.geo();
 });
@@ -303,10 +355,15 @@ export function buildHole() {
   if (W.reef) {                                                      // dressed for the water: goggles pushed up, snorkel, swim ring
     for (const s of [-1, 1]) b.torus(1.05, 0.26, Math.PI * 2, s * 1.2, 3.1, -3.35, 0xff7f6a, -0.75, 0, 0).ball(0.95, 0.95, 0.25, s * 1.2, 3.1, -3.3, 0x9ff0ff, -0.75, 0, 0);
     b.cap(0.36, 4.2, 4.7, 3.2, -0.6, 0xffd24a).torus(1.1, 0.36, Math.PI / 2, 3.6, 0.9, -0.6, 0xffd24a, 0, 0, -Math.PI / 2).ball(0.5, 0.42, 0.5, 4.7, 5.7, -0.6, 0xff7f6a);
+  } else if (W.io) {                                                 // off to toast a marshmallow, in a hard hat with a lamp
+    b.add(new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0xffd24a, 0, 2.6, 0.2, -0.12, 0, 0, 4.1, 3.4, 4.1).cyl(4.9, 4.9, 0.4, 0, 2.6, 0.1, 0xffb52e, -0.12, 0, 0).box(0.9, 0.7, 7, 0.3, 0, 5.2, 0.2, 0xffb52e, -0.12, 0, 0);
+    b.cyl(0.95, 0.95, 0.7, 0, 4.1, -3.8, 0x6a4060, Math.PI / 2 - 0.2, 0, 0).ball(0.75, 0.75, 0.3, 0, 4.15, -4.15, 0xfffbe0);
+    b.cap(0.16, 6.4, 5.6, 2.2, -2.4, 0x9c6a4a, -0.35, 0, -0.35).add(new THREE.CapsuleGeometry(0.85, 0.8, 6, 16), (x, y) => y > 6.1 ? 0xd98a4a : 0xfff6ea, 6.85, 5.6, -3.6, -0.35, 0, -0.35).ball(0.9, 0.9, 0.9, 4.6, -0.6, -1.6, 0x2a1748);
   } else b.cone(2.3, 4.2, 1.2, 5.6, 0.6, 0x5aa9ff, 0.1, 0, -0.45).torus(2.05, 0.42, Math.PI * 2, 0.25, 3.95, 0.35, 0xfff4e6, Math.PI / 2, 0.25, 0).ball(0.7, 0.7, 0.7, 2.2, 7.4, 0.8, 0xfff4e6);
   g.add(b.mesh());
   const ring = new Build();
   if (W.reef) ring.add(new THREE.TorusGeometry(4.7, 1.15, 14, 60), (x, y, z) => Math.floor((Math.atan2(z, x) / Math.PI + 1) * 6) % 2 ? 0xfff4e6 : 0xff7f6a, 0, -2.7, 0, Math.PI / 2, 0, 0);
+  else if (W.io) for (const [R, th, a, c] of [[6.3, 0.62, 0xffd04a, 0xff6a2b], [7.6, 0.4, 0x6a4060, 0xff6a2b]]) ring.add(new THREE.TorusGeometry(R, th, 10, 60), (x, y, z) => Math.sin(Math.atan2(z, x) * 9 + R) > 0.2 ? a : c, 0, 0, 0, Math.PI / 2, 0, 0, 1, 1, 0.6);
   else [[6.2, 0.55, 0xff8a3d], [7.4, 0.42, 0xff5fa2], [8.4, 0.26, 0x9b6bff]].forEach(([R, t, c]) => ring.torus(R, t, Math.PI * 1.75, 0, 0, 0, c, Math.PI / 2, 0, R, 1, 1, 0.5));
   g.ring = ring.mesh(); g.ring.rotation.x = 0.22; g.add(g.ring);
   return g;
@@ -327,10 +384,10 @@ export function buildSlope() {
   geo.setIndex(idx);
   const R = W.river, v3 = a => ({ value: new THREE.Vector3(...a) });
   const mat = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { t: { value: 0 }, fog: { value: new THREE.Color(W.fog) }, glow: { value: 0 }, ca: v3(R.a), cb: v3(R.b), ce: v3(R.edge), cl: v3(R.line), cw: v3(R.swell), web: { value: R.web } },
+    side: THREE.DoubleSide, uniforms: { t: { value: 0 }, fog: { value: new THREE.Color(W.fog) }, glow: { value: 0 }, ca: v3(R.a), cb: v3(R.b), ce: v3(R.edge), cl: v3(R.line), cw: v3(R.swell), web: { value: R.web }, hot: { value: R.hot || 0 } },
     vertexShader: 'varying vec2 q;varying float z;void main(){q=uv;vec4 p=modelViewMatrix*vec4(position,1.);z=-p.z;gl_Position=projectionMatrix*p;}',
     fragmentShader: `
-      uniform float t,glow,web;uniform vec3 fog,ca,cb,ce,cl,cw;varying vec2 q;varying float z;
+      uniform float t,glow,web,hot;uniform vec3 fog,ca,cb,ce,cl,cw;varying vec2 q;varying float z;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
       void main(){
         float e=abs(q.x)/${HALF.toFixed(1)};
@@ -344,6 +401,9 @@ export function buildSlope() {
         c=mix(c,cl,smoothstep(.975,.985,f)*.55*fade*(1.-web*.6));
         // light dancing on the shallows
         if(web>0.){vec2 p=q*vec2(.8,.5);float b=sin(p.x+sin(p.y*1.3+t*.6)*1.2)+sin(p.y*1.1+sin(p.x*1.4-t*.5)*1.3);c+=cl*(1.-smoothstep(.05,.16,abs(b)))*.2*fade;}
+        // lava: dark plates drifting on something much brighter
+        if(hot>0.){vec2 p=vec2(q.x*.5,q.y*.3-t*.35);float a=sin(p.x*1.7+sin(p.y*1.25)*1.5+p.y*.2),b=sin(p.y*1.75+sin(p.x*1.9+1.)*1.4),m=min(abs(a),abs(b));float far=1.-smoothstep(60.,170.,z),pu=.85+.15*sin(t*1.7+q.y*.15);
+          c=mix(c,vec3(.34,.035,.025),smoothstep(.24,.12,m)*.8*far);c=mix(c,cl*pu,smoothstep(.115,.08,m)*far);c=mix(c,vec3(1.,.62,.13),smoothstep(.045,.02,m)*far*.9);}
         // stars caught in the current
         vec2 g=q*vec2(.9,.55),i=floor(g),o=fract(g)-.5;float r=h(i);
         vec2 k=(vec2(h(i+7.),h(i+13.))-.5)*.7;
@@ -375,6 +435,7 @@ export function buildSlope() {
   return g;
 }
 
+export const shockGeo = new THREE.TorusGeometry(1, 0.035, 8, 64);
 export function buildRing(R = 7, tube = 0.5) {
   const g = new THREE.TorusGeometry(R, tube, 10, 60);
   return new Build().add(g, (x, y) => RAINBOW[Math.floor((Math.atan2(y, x) / Math.PI + 1) * 6) % 6]).geo();
@@ -400,6 +461,7 @@ export const galaxyTex = WORLDS.map(w => canvasTex(512, 512, (x) => {           
   }
 }));
 export const bubbleTex = canvasTex(64, 64, x => { x.lineWidth = 5; x.strokeStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(32, 32, 26, 0, 7); x.stroke(); x.fillStyle = 'rgba(255,255,255,.16)'; x.fill(); x.lineWidth = 6; x.lineCap = 'round'; x.strokeStyle = '#fff'; x.beginPath(); x.arc(32, 32, 16, 3.5, 4.6); x.stroke(); });
+export const beamTex = canvasTex(64, 128, (x, w, h) => { for (let X = 0; X < w; X++) { const e = Math.sin((X + 0.5) / w * Math.PI) ** 1.6, g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(0.6, `rgba(255,150,60,${0.4 * e})`); g.addColorStop(1, `rgba(255,225,140,${0.95 * e})`); x.fillStyle = g; x.fillRect(X, 0, 1, h); } });
 export function buildSky() {
   const tex = canvasTex(2048, 1024, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -413,9 +475,35 @@ export function buildSky() {
   sky.add(new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })));
   sky.children[0].renderOrder = -10;
   for (const [n, size, o] of [[900, 1.6, 0.75], [160, 3.2, 1]]) {                // crisp little stars
-    const p = []; for (let i = 0; i < n; i++) { _v.randomDirection().multiplyScalar(850); p.push(_v.x, _v.y, _v.z); }
+    const p = []; for (let i = 0; i < n; i++) { _v.randomDirection(); if (W.io) _v.y = Math.abs(_v.y); _v.multiplyScalar(850); p.push(_v.x, _v.y, _v.z); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     sky.add(new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex, color: 0xfff1d6, size: 2.2 * size * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: o, fog: false, depthWrite: false })));
+  }
+  if (W.io) {                                                       // the moon itself, rolling away under you, and the giant it circles
+    const map = canvasTex(2048, 1024, (x, w, h) => {
+      x.fillStyle = '#d98a3a'; x.fillRect(0, 0, w, h);
+      const spot = (cx, cy, r, c, a, sq = 1) => { for (const o of [-w, 0, w]) { x.globalAlpha = a; x.fillStyle = c; x.beginPath(); for (let k = 0; k <= 22; k++) { const t = k / 22 * Math.PI * 2, q = r * (1 + 0.16 * Math.sin(t * 3 + cx) + 0.09 * Math.sin(t * 5 + cy)); x.lineTo(cx + o + Math.cos(t) * q, cy + Math.sin(t) * q * sq); } x.fill(); } };
+      for (let i = 0; i < 150; i++) spot(Math.random() * w, Math.random() * h, 20 + Math.random() * 90, ['#f0b94e', '#c9702f', '#f6d98a', '#b8552f', '#e8a23f'][i % 5], 0.5);
+      for (let i = 0; i < 46; i++) { const X = Math.random() * w, Y = Math.random() * h, r = 7 + Math.random() * 20; spot(X, Y, r * 1.9, '#a8402c', 0.55); spot(X, Y, r, '#4a2135', 1); spot(X, Y, r * 0.5, '#ff8a2e', 1); spot(X, Y, r * 0.24, '#ffe27a', 1); }
+      x.globalAlpha = 1;
+    });
+    map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;
+    const land = new THREE.ShaderMaterial({ depthWrite: false, uniforms: { map: { value: map }, haze: { value: new THREE.Color(W.fog) } }, vertexShader: 'varying vec2 q;varying float k;void main(){q=uv;vec3 n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);k=abs(dot(n,normalize(p.xyz)));gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D map;uniform vec3 haze;varying vec2 q;varying float k;void main(){vec3 c=texture2D(map,q).rgb;c=mix(haze,c*.82,smoothstep(.0,.24,k)*.85);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
+    sky.land = new THREE.Mesh(new THREE.SphereGeometry(700, 96, 64).rotateZ(Math.PI / 2), land); sky.land.position.y = -709; sky.land.renderOrder = -8; sky.land.frustumCulled = false; sky.ground = new THREE.Group(); sky.ground.add(sky.land); sky.add(sky.ground);
+    const jup = canvasTex(1024, 512, (x, w, h) => {
+      const C = ['#b98a74', '#e9cfa6', '#c98a5e', '#fff0d2', '#d9a070', '#f3dcb4', '#a8624a', '#f7e6c4', '#cf9468', '#ead0a4', '#b07a66'];
+      C.forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let X = 0; X <= w; X += 8) x.lineTo(X, h * i / C.length + Math.sin(X / w * Math.PI * 2 * (3 + i % 4) + i * 2) * 7 + Math.sin(X / w * Math.PI * 2 * (9 + i) + i) * 3); x.lineTo(w, h); x.fill(); });
+      const oval = (X, Y, a, b, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(X, Y, a, b, 0, 0, 7); x.fill(); };
+      oval(300, 322, 66, 36, '#f7e6c4'); oval(300, 322, 54, 28, '#d9603f'); oval(300, 322, 32, 15, '#f08a5a'); for (let i = 0; i < 12; i++) oval((i * 173) % w, 90 + (i * 61) % 330, 13, 6, '#fff3da');
+    });
+    sky.jove = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshToonMaterial({ gradientMap: RAMP, map: jup, fog: false })); sky.jove.scale.setScalar(150); sky.jove.position.set(-235, 92, -640); sky.jove.rotation.set(0.15, 0, 0.22); sky.add(sky.jove);
+    const mat = new THREE.MeshToonMaterial({ gradientMap: RAMP, vertexColors: true, fog: false, color: 0xd9a8a0 }); sky.peaks = [];
+    for (const [x, z, s, c] of [[190, -600, 44, 0xffd9a0], [-90, -680, 30, 0xffc08a], [420, -520, 60, 0xd8ccff], [-430, -500, 52, 0xffb07a], [40, 640, 60, 0xffc08a]]) {
+      const cone = new Build().add(volcano(26), (px, py, pz) => { const s = Math.sin(Math.atan2(pz, px) * 3 + 0.6) + Math.sin(py * 5) * 0.16; return py > 1.45 ? 0xffd04a : s > 0.8 && py > 0.25 ? 0xff7a2e : py < 0.3 ? 0xa8553a : 0x7d4a5e; }).geo();
+      const m = new THREE.Mesh(cone, mat), e = new THREE.Mesh(plumeGeo, new THREE.MeshToonMaterial({ gradientMap: RAMP, vertexColors: true, fog: false, color: c })), y = -Math.hypot(x, z) * 0.172;
+      e.add(new THREE.Mesh(veilGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })));
+      m.position.set(x, y, z); m.scale.setScalar(s); e.position.set(x, y + s * 1.5, z); e.size = s * 0.95; e.scale.setScalar(e.size); sky.ground.add(m, e); sky.peaks.push(e);
+    }
   }
   // Toy planets far away, for scale. No fog on them, or they'd vanish.
   if (W.whale) { sky.whale = buildWhale(); sky.whale.scale.setScalar(2.6); sky.add(sky.whale); }

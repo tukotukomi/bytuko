@@ -15,7 +15,8 @@ const FAR = 1000;                 // light years to the next galaxy, from any of
 let GOAL = 400, LY = 2.5, NEED = [0, 60, 170];      // energy that gets you there, light years per energy, and energy before each size of planet (see worlds.js)
 const PAY = [10, 18, 32], RADIUS = [1.15, 1.75, 2.5];
 const RIBBON = 0.95;              // how strongly the thumb ribbon steers, against the keys at 1
-const GRAV = 17, WALL = M.HALF - 0.9, POWER_AT = 2500;
+let GRAV = 17;                    // each galaxy can have its own
+const WALL = M.HALF - 0.9, POWER_AT = 2500;
 const COLORS = [0xffd24a, 0xff7fb8, 0x6cc8ff];
 
 // ---------- saved progress ----------
@@ -29,6 +30,7 @@ save.tricks ||= {};                                                 // by id: { 
 if (save.ollies) { save.tricks['trick-ollie'] = { n: save.ollies }; } delete save.ollies; for (const q of save.quests || []) for (const f in q) if (q[f] === 'ollie') q[f] = 'trick-ollie';
 if (!Array.isArray(save.w)) { save.w = [{ level: save.level || 1, dust: save.dust || [0, 0, 0], best: save.best || 0, runs: save.runs || 0 }]; if (save.best >= FAR) save.open = 2; }   // from when there was one galaxy
 WORLDS.forEach((_, i) => { save.w[i] = { level: 1, dust: [0, 0, 0], best: 0, runs: 0, ...save.w[i] }; });
+save.w.forEach((w, i) => { if (w.best >= FAR) save.open = max(save.open | 0, i + 2); });        // a galaxy added since you got this far is open
 save.open = clamp(save.open | 0, 1, WORLDS.length); save.at = clamp(save.at | 0, 0, save.open - 1);
 let at = save.at;                 // the galaxy on screen; you can look at one you haven't reached yet
 const me = () => save.w[at], levels = () => WORLDS[at].levels, lv = () => levels()[me().level - 1], locked = () => at >= save.open;
@@ -78,7 +80,8 @@ function pool(geo, cap, colored) {
   return { m, o, cap, n: 0, start() { this.n = 0; }, put(mat, color) { if (this.n >= cap) return; m.setMatrixAt(this.n, mat); if (color) m.setColorAt(this.n, color); this.n++; }, end() { m.count = o.count = this.n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
 }
 const stars = pool(M.starGeo, 220, true), wisps = pool(M.wispGeo, 50, true), rocks = pool(M.rockGeo, 40), ramps = pool(M.rampGeo[0], 8);
-const jellies = pool(M.jellyGeo, 12, true), corals = M.coralGeo.map(g => pool(g, 24));
+const jellies = pool(M.jellyGeo, 12, true), corals = M.coralGeo.map(g => pool(g, 24)), plumes = pool(M.plumeGeo, 40, true);
+const targets = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: M.beamTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending }), 20); targets.frustumCulled = false; targets.renderOrder = 2; scene.add(targets);
 const rings = pool(M.buildRing(), 14);
 const bits = (() => { const m = new THREE.InstancedMesh(M.starGeo, new THREE.MeshBasicMaterial({ fog: false }), 150); m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(450), 3); scene.add(m); return m; })();
 const blobs = new THREE.InstancedMesh(blobGeo, blobMat, 260); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
@@ -86,7 +89,7 @@ const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 1), ne
 const arrows = new THREE.InstancedMesh(M.arrowGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60 }), 160); arrows.frustumCulled = false; arrows.renderOrder = 2; arrows.setColorAt(0, new THREE.Color()); scene.add(arrows);
 const BUB = 110, bubbles = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: M.bubbleTex, color: 0xd8fff8, size: 0.9, transparent: true, opacity: 0.6, depthWrite: false, fog: false })); bubbles.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BUB * 3), 3)); bubbles.frustumCulled = false; scene.add(bubbles);
 const JELLY = [0xffa0c8, 0xc9a4ff, 0xffbe8f].map(c => new THREE.Color(c));
-const C3 = COLORS.map(c => new THREE.Color(c)), WHITE = new THREE.Color(0xffffff);
+const C3 = COLORS.map(c => new THREE.Color(c)), WHITE = new THREE.Color(0xffffff), STEAM = new THREE.Color(0xe8fbff), LAVA = new THREE.Color(0xff8a2e), FIRE = new THREE.Color(0xff9a3a), GLOW = new THREE.Color(0xffd45a);
 
 // The wake left behind the board.
 const WN = 90, wakeP = new Float32Array(WN * 6), wakeC = new Float32Array(WN * 8), wakeGeo = new THREE.BufferGeometry();
@@ -98,6 +101,18 @@ let wakePts = [];
 const ARC = 48, arcGeo = new THREE.RingGeometry(0.2, 0.36, ARC, 1, PI / 2, -PI * 2), arc = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false })), arcBack = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.42, ARC, 1), new THREE.MeshBasicMaterial({ color: 0x24123a, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false }));
 arc.renderOrder = 4; arcBack.renderOrder = 3; scene.add(arcBack, arc);
 
+// The ring he bursts through at the top of the last jump, and the ripples it leaves.
+const gate = new THREE.Mesh(rings.m.geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); gate.visible = false; scene.add(gate);
+const shocks = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(M.shockGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); m.visible = false; m.t = 1; scene.add(m); return m; });
+function shock(p, dir) { const m = shocks.find(s => s.t >= 1); if (!m) return; m.t = 0; m.position.copy(p); m.lookAt(_w.copy(p).add(dir)); m.visible = true; }
+function drawGate(dt, p) {
+  if (G.mode === 'leap') { const k = clamp(G.t / (P.hang * 0.75), 0, 1); gate.visible = true; gate.material.opacity = k; gate.scale.setScalar(0.62 * (1 - (1 - k) ** 3 * cos(k * 5))); gate.rotateZ(dt * 3); }
+  else if (G.mode === 'fly' && fly.t < 0.7) {
+    const k = fly.t / 0.7; gate.scale.setScalar(0.62 + 1.5 * (1 - (1 - k) ** 2)); gate.material.opacity = (1 - k) ** 1.5; gate.rotateZ(dt * 3);
+    if (fly.puffs < 4 && fly.t > fly.puffs * 0.11) { fly.puffs++; shock(_v.copy(p).setY(p.y + 1), fly.dir); }
+  } else gate.visible = false;
+  for (const m of shocks) if (m.t < 1) { m.t = min(1, m.t + dt / 0.6); const e = 1 - (1 - m.t) ** 2; m.scale.setScalar(1.5 + e * 9); m.material.opacity = (1 - m.t) * 0.75; m.visible = m.t < 1; }
+}
 // ---------- the run ----------
 const G = { mode: 'title', time: 0, paused: false, cardT: 0 };
 const P = { u: 0, d: 0, y: 0, vu: 0, v: 0, vy: 0, air: false, spin: 0, spun: 0, stun: 0, safe: 0, lean: 0, crouch: 0, boost: 0, gvy: 0 };
@@ -108,12 +123,14 @@ const planetPool = [[], [], []];
 function travel(i) {
   clearItems(); planetPool.forEach(p => { p.forEach(m => scene.remove(m)); p.length = 0; });
   at = i; if (!locked()) { save.at = i; store(); }
-  const w = WORLDS[i]; M.setWorld(i); GOAL = w.goal; LY = FAR / GOAL; NEED = w.need;
+  const w = WORLDS[i]; M.setWorld(i); GRAV = w.grav || 17; GOAL = w.goal; LY = FAR / GOAL; NEED = w.need;
   if (sky) scene.remove(sky, hole);
   sky = skies[i] ||= M.buildSky(); hole = holes[i] ||= M.buildHole(); scene.add(sky, hole);
   scene.fog.color.set(w.fog); hemi.color.set(w.light[0]); hemi.groundColor.set(w.light[1]); sun.color.set(w.light[2]);
   galaxy.material.map = M.galaxyTex[i];
-  ramps.m.geometry = ramps.o.geometry = M.rampGeo[i]; rocks.m.geometry = rocks.o.geometry = w.reef ? M.urchinGeo : M.rockGeo;
+  ramps.m.geometry = ramps.o.geometry = M.rampGeo[i]; rocks.m.geometry = rocks.o.geometry = w.reef ? M.urchinGeo : w.io ? M.lavaGeo : M.rockGeo;
+  jellies.m.geometry = jellies.o.geometry = w.io ? M.ventGeo : M.jellyGeo; corals.forEach((c, k) => { c.m.geometry = c.o.geometry = (w.io ? M.isleGeo : M.coralGeo)[k]; });
+  Object.assign(bubbles.material, { map: w.io ? M.glowTex : M.bubbleTex, size: w.io ? 0.55 : 0.9, opacity: w.io ? 0.95 : 0.6 }); bubbles.material.color.set(w.io ? 0xffa040 : 0xd8fff8);
   document.body.style.background = w.sky[0][1]; buildSlope(); music.song(i); cam.snap = true;
 }
 
@@ -129,7 +146,9 @@ function layOut(seed) {
   const col = () => floor(r() * 3);
   const line = (d, n, c, f, type = 'star', step = 2.3) => { for (let i = 0; i < n; i++) add({ type, c, u: clamp(f(i), -8.6, 8.6), d: d + i * step, up: 1 }); };
   const planet = (d, u, kind) => { const mesh = planetPool[kind].pop() || M.buildPlanet(kind); mesh.visible = false; scene.add(mesh); add({ type: 'planet', kind, u, d, up: RADIUS[kind] + 0.35, mesh, ready: null }); };
-  const L = lv(), reef = WORLDS[at].reef;
+  const L = lv(), { reef, io, air: A = 1, spring = 9 } = WORLDS[at], springs = reef || io;
+  // where a jump is x metres after take-off, for Io's long, slow ones
+  const arcUp = (x, v) => { const s = x / 23; return 1.7 + v * s - GRAV / 2 * s * s; };
   let d = 44, seen = 0, nextRamp = 150, last = -1;
   line(d, 8, col(), () => 0); d = 74;
   while (d < M.LEN - 118) {
@@ -137,15 +156,15 @@ function layOut(seed) {
     if (d >= nextRamp && d < M.LEN - 170) {
       const u = (r() - 0.5) * 9, c = col();
       rampList.push({ u, d }); line(d - 9, 3, c, () => u);
-      for (let i = 0; i < 9; i++) { const q = (i + 1) / 10; add({ type: i === 4 ? 'wisp' : 'star', c, u, d: d + M.RAMP_LEN + 2 + i * 2.7, up: 1.6 + 13 * q * (1 - q) + (1 - q) * 0.8 }); }
-      for (const x of [17, 21, 25]) add({ type: 'wisp', c: (c + 1) % 3, u, d: d + M.RAMP_LEN + x, up: HIGH });      // for a charged ollie off the lip
-      nextRamp = d + 230 + r() * 50; d += 52; continue;
+      for (let i = 0; i < 9; i++) { const q = (i + 1) / 10; add({ type: i === 4 ? 'wisp' : 'star', c, u, d: d + M.RAMP_LEN + 2 + i * 2.7, up: io ? arcUp(2 + i * 3.6, 10.3) : 1.6 + 13 * q * (1 - q) + (1 - q) * 0.8 }); if (io) items[items.length - 1].d = d + M.RAMP_LEN + 2 + i * 3.6; }
+      for (const x of [17, 21, 25]) add({ type: 'wisp', c: (c + 1) % 3, u, d: d + M.RAMP_LEN + x * A, up: io ? arcUp(x * A, 17.6) : HIGH });      // for a charged ollie off the lip
+      nextRamp = d + 230 + r() * 50; d += 52 * A; continue;
     }
-    let k; do k = floor(r() * (reef ? 8 : 6)); while (k === last); if (reef && !seen++) k = 6; last = k;      // the reef opens with a jelly
+    let k; do k = floor(r() * (springs ? 8 : 6)); while (k === last); if (springs && !seen++) k = 6; last = k;      // the reef opens with a jelly
     const c = col(), a = (r() - 0.5) * 9, w = r() * 6;
     if (k === 0) { line(d, 9, c, i => sin(i * 0.5 + w) * 5); d += 28 * L.gap; }
     else if (k === 1) {                                              // a fork: two colors, one rock between
-      line(d, 7, c, () => -5.4); line(d, 7, (c + 1 + floor(r() * 2)) % 3, () => 5.4); add({ type: 'rock', u: 0, d: d + 7, up: 1.1, s: 1.35, sway: reef ? 2.6 : 0 }); d += 26 * L.gap;
+      line(d, 7, c, () => -5.4); line(d, 7, (c + 1 + floor(r() * 2)) % 3, () => 5.4); add({ type: 'rock', u: 0, d: d + 7, up: 1.1, s: 1.35, sway: reef ? 2.6 : 0, fall: io ? 1 : 0 }); d += 26 * L.gap;
     } else if (k === 2) { line(d, 4, c, i => a + (i % 2 ? 2.4 : -2.4), 'wisp', 5); d += 27 * L.gap; }
     else if (k === 3 || k === 4) {                                   // planets, bigger ones further down
       const kind = min(L.kind, p < 0.18 ? 0 : p < 0.45 ? (r() < 0.6 ? 1 : 0) : p < 0.62 ? 1 : (r() < 0.6 ? 2 : 1));
@@ -155,18 +174,18 @@ function layOut(seed) {
       const n = p > 0.35 && r() < 0.6 && d < M.LEN - 215 ? 2 : 1; let u = a * 0.7; line(d - 7, 3, c, () => u);
       for (let j = 0; j < n; j++) {
         const to = clamp(u + (r() - 0.5) * 7, -6, 6); add({ type: 'jelly', u, d, up: 0.9, c: floor(r() * 3), sq: 0 });
-        for (let i = 1; i <= 9; i++) { const x = i * 3.6, s = x / 23; add({ type: i === 5 ? 'wisp' : 'star', c: (c + j) % 3, u: lerp(u, to, i / 9), d: d + x, up: 1.6 + 14.7 * s - 8.5 * s * s }); }
-        for (const x of [27, 31, 35]) add({ type: 'wisp', c, u: lerp(u, to, min(1, x / 32)), d: d + x, up: 16 });      // up here only with a charged ollie
-        u = to; d += 40;
+        for (let i = 1; i <= 9; i++) { const x = i * 3.6 * A, s = x / 23; add({ type: i === 5 ? 'wisp' : 'star', c: (c + j) % 3, u: lerp(u, to, i / 9), d: d + x, up: io ? arcUp(x, spring + 5.7) : 1.6 + 14.7 * s - 8.5 * s * s }); }
+        for (const x of [27, 31, 35]) add({ type: 'wisp', c, u: lerp(u, to, min(1, x / 32)), d: d + x * A, up: io ? arcUp(x * A, spring + 13) : 16 });      // up here only with a charged ollie
+        u = to; d += 40 * A;
       }
-      d += 8;
+      d += 8 * A;
     } else if (k === 7) {                                            // a current: a fast lane that winds down the river
       const f = { d, len: 46, u: a * 0.6, w, k: 2.6 }; flows.push(f);
       for (let i = 0; i < 9; i++) add({ type: i % 4 === 3 ? 'wisp' : 'star', c, u: flowU(f, d + 3 + i * 5), d: d + 3 + i * 5, up: 1 });
       d += 60;
     } else {                                                         // rocks with a way through
       const n = p < 0.3 ? 2 : 3, hole = (r() - 0.5) * 11, way = reef ? 5 : 3.4;
-      for (let i = 0; i < n; i++) { let u, g = 0; do u = (r() - 0.5) * 16; while (abs(u - hole) < way && g++ < 30); if (g < 30) add({ type: 'rock', u, d: d + i * 5, up: 1, s: 1 + r() * 0.5, sway: reef ? 1.7 : 0 }); }
+      for (let i = 0; i < n; i++) { let u, g = 0; do u = (r() - 0.5) * 16; while (abs(u - hole) < way && g++ < 30); if (g < 30) add({ type: 'rock', u, d: d + i * 5, up: 1, s: 1 + r() * 0.5, sway: reef ? 1.7 : 0, fall: io && i !== 1 ? (u > 0 ? 1 : -1) : 0 }); }
       line(d, 5, c, () => hole); d += 26 * L.gap;
     }
   }
@@ -179,7 +198,7 @@ const HIGH = 11.6;
 function rampAt(u, d) { for (const r of rampList) if (d >= r.d && d <= r.d + M.RAMP_LEN && abs(u - r.u) < M.RAMP_W) return M.rampLift((d - r.d) / M.RAMP_LEN); return 0; }
 const floorAt = (u, d) => M.height(u, d) + rampAt(u, d);
 
-function toTitle() { G.mode = 'title'; document.body.className = 'title'; $('over').hidden = true; fly = null; Object.assign(P, { u: 0, d: 4, v: 0, vu: 0, air: false, spin: 0, stun: 0, lean: 0 }); P.y = floorAt(0, 4); gap = 14; energy = shown = 0; layOut(7); wakePts = []; drawTitle(); $('dist').hidden = true; }
+function toTitle() { noFlips(); tumble = null; G.mode = 'title'; document.body.className = 'title'; $('over').hidden = true; fly = null; Object.assign(P, { u: 0, d: 4, v: 0, vu: 0, air: false, spin: 0, stun: 0, lean: 0 }); P.y = floorAt(0, 4); gap = 14; energy = shown = 0; layOut(7); wakePts = []; drawTitle(); $('dist').hidden = true; }
 const ticks = () => { [1, 2].forEach(k => { $('tick' + k).hidden = lv().kind < k; $('tick' + k).style.left = NEED[k] / GOAL * 100 + '%'; }); };
 function start(seed) {
   if (locked()) return;
@@ -192,7 +211,7 @@ function start(seed) {
   save.runs++; me().runs++; store();
   ch = null; P.recent = null; P.kick = 0; G.told = G.toldFlip = false; G.flick = false; G.armed = null; noFlips(); stroke1.way = 0; tumble = null;
   G.mode = 'surf'; G.paused = false; document.body.className = 'surf'; $('over').hidden = true; $('dist').hidden = true; $('flick').classList.remove('show'); drawCounts(); ticks();
-  if (WORLDS[at].reef && me().runs <= 2) hint(t('jelly'), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
+  if (WORLDS[at].hint && me().runs <= 2) hint(t(WORLDS[at].hint), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
 }
 let hintT = 0;
 function hint(s, ms) { $('hint').textContent = s; $('hint').classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.remove('show'), ms); }
@@ -236,8 +255,8 @@ function bump(o, big) {
   pop(t(big ? 'bump' : 'rock')); music.sfx('bump');
 }
 function bounce(o) {
-  const k = spend(); o.sq = 1; o.cd = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = 9 + (k === null ? 0 : lift('jelly', k)); if (k !== null) popped(k); P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
-  M.place(_v, o.u, o.d, 1.6); burst(_v, JELLY[o.c], 12, 7, 0.32); music.air(true); music.sfx('boing'); buzz(20);
+  const k = spend(); o.sq = 1; o.cd = 1; o.spent = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = (WORLDS[at].spring || 9) + (k === null ? 0 : lift('jelly', k)); if (k !== null) popped(k); P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
+  M.place(_v, o.u, o.d, 1.6); burst(_v, WORLDS[at].io ? WHITE : JELLY[o.c], 12, 7, 0.32); music.air(true); music.sfx(WORLDS[at].io ? 'geyser' : 'boing'); buzz(20);
 }
 // ---------- the ollie ----------
 // Double tap for a small one; hold the second tap to wind up a bigger one. A wound-up ollie is
@@ -354,7 +373,7 @@ function surf(dt) {
     const o = items[i]; if (o.d > P.d + 6) break; if (o.gone) continue;
     if (o.sway) o.u = clamp(o.u0 + sin(G.time * 1.25 + o.phase) * o.sway, -8.4, 8.4);
     const dd = o.d - P.d, du = o.u - P.u, dy = M.height(o.u, o.d) + o.up - (P.y + 1);
-    if (o.type === 'jelly') { if (!o.cd && hypot(dd, du) < 2.1 && abs(dy) < 1.7 && (P.vy * P.air < 4 || P.recent)) bounce(o); }
+    if (o.type === 'jelly') { if (!o.cd && hypot(dd, du) < 2.1 && dy < 1.7 && dy > (WORLDS[at].io ? -5 : -1.7) && (P.vy * P.air < 4 || P.recent)) bounce(o); }
     else if (o.type === 'planet' || o.type === 'rock') {
       const R = (o.type === 'rock' ? o.s : RADIUS[o.kind]) + 0.55, ok = o.type === 'planet' && energy >= NEED[o.kind];
       if (hypot(dd, du) < R + (ok ? 0.5 : -0.1) && dy > (o.type === 'rock' ? -o.s - 0.7 : -R - 1)) { if (ok) take(o); else if (!P.safe) bump(o, o.type === 'planet'); }
@@ -381,25 +400,28 @@ function takeOff() {
   const a = floorAt(P.u, P.d - 0.4), b = floorAt(P.u, P.d);
   noFlips(); tumble = null; G.mode = 'leap'; G.t = 0; $('hint').classList.remove('show'); $('flick').classList.remove('show'); document.body.className = 'fly'; ribbonOff();
   P.air = true; P.x = M.curve(P.d) + P.u; P.vx = P.vu + M.curveSlope(P.d) * P.v; P.vy = P.vy0 = max(13, min(17, (b - a) / 0.4 * P.v)) + 8 * power(); P.hang = lerp(0.46, 0.36, power()); P.spin = 0; P.stun = 0;
-  music.air(true); music.sfx('jump'); buzz(35); burst(_v.set(P.x, P.y + 0.3, -P.d), C3[2], 24, 9, 0.35);
+  { const h = P.hang, vy = P.vy - 17 * h; gate.position.set(P.x + P.vx * 0.4 * h, P.y + P.vy * h - 8.5 * h * h + 1, -(P.d + P.v * 0.4 * h) - 1); gate.lookAt(_w.set(P.vx * 0.4, vy, -P.v * 0.4).add(gate.position)); gate.scale.setScalar(0.001); }
+  music.air(true); music.sfx('jump'); music.sfx('gale', { hang: P.hang, len: P.hang + 2.2 + min(energy * LY, 1000) / 320 }); buzz(35); burst(_v.set(P.x, P.y + 0.3, -P.d), C3[2], 24, 9, 0.35);
 }
 function leap(dt) {
-  G.t += dt; P.vy -= GRAV * dt; P.y += P.vy * dt; P.d += P.v * 0.4 * dt; P.x += P.vx * 0.4 * dt;             // the curl turns speed into height
+  G.t += dt; P.vy -= 17 * dt; P.y += P.vy * dt; P.d += P.v * 0.4 * dt; P.x += P.vx * 0.4 * dt;             // the curl turns speed into height
   const k = clamp((G.t - 0.05) / (P.hang - 0.05), 0, 1); P.spin = PI * 2 * k * k * (3 - 2 * k);
-  if (G.t >= P.hang) { P.spin = 0; white = 0.3 + 0.25 * power(); G.shake = 0.35; launch(G.armed ?? 0); }              // one spin, and the warp lights while he is still rising
+  if (G.t >= P.hang) { P.spin = 0; white = 0.3 + 0.25 * power(); G.shake = 0.14; launch(G.armed ?? 0); }              // one spin, and the warp lights while he is still rising
 }
 function launch(q) {
   $('flick').classList.remove('show'); G.flick = false; document.body.className = 'fly';
   const ly = round(energy * LY * (1 + 0.1 * q));
-  fly = { ly, reach: ly >= GOAL * LY, t: 0, T: 2.6 + min(ly, 1000) / 260, from: new THREE.Vector3(P.x, P.y, -P.d), at: 0 };
-  G.mode = 'fly'; P.air = true; $('dist').hidden = false; music.air(false); music.sfx('warp', fly.T); buzz(60); ribbonOff();
+  fly = { ly, reach: ly >= GOAL * LY, t: 0, T: 2.8 + min(ly, 1000) / 260, from: new THREE.Vector3(P.x, P.y, -P.d), at: 0, puffs: 0, dir: new THREE.Vector3(P.vx * 0.4, P.vy, -P.v * 0.4), off: new THREE.Vector3() };
+  G.mode = 'fly'; P.air = true; $('dist').hidden = false; music.air(false); music.sfx('ring'); music.sfx('warp', fly.T); buzz(60); ribbonOff();
   quest('far', ly); if (fly.reach) quest('warp'); if (!bumps) quest('clean');
 }
 const SPAN = 0.75;                                                   // metres of space per light year in the warp
 const flightPos = (v, ly) => v.set(fly.from.x, fly.from.y + ly * SPAN * 0.18, fly.from.z - ly * SPAN);
 function flight(dt) {
   fly.t += dt;
-  const k = clamp(fly.t / fly.T, 0, 1), e = 1 - (1 - k) ** 2.4, goal = min(fly.ly, GOAL * LY);
+  // he keeps the jump's own speed while the warp gathers underneath it, so one runs into the other
+  const carry = 0.45 * (1 - exp(-fly.t / 0.45)) * (1 - smooth((fly.t - 0.6) / 1.6)), soft = 0.3, lag = soft * (1 - exp(-fly.t / soft)); fly.off.copy(fly.dir).multiplyScalar(carry);
+  const k = clamp((fly.t - lag) / (fly.T - soft), 0, 1), e = 1 - (1 - k) ** 2.4, goal = min(fly.ly, GOAL * LY);
   fly.speed = (goal * e - fly.at) / dt; fly.at = goal * e;
   $('distN').textContent = round(fly.ly * e);
   if (k >= 1 && !fly.done) {
@@ -577,14 +599,15 @@ const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
 // ---------- drawing ----------
 const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), snap: true };
+const WAIST = 0.52;                 // the middle of him, tucked, in his own size
 function pose(dt) {
   const r = ollie, T = G.time, p = r.root.position;
   if (G.mode === 'fly' || G.mode === 'card') {
     if (!fly) return;
-    flightPos(p, fly.at); const calm = fly.done ? 1 : 0;
+    flightPos(p, fly.at).add(fly.off); const calm = fly.done ? 1 : 0;
     r.root.rotation.set(lerp(r.root.rotation.x, calm ? 0.1 : -0.25, ease(3, dt)), 0, sin(T * 1.6) * 0.12 * (calm + 0.4));
     if (calm) p.y += sin(T * 1.5) * 0.4;
-    r.flip.position.set(0, 0, 0); r.flip.rotation.x = fly.done ? 0 : fly.reach || fly.t < 0.9 ? -ease(1, min(fly.t, 6) * 1.2) * PI * 2 * 2 : -PI * 2; P.spin *= 0.9;
+    { const q = min(fly.t, 6), a = fly.done ? 0 : fly.reach || fly.t < 0.9 ? -ease(1, q * q / (q + 0.35) * 1.3) * PI * 4 : -PI * 2; r.flip.rotation.x = a; r.flip.position.set(0, WAIST - WAIST * cos(a), -WAIST * sin(a)); } P.spin *= 0.9;
     if (calm && fly.reach) P.spin = sin(T * 3) * 0.5;
   } else if (G.mode === 'leap') {
     p.set(P.x, P.y, -P.d);
@@ -600,7 +623,7 @@ function pose(dt) {
     r.root.rotation.z = -P.lean + (P.air ? 0 : roll * 0.7);
     let turn = fl.todo.length ? fl.a * TRICKS[fl.todo[0]].swipe : 0;
     if (tumble) { tumble.t += dt; const q = min(1, tumble.t / 0.55); turn = lerp(tumble.a, 1, 1 - (1 - q) * (1 - q)) * tumble.way; p.y += sin(q * PI) * 0.9; if (q >= 1) tumble = null; }
-    const a = -turn * PI * 2; r.flip.rotation.x = a; r.flip.position.set(0, 1.3 - 1.3 * cos(a), -1.3 * sin(a));      // round his middle, not his feet
+    const a = -turn * PI * 2; r.flip.rotation.x = a; r.flip.position.set(0, WAIST - WAIST * cos(a), -WAIST * sin(a));      // round his middle, not his feet
     r.flip.rotation.z = P.stun > 0 ? sin(P.stun * 26) * 0.35 * P.stun : 0;
   }
   r.spin.rotation.y = -P.spin;
@@ -615,7 +638,7 @@ function draw(dt) {
   pose(dt);
   const p = ollie.root.position; ollie.root.visible = G.mode !== 'gulp' || G.t < 0.35;
   // small things in view
-  stars.start(); wisps.start(); rocks.start(); ramps.start(); jellies.start(); corals.forEach(c => c.start()); let nb = 0;
+  stars.start(); wisps.start(); rocks.start(); ramps.start(); jellies.start(); corals.forEach(c => c.start()); plumes.start(); let nb = 0, nt = 0; const io = WORLDS[at].io;
   const blob = (u, d, s, a = 1) => { if (nb >= 260) return; const sl = atan((M.height(u, d + 0.5) - M.height(u, d - 0.5))), ro = atan(M.height(u + 0.5, d) - M.height(u - 0.5, d)); M.place(_v, u, d, 0.08); _q.setFromEuler(_e.set(sl, 0, ro)); blobs.setMatrixAt(nb++, _m.compose(_v, _q, _s.set(s, 1, s))); };
   const onSlope = G.mode !== 'fly' && G.mode !== 'card';
   if (onSlope) for (let i = first; i < items.length; i++) {
@@ -623,6 +646,13 @@ function draw(dt) {
     const bob = sin(T * 2.4 + o.phase) * 0.14, near = clamp((P.d + 235 - o.d) / 35, 0, 1);
     if (o.sway && G.mode !== 'surf') o.u = clamp(o.u0 + sin(T * 1.25 + o.phase) * o.sway, -8.4, 8.4);
     M.place(_v, o.u, o.d, o.up + bob);
+    if (o.type === 'jelly' && io) {                                  // a geyser: it blows as you get near
+      const g = o.d - P.d, e = G.mode === 'title' ? 0.55 : clamp((30 - g) / 12, 0, 1) * (o.spent ? smooth(o.cd * 5 - 4) : clamp((g + 3) / 3, 0, 1)), puff = 0.16 + 0.05 * sin(T * 5 + o.phase); if (o.cd) o.cd = max(0, o.cd - dt);
+      if (e > 0 && !o.blown && G.mode === 'surf') { o.blown = 1; music.sfx('rumble'); }
+      M.place(_v, o.u, o.d, 0); _q.setFromEuler(_e.set(-0.1, 0, sin(T * (e ? 40 : 2) + o.phase) * 0.025)); jellies.put(_m.compose(_v, _q, _s.setScalar(1.3 * near)), WHITE);
+      _v.y += 1.15; const y = lerp(puff, 1.75 + sin(T * 13 + o.phase) * 0.13, e), x = lerp(puff * 1.4, 0.95 + sin(T * 17) * 0.05, e); _q.setFromEuler(_e.set(0, T * 1.4 + o.phase, 0)); plumes.put(_m.compose(_v, _q, _s.set(x * near, y * near, x * near)), STEAM);
+      if (o.d < P.d + 90) blob(o.u, o.d, 3.8); continue;
+    }
     if (o.type === 'jelly') {
       o.sq = max(0, o.sq - dt * 1.5); if (o.cd) o.cd = max(0, o.cd - dt); const j = o.sq * cos(o.sq * 16) * 0.55 + sin(T * 3 + o.phase) * 0.07;
       _q.setFromEuler(_e.set(-0.12, sin(T + o.phase) * 0.3, sin(T * 1.7 + o.phase) * 0.08)); jellies.put(_m.compose(_v, _q, _s.set((1 + j * 0.6) * 1.25 * near, (1 - j) * 1.25 * near, (1 + j * 0.6) * 1.25 * near)), JELLY[o.c]); if (o.d < P.d + 90) blob(o.u, o.d, 3.4); continue;
@@ -630,7 +660,16 @@ function draw(dt) {
     if (magnet && (o.type === 'star' || o.type === 'wisp')) { const q = clamp(1 - hypot(o.d - P.d, o.u - P.u) / 7, 0, 1) * 0.8; _v.lerp(_w.set(p.x, p.y + 1.2, p.z), q); }
     if (o.type === 'star') { _q.setFromEuler(_e.set(0, T * 2.2 + o.phase, 0)); stars.put(_m.compose(_v, _q, _s.setScalar(1.05 * near)), C3[o.c]); }
     else if (o.type === 'wisp') { _q.setFromEuler(_e.set(0, sin(T * 2 + o.phase) * 0.4, sin(T * 3 + o.phase) * 0.18)); wisps.put(_m.compose(_v, _q, _s.setScalar(1.35 * near)), C3[o.c]); }
-    else if (o.type === 'rock') { _q.setFromEuler(_e.set(T * 0.5 + o.phase, T * 0.7, 0)); rocks.put(_m.compose(_v, _q, _s.setScalar(o.s * near))); }
+    else if (o.type === 'rock') {
+      let big = 1; if (o.fall && G.mode === 'surf' && nt < 20 && o.d < P.d + 84 && o.d > P.d + 24) { const e = min(1, (P.d + 84 - o.d) / 12, (o.d - P.d - 24) / 6); M.place(_w, o.u, o.d, -0.3); targets.setMatrixAt(nt++, _m.compose(_w, _q.identity(), _s.set(o.s * (3 + sin(T * 10) * 0.4), 11 * e, 1))); }      // a beam of light marks the spot
+      if (o.fall && G.mode === 'surf' && !o.down) {                  // lobbed from a volcano, with its landing spot marked
+        const g = o.d - P.d; if (g > 84) continue;
+        if (g < 30) { o.down = 1; M.place(_v, o.u, o.d, 0.3); burst(_v, LAVA, 12, 8, 0.4); music.sfx('thud'); G.shake = max(G.shake || 0, 0.12); M.place(_v, o.u, o.d, o.up); }
+        else {
+          const h = (g - 30) * 0.85; big = 1 + min(0.7, h * 0.05); _v.y += h; _v.x += o.fall * h * 0.5; if (random() < dt * 45) burst(_v, random() < 0.5 ? LAVA : GLOW, 1, 1.5, 1);
+        }
+      }
+      _q.setFromEuler(_e.set(T * 0.5 + o.phase, T * 0.7, 0)); rocks.put(_m.compose(_v, _q, _s.setScalar(o.s * near * big))); }
     else {
       const ready = energy >= NEED[o.kind]; if (o.ready !== ready) { o.ready = ready; o.mesh.setReady(ready); }
       o.mesh.visible = o.d > P.d - 9; o.mesh.position.copy(_v); o.mesh.scale.setScalar(RADIUS[o.kind] * near * (ready ? 1 + sin(T * 5 + o.phase) * 0.035 : 1)); o.mesh.rotation.set(-0.15, sin(T + o.phase) * 0.25 - (o.u - P.u) * 0.03, 0);
@@ -661,6 +700,20 @@ function draw(dt) {
     const B = bubbles.geometry.attributes.position, wrap = (x, n) => ((x % n) + n) % n;
     for (let i = 0; i < BUB; i++) { const x = i * 7.31, y = i * 3.77 + T * (1.2 + i % 5 * 0.4), z = i * 5.93; B.setXYZ(i, p.x - 24 + wrap(x + sin(T + i) * 0.6 - p.x, 48), p.y - 5 + wrap(y - p.y, 20), p.z + 8 - wrap(z + p.z, 85)); } B.needsUpdate = true;
   }
+  // Io's banks: volcanoes, columns and crystals, with embers on the wind
+  if (io) {
+    sky.jove.rotation.y = T * 0.012; sky.ground.position.y = fly && !onSlope ? -fly.at * 1.3 : 0; sky.ground.visible = onSlope || !fly || fly.at < 700; sky.land.rotation.x = -P.d * 0.0011; sky.peaks.forEach((m, i) => m.scale.set(m.size, m.size * (1 + sin(T * 1.3 + i * 2) * 0.09), m.size));
+    bubbles.visible = onSlope;
+    if (onSlope) for (let i = floor((P.d - 16) / 13); i < (P.d + 235) / 13; i++) {
+      const h = abs(sin(i * 12.9898) * 43758.5453) % 1, g = abs(sin(i * 78.233) * 12543.531) % 1, s = i % 2 ? 1 : -1, d = i * 13 + h * 6, near = clamp((P.d + 235 - d) / 40, 0, 1); if (d > M.LEN + 5) break;
+      const kind = i % 4 < 2 ? 0 : 1 + floor(h * 1.99), z = (kind ? 1.5 + g * 1.1 : 2.2 + g * 1.7) * near;
+      M.place(_v, s * (15.5 + (kind ? 0 : 4) + g * 9), d, -3 - g * 1.5); _q.setFromEuler(_e.set(0, h * 6, s * -0.05)); corals[kind].put(_m.compose(_v, _q, _s.setScalar(z)));
+      if (!kind) { const e = 0.55 + 0.45 * smooth(sin(T * 0.9 + i * 1.7) * 1.4 + 0.3); _v.y += z * 1.45; _q.setFromEuler(_e.set(0, T * 0.5 + i, 0)); plumes.put(_m.compose(_v, _q, _s.set(z * 0.62 * (0.6 + e * 0.4), z * 0.85 * e, z * 0.62 * (0.6 + e * 0.4))), i % 3 ? FIRE : GLOW); if (d < P.d + 90 && random() < dt * 5 * e) { _v.y += z * 2; burst(_v, LAVA, 2, 5, 0.5); } }
+    }
+    const B = bubbles.geometry.attributes.position, wrap = (x, n) => ((x % n) + n) % n;
+    if (onSlope) { for (let i = 0; i < BUB; i++) { const x = i * 7.31 + T * 1.6, y = i * 3.77 + T * (1.5 + i % 5 * 0.7), z = i * 5.93; B.setXYZ(i, p.x - 24 + wrap(x + sin(T * 2 + i) * 0.8 - p.x, 48), p.y - 5 + wrap(y - p.y, 20), p.z + 8 - wrap(z + p.z, 85)); } B.needsUpdate = true; }
+  }
+  targets.count = nt; targets.visible = nt > 0; targets.instanceMatrix.needsUpdate = true; plumes.end();
   corals.forEach(c => c.end()); jellies.end();
   stars.end(); wisps.end(); rocks.end(); ramps.end();
   if (onSlope && G.mode !== 'leap' && ollie.root.visible) { const h = max(0, P.y - M.height(P.u, P.d)); blob(P.u, P.d, 3 / (1 + h * 0.12)); }
@@ -678,9 +731,9 @@ function draw(dt) {
     if (!P.air && random() < dt * (14 + abs(P.lean) * 95)) { const b = parts[bitN++ % 150]; b.life = b.max = 0.45; b.p.copy(_v); b.v.set(-P.lean * 11 + (random() - 0.5) * 3, 2.5 + random() * 3.5, -P.v * 0.35); b.c = C3[floor(random() * 3)]; b.s = 0.2 + random() * 0.14; }
   }
   for (let i = 0; i < WN; i++) {
-    const w = wakePts[min(i, wakePts.length - 1)], q = w ? i / max(1, wakePts.length) : 0, W = w ? w.w * (1.9 - q) : 0;
+    const [wr, wg, wb] = WORLDS[at].wake || [0.7, 0.9, 1], w = wakePts[min(i, wakePts.length - 1)], q = w ? i / max(1, wakePts.length) : 0, W = w ? w.w * (1.9 - q) : 0;
     const x = w ? w.p.x : 0, y = w ? w.p.y : 0, z = w ? w.p.z : 0;
-    wakeP.set([x - W, y, z, x + W, y, z], i * 6); const a = w ? w.a * q * 0.55 : 0; wakeC.set([0.7, 0.9, 1, a, 0.7, 0.9, 1, a], i * 8);
+    wakeP.set([x - W, y, z, x + W, y, z], i * 6); const a = w ? w.a * q * 0.55 : 0; wakeC.set([wr, wg, wb, a, wr, wg, wb, a], i * 8);
   }
   wakeGeo.attributes.position.needsUpdate = wakeGeo.attributes.color.needsUpdate = true; wake.visible = onSlope && wakePts.length > 2;
   parts.forEach((b, i) => { if (b.life > 0) { b.life -= dt; b.v.y -= 9 * dt; b.p.addScaledVector(b.v, dt); } _q.setFromEuler(_e.set(0, T * 6 + i, i)); bits.setMatrixAt(i, _m.compose(b.p, _q, _s.setScalar(b.life > 0 ? b.s * b.life / b.max : 0))); bits.setColorAt(i, b.c); });
@@ -691,11 +744,12 @@ function draw(dt) {
   $('vignette').style.opacity = G.mode === 'surf' ? clamp(1 - gap / 26, 0, 1) * 0.95 : G.mode === 'gulp' ? 1 : 0;
   // the warp
   const flying = G.mode === 'fly' || G.mode === 'card';
-  rings.start(); streaks.visible = flying && !fly?.done; galaxy.visible = flying;
+  const rush = G.mode === 'leap' ? smooth((G.t / P.hang - 0.2) / 0.8) * 0.6 : flying && fly && !fly.done ? 0.6 + 0.4 * min(1, fly.t * 3) : 0;
+  rings.start(); streaks.visible = rush > 0; galaxy.visible = flying; drawGate(dt, p);
+  if (rush > 0) { const L = max(0.4 + rush * 3, flying ? clamp(fly.speed * SPAN * 0.09, 0.4, 26) : 0); for (let i = 0; i < 130; i++) { const a = i * 2.4, R = 5 + (i * 7.3 % 24), span = 150, zz = p.z + 20 - ((i * 37.7 + p.z * -1) % span + span) % span; streaks.setMatrixAt(i, _m.compose(_v.set(p.x + cos(a) * R, p.y + 1 + sin(a) * R, zz), _q.identity(), _s.set(rush, rush, L))); } streaks.instanceMatrix.needsUpdate = true; }
   if (flying && fly) {
     const z = GOAL * LY; for (let i = 1; i <= 10; i++) { flightPos(_v, i * 100); _v.y += 1; _q.setFromEuler(_e.set(0.18, 0, T * 0.5 + i)); rings.put(_m.compose(_v, _q, _s.setScalar(i === 10 ? 2.4 : 1))); }
     flightPos(_v, z + 60); galaxy.position.copy(_v); galaxy.scale.setScalar(230 + (fly.done && fly.reach ? 90 : 0)); galaxy.material.rotation = T * 0.12;
-    if (streaks.visible) { const L = clamp(fly.speed * SPAN * 0.09, 0.4, 26); for (let i = 0; i < 130; i++) { const a = i * 2.4, R = 5 + (i * 7.3 % 24), span = 150, zz = p.z + 20 - ((i * 37.7 + p.z * -1) % span + span) % span; streaks.setMatrixAt(i, _m.compose(_v.set(p.x + cos(a) * R, p.y + 1 + sin(a) * R, zz), _q.identity(), _s.set(1, 1, L))); } streaks.instanceMatrix.needsUpdate = true; }
     if (!fly.done && random() < dt * 90) burst(p, C3[floor(random() * 3)], 1, 2, 0.4);
   }
   rings.end();
@@ -715,11 +769,12 @@ function view(dt, p) {
     M.place(cam.p, tall ? 0.4 : 1.2, P.d + (tall ? 9.5 : 7.2), 3 + sin(T * 0.7) * 0.12); M.place(cam.l, tall ? 0.3 : -2.7, P.d - 3, tall ? -1.6 : 2); k = 4; fov = tall ? 62 : 52;
   } else if (G.mode === 'fly' || G.mode === 'card') {
     const c = fly?.done; if (c) { const a = T * 0.18; cam.p.set(p.x + sin(a) * 1.5 + (tall ? 0 : 2), p.y + (tall ? 0.4 : 1.6), p.z + (tall ? 11 : 9)); cam.l.set(p.x + (tall ? 0 : 5), p.y + (tall ? -4.6 : 0.6), p.z - 6); k = 2.5; }
-    else { cam.p.set(p.x, p.y + 3, p.z + 9.5); cam.l.set(p.x, p.y + 2.2, p.z - 14); k = 14; fov += clamp((fly?.speed || 0) * 0.07, 0, 26); }
+    else { cam.p.set(p.x, p.y + 3, p.z + 9.5); cam.l.set(p.x, p.y + 2.2, p.z - 14); k = lerp(6, 14, smooth(fly.t / 1.2)); fov += clamp((fly?.speed || 0) * 0.07, 0, 26); }
   } else if (G.mode === 'leap') {
     // hang back at the lip and watch him go
     const far = P.d - M.LEN, lip = M.height(0, M.LEN), x = M.curve(M.LEN - 9);
-    cam.p.set(lerp(x, p.x, 0.3) + (tall ? 1.5 : 4), lip + 3.4 + (p.y - lip) * 0.18, -(M.LEN - 9.5 + far * 0.55)); cam.l.set(p.x, p.y + (tall ? -0.5 : 0) - 1, p.z); k = 9; fov = tall ? 70 : 56;
+    cam.p.set(lerp(x, p.x, 0.3) + (tall ? 1.5 : 4), lip + 3.4 + (p.y - lip) * 0.18, -(M.LEN - 9.5 + far * 0.55)); cam.l.set(p.x, p.y + (tall ? -0.5 : 0) - 1, p.z); k = 9; fov = tall ? 72 : 58;
+    const go = smooth(G.t / P.hang) * 0.85; cam.p.lerp(_w.set(p.x, p.y + 2.6, p.z + 10), go); cam.l.lerp(_w.set(p.x, p.y + 2, p.z - 12), go);      // already drawing in behind him for the warp
   } else {
     const back = tall ? 9.2 : 8, h = M.height(P.u, P.d), air = max(0, P.y - h), up = max(0, air - 2.5);      // follow him all the way up on a big one
     M.place(cam.p, P.u * 0.82, P.d - back); cam.p.y = max(M.height(P.u * 0.82, P.d - back) + 1.8, h + (tall ? 6 : 5) + air * 0.55 + up * 0.25);
@@ -728,7 +783,7 @@ function view(dt, p) {
   const snap = cam.snap; cam.snap = false;
   if (snap) { view.p = cam.p.clone(); view.l = cam.l.clone(); }
   // follow tightly along the slope, gently everywhere else, so speed never leaves the camera behind
-  if (view.mode !== G.mode && !snap) view.blend = 1; view.mode = G.mode; view.blend = max(0, (view.blend || 0) - dt * 1.1);
+  if (view.mode !== G.mode && !snap && !(view.mode === 'leap' && G.mode === 'fly')) view.blend = 1; view.mode = G.mode; view.blend = max(0, (view.blend || 0) - dt * 1.1);
   const soft = view.blend > 0 ? lerp(k, 5, view.blend) : k, dz = view.last !== undefined && (G.mode === 'surf' || G.mode === 'fly') ? p.z - view.last : 0, dy = G.mode === 'fly' ? dz * -0.18 : dz * 0.26, dx = view.lx !== undefined && G.mode === 'surf' ? 0 : 0;
   if (abs(dz) < 12) { view.p.z += dz; view.l.z += dz; view.p.y += dy; view.l.y += dy; view.p.x += dx; }
   view.last = p.z; view.p.lerp(cam.p, ease(soft, dt)); view.l.lerp(cam.l, ease(soft, dt));

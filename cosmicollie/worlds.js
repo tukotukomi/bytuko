@@ -24,7 +24,7 @@ export const WORLDS = [
     ramp: 0x8fe3ff, next: { core: ['rgba(255,236,214,1)', 'rgba(255,150,130,.85)', 'rgba(40,200,200,.3)'], dots: ['#7ff5e0', '#ffb3a0', '#aef0ff', '#ffffff'] }
   },
   {
-    name: 'galaxy2', goal: 450, need: [0, 65, 185], reef: true,
+    name: 'galaxy2', goal: 450, need: [0, 65, 185], reef: true, hint: 'jelly',
     levels: [
       { len: 900, kind: 0, gap: 1.1 },
       { len: 1050, kind: 1, gap: 1.06, cost: [40, 40, 40] },
@@ -41,6 +41,27 @@ export const WORLDS = [
     sky: [[0, '#071d3d'], [0.3, '#0e4a70'], [0.45, '#2c8c9c'], [0.52, '#f79a86'], [0.58, '#1f7088'], [1, '#06233f']],
     clouds: ['#ff8f7a', '#ffc09a', '#3fd6c6', '#4aa8ff', '#ff7fb0'],
     far: [[2, 58, 330, 105, -650], [0, 24, 95, 265, -720], [1, 36, -395, 215, -640]], farTint: 0xa8dce0, whale: true,
-    ramp: 0xffa58f, next: { core: ['rgba(255,250,210,1)', 'rgba(255,214,110,.8)', 'rgba(110,200,90,.28)'], dots: ['#d8ff9a', '#ffe38a', '#9af0b0', '#ffffff'] }
+    ramp: 0xffa58f, next: { core: ['rgba(255,250,210,1)', 'rgba(255,170,60,.85)', 'rgba(230,70,50,.32)'], dots: ['#ffd23d', '#ff8a4a', '#ffe9a0', '#ffffff'] }
+  },
+  {
+    // Io: a moon that never stops erupting, with Jupiter filling its sky. Its gravity is low, so jumps are long.
+    name: 'galaxy3', goal: 500, need: [0, 70, 200], io: true, hint: 'lava', grav: 13, spring: 10, air: 1.35,
+    levels: [
+      { len: 1000, kind: 0, gap: 1.1 },
+      { len: 1150, kind: 1, gap: 1.05, cost: [50, 50, 50] },
+      { len: 1300, kind: 1, gap: 0.98, cost: [90, 80, 110] },
+      { len: 1500, kind: 2, gap: 0.94, cost: [150, 160, 140] },
+      { len: 1700, kind: 2, gap: 0.87, cost: [240, 240, 240] }
+    ],
+    curve: d => 17 * sin(d * 0.0085) + 11 * sin(d * 0.017 + 4) - 11 * sin(4),
+    curveSlope: d => 0.1445 * cos(d * 0.0085) + 0.187 * cos(d * 0.017 + 4),
+    swell: (u, d) => 1.7 * sin(d * 0.038) + 0.6 * sin(d * 0.095 + u * 0.15), side: 3,
+    fog: 0x8e3d2c, light: [0xffe2c4, 0xa04a3a, 0xfff0cf],
+    river: { a: [0.06, 0.013, 0.055], b: [0.105, 0.02, 0.045], edge: [0.42, 0.075, 0.03], line: [1, 0.24, 0.03], swell: [0.03, 0.008, 0.006], web: 0, hot: 1 },
+    rail: [0x4a2b45, 0xffb52e, 0x4a2b45, 0xff6a2b, 0x4a2b45, 0xffe27a], wake: [1, 0.86, 0.5],
+    sky: [[0, '#0b0820'], [0.3, '#1d1036'], [0.42, '#43194a'], [0.5, '#a8452f'], [0.56, '#8e3d2c'], [1, '#3a1420']],
+    clouds: ['#ff7a3c', '#c0407a', '#ffb347', '#7a3cff', '#ff5a5a'],
+    far: [[0, 20, 250, 150, -690], [0, 11, 60, 250, -740]], farTint: 0xd8d4ee,
+    ramp: 0xffc24a, next: { core: ['rgba(240,250,255,1)', 'rgba(140,200,255,.8)', 'rgba(120,110,255,.3)'], dots: ['#bfe6ff', '#c9b8ff', '#9affea', '#ffffff'] }
   }
 ];
