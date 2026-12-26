@@ -13,3 +13,4 @@ After changing CSS or JS, bump the `?v=` stamp on its link in `index.html` so
 Safari doesn't keep running the old copy.
 - `media/`: screenshots, clips and icons.
 - `.claude/static-server.ps1`: local preview server.
+- `cosmicollie/`: the game Cosmic Ollie, at bytuko.fun/cosmicollie (`ollie.js` is Ollie himself, copied into Farm Hop and Hearth & Highlands). `cosmicslope/` only forwards to it.

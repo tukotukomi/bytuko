@@ -1,4 +1,4 @@
-// Cosmic Slope: surf a river of starlight, gather energy, then flick to warp to the next galaxy.
+// Cosmic Ollie: surf a river of starlight, gather energy, then flick to warp to the next galaxy.
 import * as THREE from 'three';
 import * as M from './models.js';
 import { t, apply, next as nextLang } from './lang.js';
@@ -61,7 +61,7 @@ const sky = M.buildSky(); scene.add(sky);
 let slope = null;
 function buildSlope() { M.setLength(LEVELS[save.level - 1].len); if (slope) { scene.remove(slope); slope.traverse(o => o.geometry?.dispose()); slope.mat.dispose(); } slope = M.buildSlope(); scene.add(slope); }
 buildSlope();
-const tuko = M.buildTuko(); scene.add(tuko.root);
+const ollie = M.buildOllie(); scene.add(ollie.root);
 const hole = M.buildHole(); scene.add(hole);
 
 const sprite = (map, color, opacity) => new THREE.Sprite(new THREE.SpriteMaterial({ map, color, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
@@ -384,7 +384,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { pau
 // ---------- drawing ----------
 const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), snap: true };
 function pose(dt) {
-  const r = tuko, T = G.time, p = r.root.position;
+  const r = ollie, T = G.time, p = r.root.position;
   if (G.mode === 'fly' || G.mode === 'card') {
     if (!fly) return;
     flightPos(p, fly.at); const calm = fly.done ? 1 : 0;
@@ -414,14 +414,14 @@ function pose(dt) {
   const c = cos(P.spin), up = P.air ? 1 : 0;
   r.head.rotation.y = lerp(r.head.rotation.y, G.mode === 'title' ? 0.45 + sin(T * 0.8) * 0.12 : fly?.done ? -0.2 : c * 1.05, ease(12, dt));
   r.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.z = lerp(a.rotation.z, s * (up * 0.95 - 0.15 - cr * 0.25 + sin(T * 4 + i) * 0.07) + (G.mode === 'title' && i ? 0.7 + sin(T * 7) * 0.35 : 0), ease(10, dt)); a.rotation.z = grab && i ? lerp(a.rotation.z, -1.25, ease(16, dt)) : a.rotation.z; });   // (the back hand reaches down for the board)
-  r.tail.rotation.set(0.25 + sin(T * 4) * 0.12, 0, sin(T * 6) * 0.22);
+  r.tail.rotation.set(sin(T * 5) * 0.14 - clamp(P.v / 60, 0, 0.5) * -0.6, 0, -0.18 + sin(T * 7) * 0.18);
   r.scarf.forEach((s, i) => { s.rotation.x = (i ? 0 : -0.15 + up * 0.35) + sin(T * 13 - i * 1.1) * 0.2; s.rotation.y = sin(T * 9 - i) * 0.2 - P.lean * 0.3; });
 }
 const orient = new THREE.Vector3();
 function draw(dt) {
   const T = G.time, k = clamp(energy / GOAL, 0, 1);
   pose(dt);
-  const p = tuko.root.position; tuko.root.visible = G.mode !== 'gulp' || G.t < 0.35;
+  const p = ollie.root.position; ollie.root.visible = G.mode !== 'gulp' || G.t < 0.35;
   // small things in view
   stars.start(); wisps.start(); rocks.start(); ramps.start(); let nb = 0;
   const blob = (u, d, s, a = 1) => { if (nb >= 260) return; const sl = atan((M.height(u, d + 0.5) - M.height(u, d - 0.5))), ro = atan(M.height(u + 0.5, d) - M.height(u - 0.5, d)); M.place(_v, u, d, 0.08); _q.setFromEuler(_e.set(sl, 0, ro)); blobs.setMatrixAt(nb++, _m.compose(_v, _q, _s.set(s, 1, s))); };
@@ -448,11 +448,11 @@ function draw(dt) {
     _m.makeBasis(_v.set(1, side, 0), _w.set(0, 1, 0), orient.set(-(M.curve(r.d + 7) - M.curve(r.d)) / 7, dy / 7, 1)); _m.setPosition(M.curve(r.d) + r.u, y0, -r.d); ramps.put(_m);
   }
   stars.end(); wisps.end(); rocks.end(); ramps.end();
-  if (onSlope && G.mode !== 'leap' && tuko.root.visible) { const h = max(0, P.y - M.height(P.u, P.d)); blob(P.u, P.d, 3 / (1 + h * 0.12)); }
+  if (onSlope && G.mode !== 'leap' && ollie.root.visible) { const h = max(0, P.y - M.height(P.u, P.d)); blob(P.u, P.d, 3 / (1 + h * 0.12)); }
   blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
   // moons you have gathered
-  moons.forEach((m, i) => { m.at = min(1, m.at + dt * 1.8); const a = T * 1.9 + i * PI * 2 / moons.length, R = 2.1 + (i % 2) * 0.4; _w.set(p.x + cos(a) * R, p.y + 1.7 + sin(a * 1.3 + i) * 0.5, p.z + sin(a) * R); m.mesh.position.lerp(_w, m.at < 1 ? ease(9, dt) + m.at * 0.2 : 1); m.mesh.scale.setScalar(lerp(m.k, 0.15 + m.kind * 0.045, m.at)); m.mesh.rotation.y = sin(T + i) * 0.5; m.mesh.visible = tuko.root.visible; });
-  aura.position.set(p.x, p.y + 1.1, p.z); aura.scale.setScalar((3.6 + k * 6 + sin(T * 5) * 0.2) * (tuko.root.visible ? 1 : 0.01)); aura.material.opacity = 0.16 + k * 0.4 + white * 0.5; aura.material.color.setHSL(shield ? 0.52 : 0.12 - k * 0.05, 1, 0.72);
+  moons.forEach((m, i) => { m.at = min(1, m.at + dt * 1.8); const a = T * 1.9 + i * PI * 2 / moons.length, R = 2.1 + (i % 2) * 0.4; _w.set(p.x + cos(a) * R, p.y + 1.7 + sin(a * 1.3 + i) * 0.5, p.z + sin(a) * R); m.mesh.position.lerp(_w, m.at < 1 ? ease(9, dt) + m.at * 0.2 : 1); m.mesh.scale.setScalar(lerp(m.k, 0.15 + m.kind * 0.045, m.at)); m.mesh.rotation.y = sin(T + i) * 0.5; m.mesh.visible = ollie.root.visible; });
+  aura.position.set(p.x, p.y + 1.1, p.z); aura.scale.setScalar((3.6 + k * 6 + sin(T * 5) * 0.2) * (ollie.root.visible ? 1 : 0.01)); aura.material.opacity = 0.16 + k * 0.4 + white * 0.5; aura.material.color.setHSL(shield ? 0.52 : 0.12 - k * 0.05, 1, 0.72);
   // wake and spray
   if (onSlope && G.mode === 'surf') {
     const l = wakePts[wakePts.length - 1]; M.place(_v, P.u, P.d, 0.1);

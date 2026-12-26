@@ -1,8 +1,9 @@
-// Everything you can see: Tuko on his board, planets, stars, the sleepy black hole and
+// Everything you can see: Ollie on his board, planets, stars, the sleepy black hole and
 // the starlight river they ride on. Same toy look as Farm Hop: rounded shapes, three-step
 // toon light and plum ink outlines.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { OL, ollieLeg, ollieBody, ollieArm, ollieHead, ollieAntenna } from './ollie.js';
 
 export const RAINBOW = [0xff8a3d, 0xffc93c, 0xc6dc45, 0x55cc6a, 0x45a9f5, 0x9b6bff];
 export const FOG = 0x2b1f66;
@@ -54,8 +55,8 @@ class Build {
     const P = g.attributes.position, N = g.attributes.normal, base = this.p.length / 3, fn = typeof color === 'function';
     if (!fn) _c.set(color);
     for (let k = 0; k < P.count; k++) {
-      if (fn) _c.set(color(P.getX(k), P.getY(k), P.getZ(k)));
       _v.fromBufferAttribute(P, k).applyMatrix4(_m); this.p.push(_v.x, _v.y, _v.z);
+      if (fn) _c.set(color(_v.x, _v.y, _v.z));
       _v.fromBufferAttribute(N, k).applyMatrix3(_n3).normalize(); this.n.push(_v.x, _v.y, _v.z);
       this.c.push(_c.r, _c.g, _c.b);
     }
@@ -64,6 +65,9 @@ class Build {
     return this;
   }
   ball(rx, ry, rz, x, y, z, c, ax, ay, az) { return this.add(new THREE.SphereGeometry(1, 20, 14), c, x, y, z, ax, ay, az, rx, ry, rz); }
+  hiBall(rx, ry, rz, x, y, z, c, ax, ay, az) { return this.add(new THREE.SphereGeometry(1, 40, 28), c, x, y, z, ax, ay, az, rx, ry, rz); }
+  cyl(rt, rb, h, x, y, z, c, ax, ay, az) { return this.add(new THREE.CylinderGeometry(rt, rb, h, 20), c, x, y, z, ax, ay, az); }
+  rbox(w, h, d, x, y, z, c, r, ax, ay, az) { return this.box(w, h, d, r, x, y, z, c, ax, ay, az); }
   cap(r, l, x, y, z, c, ax, ay, az) { return this.add(new THREE.CapsuleGeometry(r, l, 5, 12), c, x, y, z, ax, ay, az); }
   cone(r, h, x, y, z, c, ax, ay, az) { return this.add(new THREE.ConeGeometry(r, h, 16), c, x, y, z, ax, ay, az); }
   torus(R, t, arc, x, y, z, c, ax, ay, az, sx, sy, sz) { return this.add(new THREE.TorusGeometry(R, t, 8, 40, arc), c, x, y, z, ax, ay, az, sx, sy, sz); }
@@ -84,73 +88,36 @@ export function inked(geo, mat = SOLID) {
   return m;
 }
 
-// ---------- Tuko ----------
-// The Farm Hop fox, with a bubble helmet and a scarf. He stands sideways on the board, so
-// the body is turned and the head looks back over his shoulder at where he's going.
-export function buildTuko() {
-  const FOX = 0xff8a2a, FOX_D = 0xe0661a, W = 0xfff4e6, K = 0x2e2230, HAT = 0x3f8fe0, HAT_D = 0x2c6fc0;
+// ---------- Ollie ----------
+// He stands sideways on the board, so the body is turned and the head looks back over his
+// shoulder at where he's going. His parts come from ollie.js.
+export function buildOllie() {
   const root = new THREE.Group(), flip = new THREE.Group(), spin = new THREE.Group(), body = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group();
   root.add(flip); flip.add(spin); spin.add(body); body.add(torso); torso.add(head);
   root.scale.setScalar(1.75);
 
   const b = new Build();                                             // the board: a stubby longboard with the rainbow down it
-  const shape = new THREE.SphereGeometry(1, 28, 14);
-  b.add(shape, 0xfff6e4, 0, 0.05, 0, 0, 0, 0, 0.21, 0.045, 0.74);
+  b.add(new THREE.SphereGeometry(1, 28, 14), 0xfff6e4, 0, 0.05, 0, 0, 0, 0, 0.21, 0.045, 0.74);
   RAINBOW.forEach((c, i) => b.box(0.032, 0.016, 1.02 - Math.abs(i - 2.5) * 0.11, 0.007, (i - 2.5) * 0.034, 0.092, 0, c));
   b.cone(0.05, 0.14, 0, -0.03, 0.5, 0xff7fb8, Math.PI, 0, 0);
   spin.add(b.mesh());
 
   body.rotation.y = -Math.PI / 2;
   const legs = new Build();
-  for (const s of [-1, 1]) {
-    legs.ball(0.07, 0.045, 0.1, s * 0.17, 0.13, -0.03, K);
-    legs.cap(0.055, 0.1, s * 0.13, 0.24, 0, FOX, 0, 0, s * 0.35);
-  }
+  for (const s of [-1, 1]) ollieLeg(legs, s * 0.16, 0.085, s * 0.3);
   const legM = legs.mesh(); body.add(legM);
-
-  const t = new Build();
-  t.ball(0.17, 0.17, 0.14, 0, 0.42, 0, FOX).ball(0.1, 0.12, 0.04, 0, 0.43, -0.115, W);
-  t.torus(0.12, 0.05, Math.PI * 2, 0, 0.56, 0, 0xffd24a, Math.PI / 2, 0, 0);
-  torso.add(t.mesh());
-  const arms = [-1, 1].map(s => {
-    const a = new Build();
-    a.cap(0.042, 0.15, s * 0.1, 0, 0, FOX, 0, 0, Math.PI / 2).ball(0.052, 0.052, 0.052, s * 0.21, 0, 0, K);
-    const g = a.mesh(); g.position.set(s * 0.13, 0.48, 0); torso.add(g); return g;
-  });
-
-  const h = new Build();                                             // (head modelled round its own centre)
-  for (const s of [-1, 1]) {
-    h.ball(0.07, 0.05, 0.05, s * 0.07, -0.08, -0.17, W);
-    h.ball(0.034, 0.044, 0.02, s * 0.095, 0.045, -0.19, 0x222222);
-    h.ball(0.012, 0.014, 0.008, s * 0.095 + 0.01, 0.062, -0.208, 0xffffff);
-    h.cone(0.1, 0.22, s * 0.15, 0.23, 0.02, FOX, 0, 0, -s * 0.28);
-    h.cone(0.06, 0.13, s * 0.145, 0.21, -0.03, W, 0, 0, -s * 0.28);
-    h.cone(0.048, 0.08, s * 0.172, 0.304, 0.02, K, 0, 0, -s * 0.28);
-  }
-  h.ball(0.25, 0.2, 0.21, 0, 0, 0, FOX).ball(0.08, 0.06, 0.12, 0, -0.08, -0.14, W).ball(0.03, 0.022, 0.02, 0, -0.06, -0.265, K);
-  h.torus(0.028, 0.008, Math.PI, 0, -0.115, -0.21, 0xc2475f, 0, 0, Math.PI);
-  h.ball(0.2, 0.09, 0.19, 0, 0.15, 0.01, HAT).ball(0.025, 0.02, 0.025, 0, 0.238, 0.01, HAT_D);
-  h.ball(0.15, 0.02, 0.13, 0.1, 0.13, 0.19, HAT_D, 0, 0.5, 0);
-  h.torus(0.05, 0.012, Math.PI, 0, 0.11, -0.185, HAT_D);
-  head.add(h.mesh()); head.position.y = 0.78;
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.385, 28, 20), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false,
-    vertexShader: 'varying vec3 n,v;void main(){n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
-    fragmentShader: 'varying vec3 n,v;void main(){float r=1.-max(0.,dot(n,v));float g=step(.955,dot(n,normalize(vec3(-.45,.6,.75))));gl_FragColor=vec4(mix(vec3(.62,.85,1.),vec3(1.),g),smoothstep(.55,1.,r)*.75+.05+g*.8);}'
-  }));
-  glass.position.y = 0.06; head.add(glass);
-
-  const tail = new THREE.Group(), tb = new Build();
-  for (const [y, z, r] of [[0, 0.06, 0.07], [0.07, 0.13, 0.09], [0.16, 0.18, 0.1], [0.26, 0.2, 0.095]]) tb.ball(r, r, r, 0, y, z, FOX_D);
-  tb.ball(0.085, 0.09, 0.085, 0, 0.35, 0.19, W);
-  tail.add(tb.mesh()); tail.position.set(0, 0.3, 0.1); torso.add(tail);
+  const t = new Build(); ollieBody(t, 0.42); torso.add(t.mesh());
+  const arms = [-1, 1].map(s => { const a = new Build(); ollieArm(a, s, s * 0.11, 0, s * Math.PI / 2); const g = a.mesh(); g.position.set(s * 0.13, 0.49, 0); torso.add(g); return g; });
+  const h = new Build(); ollieHead(h, 0); head.add(h.mesh()); head.position.y = 0.8;
+  const tail = new THREE.Group(), tb = new Build();                   // the daisy antenna, on its spring
+  ollieAntenna(tb); tail.add(tb.mesh()); tail.position.set(0.2, 0.17, 0.12); head.add(tail);
 
   // The scarf's loose end streams out behind, whichever way he is turned.
   const scarf = []; let at = flip;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const g = new THREE.Group(), sb = new Build();
-    sb.box(0.1 - i * 0.008, 0.035, 0.19, 0.016, 0, 0, 0.085, i % 2 ? 0xffb52e : 0xffd24a);
-    g.add(sb.mesh()); g.position.set(0, i ? 0 : 0.58, i ? 0.165 : 0.1); at.add(g); at = g; scarf.push(g);
+    sb.box(0.1 - i * 0.008, 0.035, 0.19, 0.016, 0, 0, 0.085, [OL.PINK, OL.YEL, OL.TEAL, OL.ORANGE, OL.PURPLE][i]);
+    g.add(sb.mesh()); g.position.set(0, i ? 0 : 0.6, i ? 0.165 : 0.1); at.add(g); at = g; scarf.push(g);
   }
   return { root, flip, spin, body, torso, head, legs: legM, arms, tail, scarf };
 }

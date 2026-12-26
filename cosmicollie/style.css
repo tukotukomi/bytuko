@@ -1,4 +1,4 @@
-/* Cosmic Slope: Farm Hop's toy look (plum ink, cream cards, candy buttons) in deep space. */
+/* Cosmic Ollie: Farm Hop's toy look (plum ink, cream cards, candy buttons) in deep space. */
 :root { --ink: #3a2442; --cream: #fff8ec; --gold: #ffd24a; --pink: #ff7fb8; --blue: #6cc8ff; --rainbow: linear-gradient(90deg, #ff8a3d, #ffc93c 22%, #c6dc45 40%, #55cc6a 55%, #45a9f5 75%, #9b6bff); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #120e38; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; font: 600 17px/1.3 Fredoka, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; color: var(--ink); }
@@ -73,7 +73,7 @@ li.done { color: #2f9a3e; }
 #over .btn { margin-top: 16px; }
 #pauseCard { background: rgba(18, 10, 50, .55); } #pauseCard .card { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .card { scrollbar-width: none; }
-/* Sideways: the logo and Tuko on the left, everything to press on the right. */
+/* Sideways: the logo and Ollie on the left, everything to press on the right. */
 @media (min-aspect-ratio: 4/5) {
   #title { flex-direction: row; gap: 20px; padding-left: calc(5vw + env(safe-area-inset-left)); padding-right: calc(5vw + env(safe-area-inset-right)); }
   #title h1 { align-self: flex-start; font-size: clamp(28px, 5vw, 60px); margin-top: 1vh; }
