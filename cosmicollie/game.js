@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import { WORLDS } from './worlds.js';
-import { TRICKS } from './tricks.js';
+import { TRICKS, CLEAN, BARELY } from './tricks.js';
 import { t, apply, next as nextLang } from './lang.js';
 import { music } from './music.js';
 
@@ -20,7 +20,7 @@ const COLORS = [0xffd24a, 0xff7fb8, 0x6cc8ff];
 
 // ---------- saved progress ----------
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500], ['trick-ollie', 12]];
+const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500], ['trick-ollie', 12], ['trick-front-flip', 3], ['trick-back-flip', 3]];
 const BEST_OF = new Set(['chain']);   // these keep the best single go; the rest add up through the day
 // w: each galaxy's slope level, pickups to spend and best warp. at: the one you were last in. open: how many you can visit.
 let save = { best: 0, bank: 0, powers: 0, next: 0, runs: 0, day: '', quests: [], w: null, at: 0, open: 1 };
@@ -94,8 +94,8 @@ wakeGeo.setAttribute('position', new THREE.BufferAttribute(wakeP, 3)); wakeGeo.s
 { const ix = []; for (let i = 0; i < WN - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); wakeGeo.setIndex(ix); }
 const wake = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); wake.frustumCulled = false; wake.renderOrder = 2; scene.add(wake);
 let wakePts = [];
-// The wind-up shows as an arc of light closing round the board.
-const ARC = 48, arcGeo = new THREE.RingGeometry(1.75, 2.12, ARC, 1, PI / 2, -PI * 2).rotateX(-PI / 2), arc = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false })), arcBack = new THREE.Mesh(new THREE.RingGeometry(1.67, 2.2, ARC, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x24123a, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+// The wind-up shows as a little dial of light under the board.
+const ARC = 48, arcGeo = new THREE.RingGeometry(0.2, 0.36, ARC, 1, PI / 2, -PI * 2), arc = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false })), arcBack = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.42, ARC, 1), new THREE.MeshBasicMaterial({ color: 0x24123a, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false }));
 arc.renderOrder = 4; arcBack.renderOrder = 3; scene.add(arcBack, arc);
 
 // ---------- the run ----------
@@ -190,7 +190,7 @@ function start(seed) {
   energy = 0; shown = 0; chain = 0; chainColor = -1; counts = [0, 0, 0]; bumps = 0; gap = 40; stage = 0; magnet = shield = false; fly = null; wakePts = []; steer = 0;
   if (save.powers > 0) { const w = powerName(); save.powers--; save.next++; if (w === 'magnet') magnet = true; else if (w === 'shield') shield = true; else energy = 40; pop(t(w)); }
   save.runs++; me().runs++; store();
-  ch = null; P.recent = null; P.kick = 0; G.told = false; G.flick = false; G.armed = null;
+  ch = null; P.recent = null; P.kick = 0; G.told = G.toldFlip = false; G.flick = false; G.armed = null; noFlips(); stroke1.way = 0; tumble = null;
   G.mode = 'surf'; G.paused = false; document.body.className = 'surf'; $('over').hidden = true; $('dist').hidden = true; $('flick').classList.remove('show'); drawCounts(); ticks();
   if (WORLDS[at].reef && me().runs <= 2) hint(t('jelly'), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
 }
@@ -232,7 +232,7 @@ function bump(o, big) {
   M.place(_v, o.u, o.d, o.up); burst(_v, WHITE, 12, 8, 0.35); buzz(45);
   P.safe = 1.5; P.vu = (sign(P.u - o.u) || 1) * 9;
   if (shield) { shield = false; pop(t('shielded')); music.sfx('grow'); return; }
-  ch = null; bumps++; chain = 0; chainColor = -1; energy = max(0, energy - 12); P.stun = 0.75; P.v = 6; P.boost = 0; G.shake = 0.5;
+  ch = null; noFlips(); bumps++; chain = 0; chainColor = -1; energy = max(0, energy - 12); P.stun = 0.75; P.v = 6; P.boost = 0; G.shake = 0.5;
   pop(t(big ? 'bump' : 'rock')); music.sfx('bump');
 }
 function bounce(o) {
@@ -264,6 +264,41 @@ function hop(k) {
   P.vy = max(min(P.gvy, P.v * 0.5), -7) + lift('air', k); P.y += 0.05; P.recent = { k, t: 0.4 };
   M.place(_v, P.u, P.d, 0.2); burst(_v, k > 0.5 ? C3[0] : WHITE, 6 + round(16 * k), 5 + 5 * k, 0.26 + 0.12 * k); music.air(true); popped(k);
 }
+// ---------- flips ----------
+// Two swipes the same way in the air. Each pair is one full rotation, and more pairs queue up behind it.
+// He has to come down almost upright again, or he wipes out.
+const FLIPS = Object.keys(TRICKS).filter(id => TRICKS[id].swipe);
+let fl = { a: 0, todo: [], done: [] }, stroke1 = { way: 0, t: -1 }, tumble = null;      // a: how far round the one in progress is, 0 to 1
+const noFlips = () => { fl = { a: 0, todo: [], done: [] }; };
+function stroke(way) {
+  if (G.mode !== 'surf' || G.paused || G.flick || P.stun > 0) return;
+  if (P.air && stroke1.way === way && G.time - stroke1.t < 0.65) {
+    stroke1.way = 0; const id = FLIPS.find(f => TRICKS[f].swipe === way && knows(f)); if (!id || fl.todo.length > 3) return;
+    fl.todo.push(id); music.sfx('flip', way); buzz(14);
+  } else { stroke1.way = way; stroke1.t = G.time; if (P.air) music.sfx('swipe', way); }
+}
+function turnFlips(dt) {
+  if (!fl.todo.length) return;
+  fl.a += dt / TRICKS[fl.todo[0]].turn;
+  if (fl.a >= 1) { fl.done.push(fl.todo.shift()); fl.a = fl.todo.length ? fl.a - 1 : 0; music.sfx('round', fl.done.length); }
+}
+// Back on the river. True if he made it.
+function landFlips(soft) {
+  const { a, todo, done: did } = fl, way = todo.length ? TRICKS[todo[0]].swipe : 1; noFlips(); stroke1.way = 0;
+  if (todo.length && a >= CLEAN) did.push(todo[0]);
+  else if (todo.length && a > BARELY && !soft) { wipeout(a, way); return false; }
+  if (!did.length) return true;
+  const n = {}; for (const id of did) { n[id] = (n[id] || 0) + 1; gain(TRICKS[id].pay * (did.length > 1 ? 1.5 : 1)); quest(id); (save.tricks[id] ||= { n: 0 }).n++; }
+  pop(Object.keys(n).map(id => t(id) + (n[id] > 1 ? ' ×' + n[id] : '')).join(' + ')); music.sfx('landed', did.length); G.cheer = 0.9; P.boost = 5 + did.length; buzz(25);
+  M.place(_v, P.u, P.d, 0.3); for (const c of C3) burst(_v, c, 6 + 3 * did.length, 8, 0.32);
+  return true;
+}
+function wipeout(a, way) {
+  tumble = { a, way, t: 0 }; M.place(_v, P.u, P.d, 0.5); burst(_v, WHITE, 18, 9, 0.4); P.recent = null; ch = null;
+  if (shield) { shield = false; P.safe = 1.5; P.stun = 0.45; pop(t('shielded')); music.sfx('grow'); return; }
+  bumps++; chain = 0; chainColor = -1; energy = max(0, energy - 12); P.stun = 1; P.safe = 1.9; P.v = 5; P.boost = 0; G.shake = 0.6; buzz(70);
+  pop(t('wipeout')); music.sfx('bump');
+}
 const buzz = ms => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); } catch { /* not allowed */ } };
 
 // ---------- one physics step ----------
@@ -286,6 +321,7 @@ function surf(dt) {
   if (P.recent && (P.recent.t -= dt) <= 0) P.recent = null;
   P.kick = max(0, P.kick - dt * 3.2);
   if (!G.told && P.d > 95 && done('trick-ollie') < 3) { G.told = true; hint(t(TOUCH ? 'trick-ollie-hint' : 'trick-ollie-keys'), 6500); }
+  if (!P.air && !G.toldFlip && P.d > 130 && done('trick-ollie') >= 3 && FLIPS.reduce((n, id) => n + done(id), 0) < 2 && rampList.some(r => r.d > P.d + 25 && r.d < P.d + 60)) { G.toldFlip = true; hint(t(TOUCH ? 'flip-hint' : 'flip-keys'), 6500); }
   P.u += P.vu * dt; if (abs(P.u) > WALL) { P.u = sign(P.u) * WALL; P.vu *= 0.2; }
   P.d += P.v * dt;
   const f = floorAt(P.u, P.d);
@@ -294,13 +330,14 @@ function surf(dt) {
     if (ball - need > 3 && !nearEnd) { P.air = true; P.vy = min(P.gvy, P.v * 0.5) + 1.6; P.spun = 0; P.airT = 0; music.air(true); if (rampAt(P.u, P.d - 1.5) > 0 && (ch || P.recent)) { const k = spend(); P.vy += lift('ramp', k); popped(k); } else music.sfx('jump'); P.y += P.vy * dt; }
     else { P.gvy = clamp(need, -30, P.v * 0.5); P.y = f; }
   } else {
-    P.airT += dt; P.vy -= GRAV * dt; P.y += P.vy * dt;
+    P.airT += dt; P.vy -= GRAV * dt; P.y += P.vy * dt; turnFlips(dt);
     if (abs(s) > 0.3) { const q = s * 8.5 * dt; P.spin += q; P.spun += q; } else settle(dt);
     if (P.y <= f) {
       P.air = false; P.big = 0; P.y = f; P.gvy = -5; P.crouch = 1; music.air(false); music.sfx('land');
       M.place(_v, P.u, P.d, 0.2); burst(_v, C3[2], 10, 6, 0.28);
       const n = floor(abs(P.spun) / (PI * 2) + 0.2); if (n > 0) { gain(5 * n); quest('spin', n); pop(t('spin', n)); P.boost = 4; }
-      if (P.recent?.wait && !nearEnd) hop(P.recent.k);
+      const ok = landFlips(nearEnd > 0);
+      if (ok && P.recent?.wait && !nearEnd) hop(P.recent.k);
     }
   }
   if (!P.air) settle(dt);
@@ -342,7 +379,7 @@ function arm(q) {
 // Off the lip: a real jump, thrown upwards by the curl, with a full spin and a grab on the way up.
 function takeOff() {
   const a = floorAt(P.u, P.d - 0.4), b = floorAt(P.u, P.d);
-  G.mode = 'leap'; G.t = 0; $('hint').classList.remove('show'); $('flick').classList.remove('show'); document.body.className = 'fly'; ribbonOff();
+  noFlips(); tumble = null; G.mode = 'leap'; G.t = 0; $('hint').classList.remove('show'); $('flick').classList.remove('show'); document.body.className = 'fly'; ribbonOff();
   P.air = true; P.x = M.curve(P.d) + P.u; P.vx = P.vu + M.curveSlope(P.d) * P.v; P.vy = P.vy0 = max(13, min(17, (b - a) / 0.4 * P.v)) + 8 * power(); P.hang = lerp(0.46, 0.36, power()); P.spin = 0; P.stun = 0;
   music.air(true); music.sfx('jump'); buzz(35); burst(_v.set(P.x, P.y + 0.3, -P.d), C3[2], 24, 9, 0.35);
 }
@@ -426,14 +463,27 @@ const cv = $('game'), downs = new Map(); let tap = { t: -1e9, x: 0, y: 0 };
 cv.addEventListener('pointerdown', e => {
   if (G.mode !== 'surf' || G.paused) return;
   // a second tap soon after a quick one, with either thumb, is the ollie
-  downs.set(e.pointerId, { t: e.timeStamp, x: e.clientX, y: e.clientY });
+  downs.set(e.pointerId, { t: e.timeStamp, x: e.clientX, y: e.clientY, trail: [[e.timeStamp, e.clientX, e.clientY]], now: 0, main: 0, at: -1e9 });
   if (e.timeStamp - tap.t < 320 && hypot(e.clientX - tap.x, e.clientY - tap.y) < 120) { charge(e.pointerId); tap.t = -1e9; }
   if (rib.id !== null) { try { cv.setPointerCapture(e.pointerId); } catch { /* already lifted */ } return; }
   rib.id = e.pointerId; rib.x = e.clientX; rib.y = e.clientY; rib.k = 0; rib.trail = [[e.timeStamp, e.clientY]];
   try { cv.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
   if (!G.flick) { $('ribbon').classList.add('on'); drawRibbon(); }
 });
+// Quick up and down strokes, from any thumb, even the one that is steering. A thumb that stays on the
+// glass has to come back between strokes; that return isn't counted as a swipe the other way.
+function swipes(e) {
+  const d = downs.get(e.pointerId); if (!d || G.flick) return;
+  const tr = d.trail; tr.push([e.timeStamp, e.clientX, e.clientY]); while (tr.length > 2 && e.timeStamp - tr[0][0] > 90) tr.shift();
+  const dx = e.clientX - tr[0][1], dy = tr[0][2] - e.clientY, sp = abs(dy) / max(8, e.timeStamp - tr[0][0]) * 1000, way = sign(dy);
+  if (d.now && (way !== d.now ? abs(dy) > 5 : abs(dy) < 4)) d.now = 0;
+  if (d.now === way || abs(dy) < 22 || sp < 300 || abs(dy) < abs(dx) * 1.15) return;
+  d.now = way; tr.splice(0, tr.length - 1);
+  if (d.main && way !== d.main && e.timeStamp - d.at < 450) return;
+  d.main = way; d.at = e.timeStamp; stroke(way);
+}
 cv.addEventListener('pointermove', e => {
+  swipes(e);
   if (e.pointerId !== rib.id) return;
   rib.trail.push([e.timeStamp, e.clientY]); while (rib.trail.length > 2 && e.timeStamp - rib.trail[0][0] > 110) rib.trail.shift();
   if (G.flick) {
@@ -453,14 +503,16 @@ addEventListener('keydown', e => {
   if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return;
   keys.add(e.code);
   if (e.repeat) return;
+  const way = { ArrowUp: 1, KeyW: 1, ArrowDown: -1, KeyS: -1 }[e.code] || 0;
+  if (way && G.mode === 'surf' && !G.paused && !G.flick && (P.air || way < 0)) { e.preventDefault(); stroke(way); return; }
   if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) {
     e.preventDefault();
-    if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.paused) pause(false); else if (G.mode === 'surf' && G.flick) arm(0.7); else charge('key');
+    if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.paused) pause(false); else if (G.mode === 'surf' && G.flick) arm(0.7); else { charge('key'); if (ch) ch.code = e.code; if (way) stroke(way); }
   }
   if (e.code === 'Escape' || e.code === 'KeyP') pause(!G.paused);
 });
-addEventListener('keyup', e => { keys.delete(e.code); if (ch?.id === 'key' && ['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) release(); }); addEventListener('blur', () => { keys.clear(); ch = null; });
-let padA = false;
+addEventListener('keyup', e => { keys.delete(e.code); if (ch?.id === 'key' && ch.code === e.code) release(); }); addEventListener('blur', () => { keys.clear(); ch = null; });
+let padA = false, padV = 0;
 function readSteer(dt) {
   const k = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
   let want = rib.id !== null && !G.flick ? rib.k * RIBBON : k;
@@ -468,6 +520,7 @@ function readSteer(dt) {
   if (pad) {
     const x = pad.axes[0] || 0; if (abs(x) > 0.15) want = x; if (pad.buttons[14]?.pressed) want = -1; if (pad.buttons[15]?.pressed) want = 1;
     const a = !!pad.buttons[0]?.pressed; if (a && !padA) { if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.flick) arm(0.7); else charge('pad'); } if (!a && ch?.id === 'pad') release(); padA = a;
+    const v = pad.buttons[12]?.pressed || pad.axes[1] < -0.6 ? 1 : pad.buttons[13]?.pressed || pad.axes[1] > 0.6 ? -1 : 0; if (v && v !== padV) stroke(v); padV = v;
   }
   steer += (want - steer) * ease(rib.id !== null ? 24 : 11, dt);
 }
@@ -507,7 +560,7 @@ function move(r, dt, T) {
   } else if (P.stun > 0) {                                                                // whoa, whoa: windmilling for balance
     base(S.heel); want[0] = 0.4 + sin(T * 19) * 1.1; want[5] = 0.4 + sin(T * 19 + 2.4) * 1.1; want[1] = want[6] = 0.2; want[12] = sin(T * 15) * 0.3; quick = 26;
   } else if (P.air) {
-    base(S.air); mix(S.grab, clamp(max(abs(steer) * 1.6 - 0.4, (P.airT > 0.25 && P.big > 0.6 ? 0.9 : 0)), 0, 1)); mix(S.throwUp, clamp(P.kick * 2 - 1, 0, 1)); want[0] += sin(T * 8) * 0.1; want[5] += cos(T * 8) * 0.1; quick = 12;
+    base(S.air); mix(S.grab, clamp(max(abs(steer) * 1.6 - 0.4, (P.airT > 0.25 && P.big > 0.6 ? 0.9 : 0)), 0, 1)); mix(S.throwUp, clamp(P.kick * 2 - 1, 0, 1)); want[0] += sin(T * 8) * 0.1; want[5] += cos(T * 8) * 0.1; quick = 12; if (fl.todo.length) { base(S.tuck); mix(S.grab, 0.55); quick = 20; }
   } else if (G.mode === 'surf' && G.flick) {
     if (G.armed === null) { base(S.ready); want[17] += sin(T * 9) * 0.1; } else { base(S.wind); quick = 9; }
   } else {
@@ -531,11 +584,11 @@ function pose(dt) {
     flightPos(p, fly.at); const calm = fly.done ? 1 : 0;
     r.root.rotation.set(lerp(r.root.rotation.x, calm ? 0.1 : -0.25, ease(3, dt)), 0, sin(T * 1.6) * 0.12 * (calm + 0.4));
     if (calm) p.y += sin(T * 1.5) * 0.4;
-    r.flip.rotation.x = fly.done ? 0 : fly.reach || fly.t < 0.9 ? -ease(1, min(fly.t, 6) * 1.2) * PI * 2 * 2 : -PI * 2; P.spin *= 0.9;
+    r.flip.position.set(0, 0, 0); r.flip.rotation.x = fly.done ? 0 : fly.reach || fly.t < 0.9 ? -ease(1, min(fly.t, 6) * 1.2) * PI * 2 * 2 : -PI * 2; P.spin *= 0.9;
     if (calm && fly.reach) P.spin = sin(T * 3) * 0.5;
   } else if (G.mode === 'leap') {
     p.set(P.x, P.y, -P.d);
-    r.root.rotation.x = lerp(r.root.rotation.x, clamp(P.vy / P.vy0, 0, 1) * 0.5, ease(7, dt)); r.root.rotation.y *= 1 - ease(3, dt); r.root.rotation.z = lerp(r.root.rotation.z, -0.22, ease(5, dt)); r.flip.rotation.set(0, 0, 0); P.lean *= 1 - ease(5, dt);
+    r.root.rotation.x = lerp(r.root.rotation.x, clamp(P.vy / P.vy0, 0, 1) * 0.5, ease(7, dt)); r.root.rotation.y *= 1 - ease(3, dt); r.root.rotation.z = lerp(r.root.rotation.z, -0.22, ease(5, dt)); r.flip.rotation.set(0, 0, 0); r.flip.position.set(0, 0, 0); P.lean *= 1 - ease(5, dt);
   } else {
     M.place(p, P.u, P.d); p.y = P.y;
     const pitch = atan((M.height(P.u, P.d + 1) + rampAt(P.u, P.d + 0.6) - M.height(P.u, P.d - 1) - rampAt(P.u, P.d - 0.6)) / 2), roll = atan((M.height(P.u + 0.5, P.d) - M.height(P.u - 0.5, P.d)));
@@ -545,7 +598,10 @@ function pose(dt) {
     r.root.rotation.y = -(yaw + atan(M.curveSlope(P.d)));
     r.root.rotation.x = lerp(r.root.rotation.x, P.air ? 0.05 + max(0, P.kick - 0.35) * 0.95 : pitch, ease(P.kick > 0.35 ? 18 : P.air ? 5 : 16, dt));
     r.root.rotation.z = -P.lean + (P.air ? 0 : roll * 0.7);
-    r.flip.rotation.x = 0; r.flip.rotation.z = P.stun > 0 ? sin(P.stun * 26) * 0.35 * P.stun : 0;
+    let turn = fl.todo.length ? fl.a * TRICKS[fl.todo[0]].swipe : 0;
+    if (tumble) { tumble.t += dt; const q = min(1, tumble.t / 0.55); turn = lerp(tumble.a, 1, 1 - (1 - q) * (1 - q)) * tumble.way; p.y += sin(q * PI) * 0.9; if (q >= 1) tumble = null; }
+    const a = -turn * PI * 2; r.flip.rotation.x = a; r.flip.position.set(0, 1.3 - 1.3 * cos(a), -1.3 * sin(a));      // round his middle, not his feet
+    r.flip.rotation.z = P.stun > 0 ? sin(P.stun * 26) * 0.35 * P.stun : 0;
   }
   r.spin.rotation.y = -P.spin;
   P.crouch = max(0, P.crouch - dt * 3);
@@ -613,7 +669,7 @@ function draw(dt) {
   moons.forEach((m, i) => { m.at = min(1, m.at + dt * 1.8); const a = T * 1.9 + i * PI * 2 / moons.length, R = 2.1 + (i % 2) * 0.4; _w.set(p.x + cos(a) * R, p.y + 1.7 + sin(a * 1.3 + i) * 0.5, p.z + sin(a) * R); m.mesh.position.lerp(_w, m.at < 1 ? ease(9, dt) + m.at * 0.2 : 1); m.mesh.scale.setScalar(lerp(m.k, 0.15 + m.kind * 0.045, m.at)); m.mesh.rotation.y = sin(T + i) * 0.5; m.mesh.visible = ollie.root.visible; });
   aura.position.set(p.x, p.y + 1.1, p.z); aura.scale.setScalar((3.6 + k * 6 + sin(T * 5) * 0.2) * (ollie.root.visible ? 1 : 0.01)); aura.material.opacity = 0.16 + k * 0.4 + white * 0.5; aura.material.color.setHSL(shield ? 0.52 : 0.12 - k * 0.05, 1, 0.72);
   { const k = wound(), on = !!ch && k > 0; arc.visible = arcBack.visible = on;
-    if (on) { arcGeo.setDrawRange(0, ceil(k * ARC) * 6); const s = k >= 1 ? 1.08 + sin(T * 14) * 0.07 : 1; for (const m of [arc, arcBack]) { m.position.copy(p); m.position.y += 0.3; m.rotation.set(atan(M.height(P.u, P.d + 0.5) - M.height(P.u, P.d - 0.5)), 0, 0); m.scale.setScalar(s); } if (k >= 1) arc.material.color.setHSL(T * 0.9 % 1, 1, 0.72); else arc.material.color.set(0xfff1c9).lerp(C3[0], k); if (k >= 1 && random() < dt * 40) { _v.set(p.x + (random() - 0.5) * 3, p.y + 0.3, p.z + (random() - 0.5) * 3); burst(_v, C3[floor(random() * 3)], 1, 3, 0.24); } }
+    if (on) { arcGeo.setDrawRange(0, ceil(k * ARC) * 6); const s = k >= 1 ? 1.12 + sin(T * 14) * 0.1 : 1; _v.set(0, -0.95, 0).applyQuaternion(camera.quaternion); for (const m of [arc, arcBack]) { m.position.copy(p).add(_v); m.quaternion.copy(camera.quaternion); m.scale.setScalar(s); } if (k >= 1) arc.material.color.setHSL(T * 0.9 % 1, 1, 0.72); else arc.material.color.set(0xfff1c9).lerp(C3[0], k); }
   }
   // wake and spray
   if (onSlope && G.mode === 'surf') {
@@ -667,7 +723,7 @@ function view(dt, p) {
   } else {
     const back = tall ? 9.2 : 8, h = M.height(P.u, P.d), air = max(0, P.y - h), up = max(0, air - 2.5);      // follow him all the way up on a big one
     M.place(cam.p, P.u * 0.82, P.d - back); cam.p.y = max(M.height(P.u * 0.82, P.d - back) + 1.8, h + (tall ? 6 : 5) + air * 0.55 + up * 0.25);
-    M.place(cam.l, P.u * 0.9, P.d + 9); cam.l.y = M.height(P.u * 0.9, P.d + 9) + (tall ? 0.6 : 1.4) + air * 0.5 + up * (tall ? 0.45 : 0.6); fov += min(30, (P.v - 17) * 0.55); k = 16;
+    M.place(cam.l, P.u * 0.9, P.d + 9); cam.l.y = M.height(P.u * 0.9, P.d + 9) + (tall ? 0.6 : 1.4) + air * (tall ? 0.55 : 0.78) + up * (tall ? 0.4 : 0.36); fov += min(30, (P.v - 17) * 0.55); k = 16;
   }
   const snap = cam.snap; cam.snap = false;
   if (snap) { view.p = cam.p.clone(); view.l = cam.l.clone(); }
@@ -698,4 +754,4 @@ function loop(now) {
 // The version on the splash page is the stamp this very file was loaded with, so it always tells the truth.
 $('version').textContent = 'v' + (new URL(import.meta.url).searchParams.get('v') || '?');
 apply(); resize(); travel(at); toTitle(); requestAnimationFrame(loop);
-if (DEBUG) window.__cs = { TRICKS, knows, done, cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
+if (DEBUG) window.__cs = { stroke, get fl() { return fl; }, get tumble() { return tumble; }, TRICKS, knows, done, cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
