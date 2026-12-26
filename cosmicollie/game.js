@@ -1,6 +1,7 @@
 // Cosmic Ollie: surf a river of starlight, gather energy, then flick to warp to the next galaxy.
 import * as THREE from 'three';
 import * as M from './models.js';
+import { WORLDS } from './worlds.js';
 import { t, apply, next as nextLang } from './lang.js';
 import { music } from './music.js';
 
@@ -9,34 +10,31 @@ const clamp = (x, a, b) => min(b, max(a, x)), lerp = (a, b, k) => a + (b - a) * 
 const DEBUG = new URLSearchParams(location.search).has('debug'), TOUCH = matchMedia('(pointer: coarse)').matches;
 
 // ---------- tuning ----------
-const GOAL = 400;                 // energy that reaches the next galaxy
-const LY = 2.5;                   // light years per energy, so the galaxy is 1000 away
-const NEED = [0, 60, 170];        // energy before each size of planet can be collected
+const FAR = 1000;                 // light years to the next galaxy, from any of them
+let GOAL = 400, LY = 2.5, NEED = [0, 60, 170];      // energy that gets you there, light years per energy, and energy before each size of planet (see worlds.js)
 const PAY = [10, 18, 32], RADIUS = [1.15, 1.75, 2.5];
 const RIBBON = 0.95;              // how strongly the thumb ribbon steers, against the keys at 1
 const GRAV = 17, WALL = M.HALF - 0.9, POWER_AT = 2500;
-// What each level of the galaxy offers, and what it costs in gold, pink and blue pickups.
-const LEVELS = [
-  { len: 800, kind: 0, gap: 1.12 },
-  { len: 950, kind: 1, gap: 1.08, cost: [30, 20, 20] },
-  { len: 1100, kind: 1, gap: 0.98, cost: [40, 60, 40] },
-  { len: 1300, kind: 2, gap: 0.96, cost: [70, 70, 100] },
-  { len: 1500, kind: 2, gap: 0.88, cost: [150, 150, 150] }
-];
 const COLORS = [0xffd24a, 0xff7fb8, 0x6cc8ff];
 
 // ---------- saved progress ----------
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500]];
 const BEST_OF = new Set(['chain']);   // these keep the best single go; the rest add up through the day
-let save = { best: 0, bank: 0, powers: 0, next: 0, runs: 0, level: 1, dust: [0, 0, 0], day: '', quests: [] };
+// w: each galaxy's slope level, pickups to spend and best warp. at: the one you were last in. open: how many you can visit.
+let save = { best: 0, bank: 0, powers: 0, next: 0, runs: 0, day: '', quests: [], w: null, at: 0, open: 1 };
 try { Object.assign(save, JSON.parse(localStorage.getItem('cs-save'))); } catch { /* first visit */ }
+if (!Array.isArray(save.w)) { save.w = [{ level: save.level || 1, dust: save.dust || [0, 0, 0], best: save.best || 0, runs: save.runs || 0 }]; if (save.best >= FAR) save.open = 2; }   // from when there was one galaxy
+WORLDS.forEach((_, i) => { save.w[i] = { level: 1, dust: [0, 0, 0], best: 0, runs: 0, ...save.w[i] }; });
+save.open = clamp(save.open | 0, 1, WORLDS.length); save.at = clamp(save.at | 0, 0, save.open - 1);
+let at = save.at;                 // the galaxy on screen; you can look at one you haven't reached yet
+const me = () => save.w[at], levels = () => WORLDS[at].levels, lv = () => levels()[me().level - 1], locked = () => at >= save.open;
 const store = () => { try { localStorage.setItem('cs-save', JSON.stringify(save)); } catch { /* private window */ } };
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 function freshQuests() {
   if (save.day === day()) return;
-  save.day = day();
-  const r = rng([...save.day].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7)), p = POOL.map((q, i) => i).filter(i => !(POOL[i][0] === 'big' && save.level < 4) && !(POOL[i][0] === 'warp' && save.level < 3));   // only what this level can offer
+  save.day = day(); const top = max(...save.w.map(w => w.level));
+  const r = rng([...save.day].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7)), p = POOL.map((q, i) => i).filter(i => !(POOL[i][0] === 'big' && top < 4) && !(POOL[i][0] === 'warp' && top < 3));   // only what this level can offer
   save.quests = [0, 1, 2].map(() => ({ id: POOL[p.splice(floor(r() * p.length), 1)[0]][0], n: 0 }));
   store();
 }
@@ -54,19 +52,17 @@ const POWERS = ['magnet', 'shield', 'glow'], powerName = () => POWERS[save.next 
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
 let ratio = min(devicePixelRatio, 2);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1400);
-scene.fog = new THREE.Fog(M.FOG, 80, 270);
-scene.add(new THREE.HemisphereLight(0xcfc4ff, 0x6a3f9a, 1.7));
+scene.fog = new THREE.Fog(0, 80, 270);
+const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.7); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.3); sun.position.set(-4, 8, 6); scene.add(sun);
-const sky = M.buildSky(); scene.add(sky);
+let sky = null, hole = null; const skies = [], holes = [];
 let slope = null;
-function buildSlope() { M.setLength(LEVELS[save.level - 1].len); if (slope) { scene.remove(slope); slope.traverse(o => o.geometry?.dispose()); slope.mat.dispose(); } slope = M.buildSlope(); scene.add(slope); }
-buildSlope();
+function buildSlope() { M.setLength(lv().len); if (slope) { scene.remove(slope); slope.traverse(o => o.geometry?.dispose()); slope.mat.dispose(); } slope = M.buildSlope(); scene.add(slope); }
 const ollie = M.buildOllie(); scene.add(ollie.root);
-const hole = M.buildHole(); scene.add(hole);
 
 const sprite = (map, color, opacity) => new THREE.Sprite(new THREE.SpriteMaterial({ map, color, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
 const aura = sprite(M.glowTex, 0xffe9a8, 0.5); scene.add(aura);
-const galaxy = sprite(M.galaxyTex, 0xffffff, 1); scene.add(galaxy);
+const galaxy = sprite(M.galaxyTex[0], 0xffffff, 1); scene.add(galaxy);
 const blobMat = new THREE.MeshBasicMaterial({ map: M.glowTex, color: 0x0d0630, transparent: true, opacity: 0.6, depthWrite: false });
 const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
 
@@ -78,11 +74,15 @@ function pool(geo, cap, colored) {
   scene.add(m, o);
   return { m, o, cap, n: 0, start() { this.n = 0; }, put(mat, color) { if (this.n >= cap) return; m.setMatrixAt(this.n, mat); if (color) m.setColorAt(this.n, color); this.n++; }, end() { m.count = o.count = this.n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
 }
-const stars = pool(M.starGeo, 220, true), wisps = pool(M.wispGeo, 50, true), rocks = pool(M.rockGeo, 40), ramps = pool(M.rampGeo, 8);
+const stars = pool(M.starGeo, 220, true), wisps = pool(M.wispGeo, 50, true), rocks = pool(M.rockGeo, 40), ramps = pool(M.rampGeo[0], 8);
+const jellies = pool(M.jellyGeo, 12, true), corals = M.coralGeo.map(g => pool(g, 24));
 const rings = pool(M.buildRing(), 14);
 const bits = (() => { const m = new THREE.InstancedMesh(M.starGeo, new THREE.MeshBasicMaterial({ fog: false }), 150); m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(450), 3); scene.add(m); return m; })();
 const blobs = new THREE.InstancedMesh(blobGeo, blobMat, 260); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
 const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 130); streaks.frustumCulled = false; scene.add(streaks);
+const arrows = new THREE.InstancedMesh(M.arrowGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60 }), 160); arrows.frustumCulled = false; arrows.renderOrder = 2; arrows.setColorAt(0, new THREE.Color()); scene.add(arrows);
+const BUB = 110, bubbles = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: M.bubbleTex, color: 0xd8fff8, size: 0.9, transparent: true, opacity: 0.6, depthWrite: false, fog: false })); bubbles.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BUB * 3), 3)); bubbles.frustumCulled = false; scene.add(bubbles);
+const JELLY = [0xffa0c8, 0xc9a4ff, 0xffbe8f].map(c => new THREE.Color(c));
 const C3 = COLORS.map(c => new THREE.Color(c)), WHITE = new THREE.Color(0xffffff);
 
 // The wake left behind the board.
@@ -95,13 +95,26 @@ let wakePts = [];
 // ---------- the run ----------
 const G = { mode: 'title', time: 0, paused: false, cardT: 0 };
 const P = { u: 0, d: 0, y: 0, vu: 0, v: 0, vy: 0, air: false, spin: 0, spun: 0, stun: 0, safe: 0, lean: 0, crouch: 0, boost: 0, gvy: 0 };
-let items = [], rampList = [], moons = [], energy = 0, shown = 0, chain = 0, chainColor = -1, counts = [0, 0, 0], bumps = 0, gap = 40, magnet = false, shield = false, stage = 0, first = 0, fly = null, steer = 0, bitN = 0;
+let items = [], rampList = [], flows = [], moons = [], energy = 0, shown = 0, chain = 0, chainColor = -1, counts = [0, 0, 0], bumps = 0, gap = 40, magnet = false, shield = false, stage = 0, first = 0, fly = null, steer = 0, bitN = 0;
 const planetPool = [[], [], []];
+
+// Go to a galaxy: its river, sky, light, creatures and song.
+function travel(i) {
+  clearItems(); planetPool.forEach(p => { p.forEach(m => scene.remove(m)); p.length = 0; });
+  at = i; if (!locked()) { save.at = i; store(); }
+  const w = WORLDS[i]; M.setWorld(i); GOAL = w.goal; LY = FAR / GOAL; NEED = w.need;
+  if (sky) scene.remove(sky, hole);
+  sky = skies[i] ||= M.buildSky(); hole = holes[i] ||= M.buildHole(); scene.add(sky, hole);
+  scene.fog.color.set(w.fog); hemi.color.set(w.light[0]); hemi.groundColor.set(w.light[1]); sun.color.set(w.light[2]);
+  galaxy.material.map = M.galaxyTex[i];
+  ramps.m.geometry = ramps.o.geometry = M.rampGeo[i]; rocks.m.geometry = rocks.o.geometry = w.reef ? M.urchinGeo : M.rockGeo;
+  document.body.style.background = w.sky[0][1]; buildSlope(); music.song(i); cam.snap = true;
+}
 
 function clearItems() {
   for (const o of items) if (o.mesh) { o.mesh.visible = false; planetPool[o.kind].push(o.mesh); }
   for (const m of moons) scene.remove(m.mesh);
-  items = []; rampList = []; moons = [];
+  items = []; rampList = []; flows = []; moons = [];
 }
 // Lay out the river: a row of something every so often, ramps at fixed spots, and room to land after each.
 function layOut(seed) {
@@ -110,8 +123,8 @@ function layOut(seed) {
   const col = () => floor(r() * 3);
   const line = (d, n, c, f, type = 'star', step = 2.3) => { for (let i = 0; i < n; i++) add({ type, c, u: clamp(f(i), -8.6, 8.6), d: d + i * step, up: 1 }); };
   const planet = (d, u, kind) => { const mesh = planetPool[kind].pop() || M.buildPlanet(kind); mesh.visible = false; scene.add(mesh); add({ type: 'planet', kind, u, d, up: RADIUS[kind] + 0.35, mesh, ready: null }); };
-  const L = LEVELS[save.level - 1];
-  let d = 44, nextRamp = 150, last = -1;
+  const L = lv(), reef = WORLDS[at].reef;
+  let d = 44, seen = 0, nextRamp = 150, last = -1;
   line(d, 8, col(), () => 0); d = 74;
   while (d < M.LEN - 118) {
     const p = d / M.LEN;
@@ -121,39 +134,55 @@ function layOut(seed) {
       for (let i = 0; i < 9; i++) { const q = (i + 1) / 10; add({ type: i === 4 ? 'wisp' : 'star', c, u, d: d + M.RAMP_LEN + 2 + i * 2.7, up: 1.6 + 13 * q * (1 - q) + (1 - q) * 0.8 }); }
       nextRamp = d + 230 + r() * 50; d += 52; continue;
     }
-    let k; do k = floor(r() * 6); while (k === last); last = k;
+    let k; do k = floor(r() * (reef ? 8 : 6)); while (k === last); if (reef && !seen++) k = 6; last = k;      // the reef opens with a jelly
     const c = col(), a = (r() - 0.5) * 9, w = r() * 6;
     if (k === 0) { line(d, 9, c, i => sin(i * 0.5 + w) * 5); d += 28 * L.gap; }
     else if (k === 1) {                                              // a fork: two colors, one rock between
-      line(d, 7, c, () => -5.4); line(d, 7, (c + 1 + floor(r() * 2)) % 3, () => 5.4); add({ type: 'rock', u: 0, d: d + 7, up: 1.1, s: 1.35 }); d += 26 * L.gap;
+      line(d, 7, c, () => -5.4); line(d, 7, (c + 1 + floor(r() * 2)) % 3, () => 5.4); add({ type: 'rock', u: 0, d: d + 7, up: 1.1, s: 1.35, sway: reef ? 2.6 : 0 }); d += 26 * L.gap;
     } else if (k === 2) { line(d, 4, c, i => a + (i % 2 ? 2.4 : -2.4), 'wisp', 5); d += 27 * L.gap; }
     else if (k === 3 || k === 4) {                                   // planets, bigger ones further down
       const kind = min(L.kind, p < 0.18 ? 0 : p < 0.45 ? (r() < 0.6 ? 1 : 0) : p < 0.62 ? 1 : (r() < 0.6 ? 2 : 1));
       planet(d + 6, a, kind); if (r() < 0.55) planet(d + 12, a > 0 ? a - 8 : a + 8, max(0, kind - 1));
       line(d - 3, 3, c, () => a); d += 28 * L.gap;
+    } else if (k === 6) {                                            // jellies: bounce from one to the next, stars along each arc
+      const n = p > 0.35 && r() < 0.6 && d < M.LEN - 215 ? 2 : 1; let u = a * 0.7; line(d - 7, 3, c, () => u);
+      for (let j = 0; j < n; j++) {
+        const to = clamp(u + (r() - 0.5) * 7, -6, 6); add({ type: 'jelly', u, d, up: 0.9, c: floor(r() * 3), sq: 0 });
+        for (let i = 1; i <= 9; i++) { const x = i * 3.6, s = x / 23; add({ type: i === 5 ? 'wisp' : 'star', c: (c + j) % 3, u: lerp(u, to, i / 9), d: d + x, up: 1.6 + 14.7 * s - 8.5 * s * s }); }
+        u = to; d += 40;
+      }
+      d += 8;
+    } else if (k === 7) {                                            // a current: a fast lane that winds down the river
+      const f = { d, len: 46, u: a * 0.6, w, k: 2.6 }; flows.push(f);
+      for (let i = 0; i < 9; i++) add({ type: i % 4 === 3 ? 'wisp' : 'star', c, u: flowU(f, d + 3 + i * 5), d: d + 3 + i * 5, up: 1 });
+      d += 60;
     } else {                                                         // rocks with a way through
-      const n = p < 0.3 ? 2 : 3, hole = (r() - 0.5) * 11;
-      for (let i = 0; i < n; i++) { let u, g = 0; do u = (r() - 0.5) * 16; while (abs(u - hole) < 3.4 && g++ < 30); if (g < 30) add({ type: 'rock', u, d: d + i * 5, up: 1, s: 1 + r() * 0.5 }); }
+      const n = p < 0.3 ? 2 : 3, hole = (r() - 0.5) * 11, way = reef ? 5 : 3.4;
+      for (let i = 0; i < n; i++) { let u, g = 0; do u = (r() - 0.5) * 16; while (abs(u - hole) < way && g++ < 30); if (g < 30) add({ type: 'rock', u, d: d + i * 5, up: 1, s: 1 + r() * 0.5, sway: reef ? 1.7 : 0 }); }
       line(d, 5, c, () => hole); d += 26 * L.gap;
     }
   }
   line(M.LEN - 92, 9, col(), () => 0);
+  for (const o of items) o.u0 = o.u;
   items.sort((x, y) => x.d - y.d); first = 0;
 }
+const flowU = (f, d) => clamp(f.u + sin((d - f.d) * 0.13 + f.w) * f.k, -6.8, 6.8);
 function rampAt(u, d) { for (const r of rampList) if (d >= r.d && d <= r.d + M.RAMP_LEN && abs(u - r.u) < M.RAMP_W) return M.rampLift((d - r.d) / M.RAMP_LEN); return 0; }
 const floorAt = (u, d) => M.height(u, d) + rampAt(u, d);
 
 function toTitle() { G.mode = 'title'; document.body.className = 'title'; $('over').hidden = true; fly = null; Object.assign(P, { u: 0, d: 4, v: 0, vu: 0, air: false, spin: 0, stun: 0, lean: 0 }); P.y = floorAt(0, 4); gap = 14; energy = shown = 0; layOut(7); wakePts = []; drawTitle(); $('dist').hidden = true; }
+const ticks = () => { [1, 2].forEach(k => { $('tick' + k).hidden = lv().kind < k; $('tick' + k).style.left = NEED[k] / GOAL * 100 + '%'; }); };
 function start(seed) {
+  if (locked()) return;
   freshQuests();
   music.unlock(); music.play();
   layOut(seed ?? (random() * 1e9 | 0));
   Object.assign(P, { u: 0, d: 6, v: 9, vu: 0, vy: 0, air: false, spin: 0, spun: 0, stun: 0, safe: 0, lean: 0, boost: 4, gvy: -2 }); P.y = floorAt(0, 6);
   energy = 0; shown = 0; chain = 0; chainColor = -1; counts = [0, 0, 0]; bumps = 0; gap = 40; stage = 0; magnet = shield = false; fly = null; wakePts = []; steer = 0;
   if (save.powers > 0) { const w = powerName(); save.powers--; save.next++; if (w === 'magnet') magnet = true; else if (w === 'shield') shield = true; else energy = 40; pop(t(w)); }
-  save.runs++; store();
-  G.mode = 'surf'; G.paused = false; document.body.className = 'surf'; $('over').hidden = true; $('dist').hidden = true; $('flick').classList.remove('show'); drawCounts(); $('tick1').hidden = LEVELS[save.level - 1].kind < 1; $('tick2').hidden = LEVELS[save.level - 1].kind < 2;
-  if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
+  save.runs++; me().runs++; store();
+  G.mode = 'surf'; G.paused = false; document.body.className = 'surf'; $('over').hidden = true; $('dist').hidden = true; $('flick').classList.remove('show'); drawCounts(); ticks();
+  if (WORLDS[at].reef && me().runs <= 2) hint(t('jelly'), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
 }
 let hintT = 0;
 function hint(s, ms) { $('hint').textContent = s; $('hint').classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.remove('show'), ms); }
@@ -167,9 +196,9 @@ function burst(p, color, n, speed = 6, size = 0.3) { for (let i = 0; i < n; i++)
 
 function gain(n) {
   const was = energy; energy += n;
-  const kind = LEVELS[save.level - 1].kind;
-  if (kind > 0 && was < NEED[1] && energy >= NEED[1]) { pop(t('got1')); music.sfx('grow'); }
-  else if (kind > 1 && was < NEED[2] && energy >= NEED[2]) { pop(t('got2')); music.sfx('grow'); }
+  const kind = lv().kind, own = at ? '_' + (at + 1) : '';
+  if (kind > 0 && was < NEED[1] && energy >= NEED[1]) { pop(t('got1' + own)); music.sfx('grow'); }
+  else if (kind > 1 && was < NEED[2] && energy >= NEED[2]) { pop(t('got2' + own)); music.sfx('grow'); }
   else if (was < GOAL && energy >= GOAL) { pop(t('full')); music.sfx('quest'); }
 }
 function take(o) {
@@ -195,6 +224,10 @@ function bump(o, big) {
   if (shield) { shield = false; pop(t('shielded')); music.sfx('grow'); return; }
   bumps++; chain = 0; chainColor = -1; energy = max(0, energy - 12); P.stun = 0.75; P.v = 6; P.boost = 0; G.shake = 0.5;
   pop(t(big ? 'bump' : 'rock')); music.sfx('bump');
+}
+function bounce(o) {
+  o.sq = 1; o.cd = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = 9; P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
+  M.place(_v, o.u, o.d, 1.6); burst(_v, JELLY[o.c], 12, 7, 0.32); music.air(true); music.sfx('boing'); buzz(20);
 }
 const buzz = ms => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); } catch { /* not allowed */ } };
 
@@ -231,6 +264,9 @@ function surf(dt) {
   }
   if (!P.air) settle(dt);
   // the black hole drifts along at almost your speed; bumps let it catch up
+  let inFlow = false;
+  if (!P.air && !nearEnd) for (const f of flows) if (P.d > f.d && P.d < f.d + f.len) { const c = flowU(f, P.d); if (abs(P.u - c) < 2.1) { inFlow = true; P.boost = min(9, P.boost + 16 * dt); P.vu += (c - P.u) * 5 * dt; } }
+  if (inFlow && !G.flow) music.sfx('flow'); G.flow = inFlow;
   gap = min(42, gap + (P.v - top * 0.93) * dt); if (nearEnd) gap = max(gap, 14);
   if (gap <= 0) { G.mode = 'gulp'; G.t = 0; energy = max(0, energy - 20); bumps++; chain = 0; pop(t('eaten')); music.sfx('gulp'); ribbonOff(); return; }
   // touch things
@@ -238,8 +274,10 @@ function surf(dt) {
   while (first < items.length && items[first].d < P.d - 12) first++;
   for (let i = first; i < items.length; i++) {
     const o = items[i]; if (o.d > P.d + 6) break; if (o.gone) continue;
+    if (o.sway) o.u = clamp(o.u0 + sin(G.time * 1.25 + o.phase) * o.sway, -8.4, 8.4);
     const dd = o.d - P.d, du = o.u - P.u, dy = M.height(o.u, o.d) + o.up - (P.y + 1);
-    if (o.type === 'planet' || o.type === 'rock') {
+    if (o.type === 'jelly') { if (!o.cd && hypot(dd, du) < 2.1 && abs(dy) < 1.7 && P.vy * P.air < 4) bounce(o); }
+    else if (o.type === 'planet' || o.type === 'rock') {
       const R = (o.type === 'rock' ? o.s : RADIUS[o.kind]) + 0.55, ok = o.type === 'planet' && energy >= NEED[o.kind];
       if (hypot(dd, du) < R + (ok ? 0.5 : -0.1) && dy > -R - 1) { if (ok) take(o); else if (!P.safe) bump(o, o.type === 'planet'); }
     } else if (abs(dd) < 1.4 + (magnet ? 1.5 : 0) && abs(du) < reach && abs(dy) < reach + 0.4) take(o);
@@ -288,7 +326,9 @@ function flight(dt) {
   $('distN').textContent = round(fly.ly * e);
   if (k >= 1 && !fly.done) {
     fly.done = true; const won = fly.reach; if (won) { flash(); music.sfx('arrive'); } else music.sfx('drift');
-    counts.forEach((n, i) => { save.dust[i] += n; }); save.best = max(save.best, fly.ly); addPower(fly.ly); store();
+    counts.forEach((n, i) => { me().dust[i] += n; }); me().best = max(me().best, fly.ly); save.best = max(save.best, fly.ly);
+    if (won && at + 1 === save.open && at + 1 < WORLDS.length) { save.open++; fly.fresh = true; }
+    addPower(fly.ly); store();
     setTimeout(() => { if (G.mode === 'fly') showCard(won); }, won ? 1500 : 1000);
   }
 }
@@ -301,25 +341,29 @@ function questRows(ul) {
 }
 function powerRow(label, bar) { label.textContent = `${t('power')}: ${t(powerName())}${save.powers ? ` · ${t('ready')}` : ''}`; bar.style.width = (save.powers ? 100 : save.bank / POWER_AT * 100) + '%'; }
 // ---------- growing the slope ----------
-const canGrow = () => { const n = LEVELS[save.level]; return !!n && n.cost.every((c, i) => save.dust[i] >= c); };
+const canGrow = () => { const n = levels()[me().level]; return !locked() && !!n && n.cost.every((c, i) => me().dust[i] >= c); };
 function drawGrow() {
-  const n = LEVELS[save.level];
+  const n = levels()[me().level], own = at ? '_' + (at + 1) : '';
   for (const id of ['growA', 'growB']) {
-    const e = $(id), b = e.querySelector('button'); e.querySelector('b').textContent = t('slope', save.level); e.querySelector('small').textContent = n ? t('up' + (save.level + 1)) : t('maxed');
-    b.hidden = !n; b.disabled = !canGrow(); if (n) e.querySelector('.cost').innerHTML = n.cost.map((c, i) => `<span class="c${i}${save.dust[i] >= c ? ' ok' : ''}"><i></i>${min(save.dust[i], c)}/${c}</span>`).join('');
+    const e = $(id), b = e.querySelector('button'); e.querySelector('b').textContent = t('slope', me().level); e.querySelector('small').textContent = locked() ? t('unlock', t(WORLDS[at - 1].name)) : n ? t('up' + (me().level + 1) + own) : t('maxed');
+    b.hidden = !n || locked(); b.disabled = !canGrow(); if (n) e.querySelector('.cost').innerHTML = n.cost.map((c, i) => `<span class="c${i}${me().dust[i] >= c ? ' ok' : ''}"><i></i>${min(me().dust[i], c)}/${c}</span>`).join('');
   }
 }
 function grow() {
   if (!canGrow()) return;
-  LEVELS[save.level].cost.forEach((c, i) => { save.dust[i] -= c; }); save.level++; store();
+  levels()[me().level].cost.forEach((c, i) => { me().dust[i] -= c; }); me().level++; store();
   music.unlock(); music.sfx('quest'); pop(t('grown')); drawGrow(); buildSlope(); if (G.mode === 'title') toTitle(); else clearItems();
 }
 $('growA').querySelector('button').onclick = $('growB').querySelector('button').onclick = e => { e.currentTarget.blur(); grow(); };
-function drawTitle() { drawGrow(); $('tick1').style.left = NEED[1] / GOAL * 100 + '%'; $('tick2').style.left = NEED[2] / GOAL * 100 + '%'; $('tick1').hidden = LEVELS[save.level - 1].kind < 1; $('tick2').hidden = LEVELS[save.level - 1].kind < 2; freshQuests(); questRows($('quests')); powerRow($('powerL'), $('powerF')); }
+function drawTitle() {
+  drawGrow(); ticks(); $('gName').textContent = t(WORLDS[at].name); $('gNum').textContent = t('galaxyN', at + 1) + (locked() ? '' : ' · ' + t('slope', me().level));
+  $('prevG').disabled = at === 0; $('nextG').disabled = at === WORLDS.length - 1; $('go').disabled = locked(); $('go').firstChild.textContent = t(locked() ? 'locked' : 'go');
+  freshQuests(); questRows($('quests')); powerRow($('powerL'), $('powerF')); }
 function showCard(won) {
   G.mode = 'card'; document.body.className = 'card-up'; $('over').hidden = false; $('dist').hidden = true;
   $('overT').textContent = t(won ? 'arrived' : 'close'); $('overN').textContent = fly.ly;
-  $('overP').textContent = won ? t('arrivedP') : t('need', GOAL * LY - fly.ly) + (save.runs < 4 ? '. ' + t('closeP') : '');
+  const next = won && at + 1 < WORLDS.length; $('onward').hidden = !next; if (next) $('onward').firstChild.textContent = t('onward', t(WORLDS[at + 1].name)); $('again').classList.toggle('plain', next);
+  $('overP').textContent = next ? t('openedP', t(WORLDS[at + 1].name)) : won ? t('arrivedP') : t('need', GOAL * LY - fly.ly) + (save.runs < 4 ? '. ' + t('closeP') : '');
   $('overC').innerHTML = counts.map((n, i) => `<span class="c${i}"><i></i><b>${n}</b></span>`).join('');
   drawGrow(); questRows($('overQ')); powerRow($('overL'), $('overF')); music.calm();
 }
@@ -362,7 +406,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) {
     e.preventDefault();
-    if (G.mode === 'title' || G.mode === 'card') start(); else if (G.paused) pause(false); else if (G.mode === 'surf' && G.flick) arm(0.7);
+    if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.paused) pause(false); else if (G.mode === 'surf' && G.flick) arm(0.7);
   }
   if (e.code === 'Escape' || e.code === 'KeyP') pause(!G.paused);
 });
@@ -374,11 +418,18 @@ function readSteer(dt) {
   const pad = [...(navigator.getGamepads?.() || [])].find(p => p);
   if (pad) {
     const x = pad.axes[0] || 0; if (abs(x) > 0.15) want = x; if (pad.buttons[14]?.pressed) want = -1; if (pad.buttons[15]?.pressed) want = 1;
-    const a = !!pad.buttons[0]?.pressed; if (a && !padA) { if (G.mode === 'title' || G.mode === 'card') start(); else if (G.flick) arm(0.7); } padA = a;
+    const a = !!pad.buttons[0]?.pressed; if (a && !padA) { if (G.mode === 'title' || G.mode === 'card') primary(); else if (G.flick) arm(0.7); } padA = a;
   }
   steer += (want - steer) * ease(rib.id !== null ? 24 : 11, dt);
 }
 $('go').onclick = $('again').onclick = () => { document.activeElement.blur(); start(); };
+// The next galaxy: a flash of starlight, and you're already surfing it.
+function onward() { white = 1; const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); travel(at + 1); start(); }
+const primary = () => G.mode === 'card' && fly?.fresh ? onward() : start();
+$('onward').onclick = () => { document.activeElement.blur(); onward(); };
+$('toTitle').onclick = () => { document.activeElement.blur(); music.calm(); toTitle(); };
+const look = k => { if (WORLDS[at + k]) { travel(at + k); toTitle(); } };
+$('prevG').onclick = () => look(-1); $('nextG').onclick = () => look(1);
 $('pause').onclick = () => { $('pause').blur(); pause(true); }; $('resume').onclick = () => pause(false);
 $('quit').onclick = () => { pause(false); music.calm(); music.air(false); toTitle(); };
 $('lang').onclick = () => { nextLang(); drawTitle(); };
@@ -393,7 +444,7 @@ const pose_ = M.POSES.hello.slice(), want = pose_.slice();
 const mix = (p, k) => { for (let i = 0; i < want.length; i++) want[i] += (p[i] - want[i]) * k; };
 function move(r, dt, T) {
   const S = M.POSES, c = cos(P.spin), L = P.lean / 0.55 * sign(c || 1), base = p => { for (let i = 0; i < want.length; i++) want[i] = p[i]; };
-  let quick = 10, turn = 1.05 * c, beat = T * PI * 2 * 104 / 60;                          // (the song's own beat, for dancing)
+  let quick = 10, turn = 1.05 * c, beat = T * PI * 2 * music.bpm / 60;                          // (the song's own beat, for dancing)
   G.cheer = max(0, (G.cheer || 0) - dt);
   if (G.mode === 'title') {
     base(S.hello); want[3] += sin(T * 7) * 0.32 * smooth(sin(T * 0.9) + 0.4); want[16] += sin(T * 1.1) * 0.012; want[12] += sin(T * 1.1) * 0.05; want[17] += 0.06 + sin(T * 2.2) * 0.05; turn = 0.45 + sin(T * 0.8) * 0.14; quick = 9;
@@ -459,14 +510,19 @@ function draw(dt) {
   pose(dt);
   const p = ollie.root.position; ollie.root.visible = G.mode !== 'gulp' || G.t < 0.35;
   // small things in view
-  stars.start(); wisps.start(); rocks.start(); ramps.start(); let nb = 0;
+  stars.start(); wisps.start(); rocks.start(); ramps.start(); jellies.start(); corals.forEach(c => c.start()); let nb = 0;
   const blob = (u, d, s, a = 1) => { if (nb >= 260) return; const sl = atan((M.height(u, d + 0.5) - M.height(u, d - 0.5))), ro = atan(M.height(u + 0.5, d) - M.height(u - 0.5, d)); M.place(_v, u, d, 0.08); _q.setFromEuler(_e.set(sl, 0, ro)); blobs.setMatrixAt(nb++, _m.compose(_v, _q, _s.set(s, 1, s))); };
   const onSlope = G.mode !== 'fly' && G.mode !== 'card';
   if (onSlope) for (let i = first; i < items.length; i++) {
     const o = items[i]; if (o.d > P.d + 235) break; if (o.gone || (o.d < P.d - 11 && o.type !== 'planet')) continue;
     const bob = sin(T * 2.4 + o.phase) * 0.14, near = clamp((P.d + 235 - o.d) / 35, 0, 1);
+    if (o.sway && G.mode !== 'surf') o.u = clamp(o.u0 + sin(T * 1.25 + o.phase) * o.sway, -8.4, 8.4);
     M.place(_v, o.u, o.d, o.up + bob);
-    if (magnet && o.type !== 'rock' && o.type !== 'planet') { const q = clamp(1 - hypot(o.d - P.d, o.u - P.u) / 7, 0, 1) * 0.8; _v.lerp(_w.set(p.x, p.y + 1.2, p.z), q); }
+    if (o.type === 'jelly') {
+      o.sq = max(0, o.sq - dt * 1.5); if (o.cd) o.cd = max(0, o.cd - dt); const j = o.sq * cos(o.sq * 16) * 0.55 + sin(T * 3 + o.phase) * 0.07;
+      _q.setFromEuler(_e.set(-0.12, sin(T + o.phase) * 0.3, sin(T * 1.7 + o.phase) * 0.08)); jellies.put(_m.compose(_v, _q, _s.set((1 + j * 0.6) * 1.25 * near, (1 - j) * 1.25 * near, (1 + j * 0.6) * 1.25 * near)), JELLY[o.c]); if (o.d < P.d + 90) blob(o.u, o.d, 3.4); continue;
+    }
+    if (magnet && (o.type === 'star' || o.type === 'wisp')) { const q = clamp(1 - hypot(o.d - P.d, o.u - P.u) / 7, 0, 1) * 0.8; _v.lerp(_w.set(p.x, p.y + 1.2, p.z), q); }
     if (o.type === 'star') { _q.setFromEuler(_e.set(0, T * 2.2 + o.phase, 0)); stars.put(_m.compose(_v, _q, _s.setScalar(1.05 * near)), C3[o.c]); }
     else if (o.type === 'wisp') { _q.setFromEuler(_e.set(0, sin(T * 2 + o.phase) * 0.4, sin(T * 3 + o.phase) * 0.18)); wisps.put(_m.compose(_v, _q, _s.setScalar(1.35 * near)), C3[o.c]); }
     else if (o.type === 'rock') { _q.setFromEuler(_e.set(T * 0.5 + o.phase, T * 0.7, 0)); rocks.put(_m.compose(_v, _q, _s.setScalar(o.s * near))); }
@@ -483,6 +539,24 @@ function draw(dt) {
     const y0 = M.height(r.u, r.d), dy = y0 - M.height(r.u, r.d + 7), side = M.height(r.u + 0.5, r.d + 3) - M.height(r.u - 0.5, r.d + 3);
     _m.makeBasis(_v.set(1, side, 0), _w.set(0, 1, 0), orient.set(-(M.curve(r.d + 7) - M.curve(r.d)) / 7, dy / 7, 1)); _m.setPosition(M.curve(r.d) + r.u, y0, -r.d); ramps.put(_m);
   }
+  // currents: chevrons flowing down their lane
+  let na = 0;
+  if (onSlope) for (const f of flows) if (f.d + f.len > P.d - 12 && f.d < P.d + 200) for (let x = (T * 9) % 2.4; x < f.len && na < 160; x += 2.4) {
+    const d = f.d + x, u = flowU(f, d), e = min(1, x / 5, (f.len - x) / 5); _q.setFromEuler(_e.set(atan(M.height(u, d + 0.5) - M.height(u, d - 0.5)), -atan(M.curveSlope(d) + (flowU(f, d + 0.5) - flowU(f, d - 0.5))), 0, 'YXZ')); _e.order = 'XYZ';
+    arrows.setMatrixAt(na, _m.compose(M.place(_v, u, d, 0.22), _q, _s.set(1.05 * e, 1, 1.05 * e))); arrows.setColorAt(na++, _c.set(M.RAINBOW[floor(((x / 2.4 - T * 3.75) % 6 + 6) % 6)]));
+  }
+  arrows.count = na; arrows.visible = na > 0; arrows.instanceMatrix.needsUpdate = arrows.instanceColor.needsUpdate = true;
+  // the reef along both banks, and bubbles drifting up past you
+  const reef = WORLDS[at].reef; bubbles.visible = !!reef && onSlope;
+  if (reef && onSlope) {
+    for (let i = floor((P.d - 14) / 11); i < (P.d + 235) / 11; i++) {
+      const h = abs(sin(i * 12.9898) * 43758.5453) % 1, g = abs(sin(i * 78.233) * 12543.531) % 1, s = i % 2 ? 1 : -1, d = i * 11 + h * 6, near = clamp((P.d + 235 - d) / 40, 0, 1); if (d > M.LEN + 5) break;
+      M.place(_v, s * (13.6 + g * 8), d, -2.4 - g * 1.5 + sin(T * 0.8 + i) * 0.25); _q.setFromEuler(_e.set(0, h * 6, s * -0.12)); corals[floor(h * 2.99)].put(_m.compose(_v, _q, _s.setScalar((1.35 + g * 1.3) * near)));
+    }
+    const B = bubbles.geometry.attributes.position, wrap = (x, n) => ((x % n) + n) % n;
+    for (let i = 0; i < BUB; i++) { const x = i * 7.31, y = i * 3.77 + T * (1.2 + i % 5 * 0.4), z = i * 5.93; B.setXYZ(i, p.x - 24 + wrap(x + sin(T + i) * 0.6 - p.x, 48), p.y - 5 + wrap(y - p.y, 20), p.z + 8 - wrap(z + p.z, 85)); } B.needsUpdate = true;
+  }
+  corals.forEach(c => c.end()); jellies.end();
   stars.end(); wisps.end(); rocks.end(); ramps.end();
   if (onSlope && G.mode !== 'leap' && ollie.root.visible) { const h = max(0, P.y - M.height(P.u, P.d)); blob(P.u, P.d, 3 / (1 + h * 0.12)); }
   blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
@@ -520,6 +594,7 @@ function draw(dt) {
   slope.visible = !flying || fly.at < 250; slope.mat.uniforms.t.value = T % 1000; slope.mat.uniforms.glow.value = k;
   view(dt, p);
   sky.position.copy(camera.position); sky.far.forEach((m, i) => { m.rotation.y = sin(T * 0.1 + i) * 0.25; }); sky.children[0].rotation.y = P.d * 0.0002;
+  if (sky.whale) { const a = T * 0.02 + 0.55; sky.whale.position.set(cos(a) * 330 - 390, 118 + sin(T * 0.5) * 9, -600); sky.whale.rotation.set(0, 0.25 + sin(T * 0.25) * 0.1, sin(T * 0.5 + 0.8) * 0.06); }
   // energy bar
   shown += (energy - shown) * ease(8, dt); $('fill').style.clipPath = `inset(0 ${(100 - clamp(shown / GOAL, 0, 1) * 100).toFixed(1)}% 0 0 round 16px)`; $('bar').classList.toggle('full', energy >= GOAL);
   $('tick1').classList.toggle('on', energy >= NEED[1]); $('tick2').classList.toggle('on', energy >= NEED[2]);
@@ -568,5 +643,7 @@ function loop(now) {
   // an older phone that can't keep up gets fewer pixels, not fewer frames
   if (raw < 0.2 && G.mode === 'surf') { seen++; if (raw > 0.024) slow++; if (seen > 150) { if (slow > 75 && ratio > 1) { ratio = max(1, ratio - 0.35); resize(); } seen = slow = 0; } }
 }
-apply(); resize(); toTitle(); requestAnimationFrame(loop);
-if (DEBUG) window.__cs = { ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
+// The version on the splash page is the stamp this very file was loaded with, so it always tells the truth.
+$('version').textContent = 'v' + (new URL(import.meta.url).searchParams.get('v') || '?');
+apply(); resize(); travel(at); toTitle(); requestAnimationFrame(loop);
+if (DEBUG) window.__cs = { WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };

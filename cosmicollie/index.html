@@ -10,31 +10,32 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Cosmic Ollie">
-<link rel="icon" href="icon-192.png?v=10" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=10">
-<link rel="manifest" href="manifest.webmanifest?v=10">
+<link rel="icon" href="icon-192.png?v=11" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=11">
+<link rel="manifest" href="manifest.webmanifest?v=11">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Cosmic Ollie">
 <meta property="og:description" content="Surf a river of starlight, ollie off the end and warp to the next galaxy.">
 <meta property="og:url" content="https://bytuko.fun/cosmicollie/">
-<meta property="og:image" content="https://bytuko.fun/cosmicollie/share.jpg?v=10">
+<meta property="og:image" content="https://bytuko.fun/cosmicollie/share.jpg?v=11">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "./models.js": "./models.js?v=10", "./ollie.js": "./ollie.js?v=10", "./lang.js": "./lang.js?v=10", "./music.js": "./music.js?v=10"
+  "./models.js": "./models.js?v=11", "./ollie.js": "./ollie.js?v=11", "./lang.js": "./lang.js?v=11", "./music.js": "./music.js?v=11", "./worlds.js": "./worlds.js?v=11"
 } }
 </script>
 </head>
 <body class="title">
 <canvas id="game"></canvas>
 <div id="vignette"></div>
+<div id="flash"></div>
 
 <div id="hud">
   <div id="bar" role="img" aria-label="Energy"><i id="fill"></i><b class="tick" id="tick1"></b><b class="tick" id="tick2"></b><span id="goal"></span></div>
@@ -51,9 +52,9 @@
 </svg>
 
 <section id="title">
-  <h1><span>Cosmic</span><span class="big"><i>O</i><i>L</i><i>L</i><i>I</i><i>E</i></span><small>fun by tuko</small></h1>
+  <h1><span>Cosmic</span><span class="big"><i>O</i><i>L</i><i>L</i><i>I</i><i>E</i></span><small>fun by tuko <em id="version"></em></small></h1>
   <div class="dock">
-    <div class="card" id="questCard"><div class="grow" id="growA"><div class="growT"><b></b><small></small></div><button class="btn small"><span data-t="grow"></span><em class="cost"></em></button></div><h2 data-t="quests"></h2><ul id="quests"></ul>
+    <div class="card" id="questCard"><div id="nav"><button id="prevG" class="arrow" data-ta="prevG"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p><b id="gName"></b><small id="gNum"></small></p><button id="nextG" class="arrow" data-ta="nextG"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="grow" id="growA"><div class="growT"><b></b><small></small></div><button class="btn small"><span data-t="grow"></span><em class="cost"></em></button></div><h2 data-t="quests"></h2><ul id="quests"></ul>
       <div class="power"><span id="powerL"></span><div class="mini"><i id="powerF"></i></div></div></div>
     <button id="go" class="btn"><span data-t="go"></span></button>
     <div class="row"><button id="lang" class="chip" data-t="lang"></button><button id="sound" class="round" data-ta="sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button></div>
@@ -72,13 +73,13 @@
     <div class="power"><span id="overL"></span><div class="mini"><i id="overF"></i></div></div>
     <div class="grow" id="growB"><div class="growT"><b></b><small></small></div><button class="btn small"><span data-t="grow"></span><em class="cost"></em></button></div>
     </div>
-    <button id="again" class="btn"><span data-t="again"></span></button>
+    <div class="after"><button id="onward" class="btn" hidden><span></span></button><button id="again" class="btn"><span data-t="again"></span></button><button id="toTitle" class="chip" data-t="galaxies"></button></div>
   </div>
 </section>
 
 <section id="pauseCard" hidden>
   <div class="card"><h2 data-t="paused"></h2><button id="resume" class="btn"><span data-t="resume"></span></button><button id="quit" class="chip" data-t="quit"></button></div>
 </section>
-<script type="module" src="game.js?v=10"></script>
+<script type="module" src="game.js?v=11"></script>
 </body>
 </html>
