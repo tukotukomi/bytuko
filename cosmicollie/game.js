@@ -175,7 +175,7 @@ function gain(n) {
 function take(o) {
   o.gone = true; M.place(_v, o.u, o.d, o.up);
   if (o.type === 'planet') {
-    gain(PAY[o.kind]); quest('planet'); if (o.kind === 2) quest('big');
+    G.cheer = 0.8; gain(PAY[o.kind]); quest('planet'); if (o.kind === 2) quest('big');
     burst(_v, WHITE, 16, 9, 0.45); music.sfx('planet', o.kind); P.boost = 5; buzz(18);
     o.mesh.visible = false; planetPool[o.kind].push(o.mesh); o.mesh = null;
     const mesh = M.buildPlanet(o.kind); mesh.position.copy(_v); scene.add(mesh);     // it joins you as a tiny moon
@@ -183,6 +183,7 @@ function take(o) {
     return;
   }
   if (o.c === chainColor) chain++; else { chain = 1; chainColor = o.c; }
+  if (chain % 10 === 0) G.cheer = 0.8;
   counts[o.c]++; drawCounts();
   gain(o.type === 'wisp' ? 3 : 1); quest(['yellow', 'pink', 'blue'][o.c]); quest('chain', chain);
   if (chain % 10 === 0) { gain(5); pop(t('chain', chain)); }
@@ -381,6 +382,42 @@ $('sound').onclick = () => { music.unlock(); $('sound').classList.toggle('muted'
 $('sound').classList.toggle('muted', music.muted);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); music.sleep(true); } else music.sleep(false); });
 
+// ---------- how Ollie moves ----------
+// Work out the pose he is heading for, ease towards it, then add the small things that never
+// stop: breathing, bobbing with the swell, arms finding their balance.
+const pose_ = M.POSES.hello.slice(), want = pose_.slice();
+const mix = (p, k) => { for (let i = 0; i < want.length; i++) want[i] += (p[i] - want[i]) * k; };
+function move(r, dt, T) {
+  const S = M.POSES, c = cos(P.spin), L = P.lean / 0.55 * sign(c || 1), base = p => { for (let i = 0; i < want.length; i++) want[i] = p[i]; };
+  let quick = 10, turn = 1.05 * c, beat = T * PI * 2 * 104 / 60;                          // (the song's own beat, for dancing)
+  G.cheer = max(0, (G.cheer || 0) - dt);
+  if (G.mode === 'title') {
+    base(S.hello); want[3] += sin(T * 7) * 0.32 * smooth(sin(T * 0.9) + 0.4); want[16] += sin(T * 1.1) * 0.012; want[12] += sin(T * 1.1) * 0.05; want[17] += 0.06 + sin(T * 2.2) * 0.05; turn = 0.45 + sin(T * 0.8) * 0.14; quick = 9;
+  } else if (G.mode === 'leap') {
+    base(G.t < 0.26 ? S.throwUp : S.grab); quick = G.t < 0.26 ? 22 : 11;
+  } else if (G.mode === 'fly' || G.mode === 'card') {
+    if (!fly?.done) { base(S.soar); want[0] += sin(T * 9) * 0.1; want[5] += sin(T * 9 + 1) * 0.1; }
+    else if (fly.reach) {                                                                // made it: a little victory groove
+      const k = sin(beat / 2); base(S.air); want[0] = 0.35 + k * 0.75; want[5] = 0.35 - k * 0.75; want[3] = 0.7; want[8] = 0.7; want[12] = k * 0.2; want[16] = k * 0.035; want[17] = 0.3 + abs(cos(beat / 2)) * 0.35; want[15] = -k * 0.18; turn = -0.2; quick = 14;
+    } else { base(S.shrug); want[0] += sin(T * 1.7) * 0.14; want[5] += sin(T * 1.7 + 0.8) * 0.14; want[12] += sin(T * 1.2) * 0.07; turn = -0.2; quick = 4; }
+  } else if (P.stun > 0) {                                                                // whoa, whoa: windmilling for balance
+    base(S.heel); want[0] = 0.4 + sin(T * 19) * 1.1; want[5] = 0.4 + sin(T * 19 + 2.4) * 1.1; want[1] = want[6] = 0.2; want[12] = sin(T * 15) * 0.3; quick = 26;
+  } else if (P.air) {
+    base(S.air); mix(S.grab, clamp(abs(steer) * 1.6 - 0.4, 0, 1)); want[0] += sin(T * 8) * 0.1; want[5] += cos(T * 8) * 0.1; quick = 12;
+  } else if (G.mode === 'surf' && G.flick) {
+    if (G.armed === null) { base(S.ready); want[17] += sin(T * 9) * 0.1; } else { base(S.wind); quick = 9; }
+  } else {
+    base(S.ride); mix(S.tuck, clamp(P.boost / 5 - 0.25, 0, 0.75)); mix(L > 0 ? S.toe : S.heel, clamp(abs(L) * 1.15, 0, 1)); mix(S.land, clamp(P.crouch, 0, 1));
+    want[0] += sin(T * 3.1) * 0.09; want[5] += sin(T * 2.7 + 1.3) * 0.11; want[3] += sin(T * 3.1 + 0.6) * 0.08; want[8] += sin(T * 3.4) * 0.1; want[16] += sin(T * 1.9) * 0.008;   // always finding his balance
+    want[17] += sin(P.d * 0.24) * 0.1 + sin(beat) * 0.035;                                  // knees soak up the swell, and nod to the song
+  }
+  if (G.cheer > 0 && P.stun <= 0 && G.mode === 'surf') { const k = min(1, G.cheer * 3); want[5] = lerp(want[5], 0.75 + sin(G.cheer * 22) * 0.25, k); want[6] = lerp(want[6], 1.25, k); want[8] = lerp(want[8], 0.45, k); want[9] = lerp(want[9], 0, k); want[10] = lerp(want[10], 0.05, k); quick = 16; }   // fist in the air
+  want[14] = turn - want[11] * 0.8;                                                        // he keeps looking where he's going
+  const k = ease(quick, dt); for (let i = 0; i < want.length; i++) pose_[i] += (want[i] - pose_[i]) * k;
+  M.setPose(r, pose_);
+}
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+
 // ---------- drawing ----------
 const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), snap: true };
 function pose(dt) {
@@ -408,14 +445,9 @@ function pose(dt) {
   }
   r.spin.rotation.y = -P.spin;
   P.crouch = max(0, P.crouch - dt * 3);
-  const cr = clamp(P.crouch * 0.8 + abs(P.lean) * 0.7 + (G.mode === 'leap' ? (G.t < 0.14 ? 0 : 0.95) : G.mode === 'surf' && G.flick ? (G.armed === null ? 0.4 : 1) : 0), 0, 1), grab = G.mode === 'leap' && G.t > 0.2;
-  r.legs.scale.y = 1 - cr * 0.4; r.torso.position.y = -cr * 0.1 + sin(T * 5) * 0.006; r.torso.rotation.x = -cr * 0.2;
   r.body.rotation.y = lerp(r.body.rotation.y, G.mode === 'title' ? -0.55 : fly?.done ? -PI + 0.35 : -PI / 2, ease(8, dt));
-  const c = cos(P.spin), up = P.air ? 1 : 0;
-  r.head.rotation.y = lerp(r.head.rotation.y, G.mode === 'title' ? 0.45 + sin(T * 0.8) * 0.12 : fly?.done ? -0.2 : c * 1.05, ease(12, dt));
-  r.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.z = lerp(a.rotation.z, s * (up * 0.95 - 0.15 - cr * 0.25 + sin(T * 4 + i) * 0.07) + (G.mode === 'title' && i ? 0.7 + sin(T * 7) * 0.35 : 0), ease(10, dt)); a.rotation.z = grab && i ? lerp(a.rotation.z, -1.25, ease(16, dt)) : a.rotation.z; });   // (the back hand reaches down for the board)
+  move(r, dt, T);
   r.tail.rotation.set(sin(T * 5) * 0.14 - clamp(P.v / 60, 0, 0.5) * -0.6, 0, -0.18 + sin(T * 7) * 0.18);
-  r.scarf.forEach((s, i) => { s.rotation.x = (i ? 0 : -0.15 + up * 0.35) + sin(T * 13 - i * 1.1) * 0.2; s.rotation.y = sin(T * 9 - i) * 0.2 - P.lean * 0.3; });
 }
 const orient = new THREE.Vector3();
 function draw(dt) {
@@ -533,4 +565,4 @@ function loop(now) {
   if (raw < 0.2 && G.mode === 'surf') { seen++; if (raw > 0.024) slow++; if (seen > 150) { if (slow > 75 && ratio > 1) { ratio = max(1, ratio - 0.35); resize(); } seen = slow = 0; } }
 }
 apply(); resize(); toTitle(); requestAnimationFrame(loop);
-if (DEBUG) window.__cs = { G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
+if (DEBUG) window.__cs = { ollie, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };

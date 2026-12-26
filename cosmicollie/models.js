@@ -3,7 +3,7 @@
 // toon light and plum ink outlines.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { OL, ollieLeg, ollieBody, ollieArm, ollieHead, ollieAntenna } from './ollie.js';
+import { OL, ollieLeg, ollieBody, ollieHead, ollieAntenna } from './ollie.js';
 
 export const RAINBOW = [0xff8a3d, 0xffc93c, 0xc6dc45, 0x55cc6a, 0x45a9f5, 0x9b6bff];
 export const FOG = 0x2b1f66;
@@ -103,24 +103,53 @@ export function buildOllie() {
   spin.add(b.mesh());
 
   body.rotation.y = -Math.PI / 2;
-  const legs = new Build();
-  for (const s of [-1, 1]) ollieLeg(legs, s * 0.16, 0.085, s * 0.3);
-  const legM = legs.mesh(); body.add(legM);
+  const legs = [-1, 1].map(s => { const l = new Build(); ollieLeg(l, 0, 0, s * 0.3); const g = l.mesh(); g.position.set(s * 0.16, 0.085, 0); body.add(g); return g; });   // rooted at the feet, which stay on the board
   const t = new Build(); ollieBody(t, 0.42); torso.add(t.mesh());
-  const arms = [-1, 1].map(s => { const a = new Build(); ollieArm(a, s, s * 0.11, 0, s * Math.PI / 2); const g = a.mesh(); g.position.set(s * 0.13, 0.49, 0); torso.add(g); return g; });
+  // Arms in two pieces, pointing straight out from the shoulder, so the elbows can bend.
+  const arms = [-1, 1].map(s => {
+    const band = (b, x, c) => b.torus(0.046, 0.013, Math.PI * 2, s * x, 0, 0, c, 0, Math.PI / 2, 0);
+    const u = new Build(), f = new Build(), arm = new THREE.Group(), fore = new THREE.Group();
+    u.cap(0.05, 0.075, s * 0.055, 0, 0, OL.SUIT, 0, 0, Math.PI / 2); band(u, 0.05, OL.PINK); band(u, 0.077, OL.ORANGE);
+    f.cap(0.047, 0.07, s * 0.045, 0, 0, OL.SUIT, 0, 0, Math.PI / 2); band(f, 0.035, OL.YEL); band(f, 0.062, OL.TEAL); f.ball(0.056, 0.054, 0.054, s * 0.118, 0, 0, OL.ORANGE).ball(0.02, 0.026, 0.02, s * 0.11, 0.048, -0.012, OL.ORANGE);
+    fore.add(f.mesh()); fore.position.x = s * 0.115; arm.add(u.mesh(), fore); arm.position.set(s * 0.14, 0.5, 0); torso.add(arm); arm.fore = fore; return arm;
+  });
   const h = new Build(); ollieHead(h, 0); head.add(h.mesh()); head.position.y = 0.8;
   const tail = new THREE.Group(), tb = new Build();                   // the daisy antenna, on its spring
   ollieAntenna(tb); tail.add(tb.mesh()); tail.position.set(0.2, 0.17, 0.12); head.add(tail);
 
-  // The scarf's loose end streams out behind, whichever way he is turned.
-  const scarf = []; let at = flip;
-  for (let i = 0; i < 5; i++) {
-    const g = new THREE.Group(), sb = new Build();
-    sb.box(0.1 - i * 0.008, 0.035, 0.19, 0.016, 0, 0, 0.085, [OL.PINK, OL.YEL, OL.TEAL, OL.ORANGE, OL.PURPLE][i]);
-    g.add(sb.mesh()); g.position.set(0, i ? 0 : 0.6, i ? 0.165 : 0.1); at.add(g); at = g; scarf.push(g);
-  }
-  return { root, flip, spin, body, torso, head, legs: legM, arms, tail, scarf };
+  return { root, flip, spin, body, torso, head, legs, arms, tail };
 }
+
+// ---------- Ollie's poses ----------
+// A pose is a flat list of numbers, so any two can be blended. For each arm (his right, which
+// leads on the board, then his left): lift (up from the shoulder; -1.3 hangs at his side), swing
+// (round to the front), reach (a hanging arm forward or back), bend (elbow, upwards) and fold
+// (elbow, across the chest). Then the body: bow, twist, tip; the head: nod, turn, tilt; how far
+// his weight has shifted along the board, and how deep the crouch is.
+const P = (right, left, body, head, shift, crouch) => [...right, ...left, ...body, ...head, shift, crouch];
+export const POSES = {
+  ride: P([-0.35, 0.35, 0, 0.35, 0.2], [0.05, 0.1, 0, 0.85, 0.2], [-0.14, 0.12, 0.06], [0.04, 0, 0], -0.015, 0.25),
+  toe: P([-0.85, 0.75, 0, 0.1, 0.1], [0.6, -0.35, 0, 0.35, 0], [-0.42, -0.35, 0.12], [0.18, 0, -0.1], -0.03, 0.7),       // carving towards his chest
+  heel: P([-0.15, 1.0, 0, 0.25, 0.3], [-0.2, 0.9, 0, 0.45, 0.4], [0.16, 0.4, -0.05], [-0.1, 0, 0.1], 0.02, 0.75),        // sitting back into the other turn
+  tuck: P([-0.95, 0.5, 0.35, 0, 1.1], [-0.95, 0.4, 0.3, 0, 1.2], [-0.42, 0.1, 0.14], [0.3, 0, 0], -0.035, 0.7),
+  air: P([0.6, 0.3, 0, 0.35, 0], [0.75, 0.1, 0, 0.3, 0], [-0.12, 0, 0], [0.05, 0, 0], 0, 0.55),
+  grab: P([0.85, 0.1, 0, 0.35, 0], [-1.25, 0.2, 0.25, -0.1, 0], [-0.3, 0.2, -0.15], [0.1, 0, 0.1], 0.02, 0.85),
+  land: P([0.35, 0.5, 0, -0.3, 0], [0.4, 0.4, 0, -0.35, 0], [-0.4, 0, 0], [0.25, 0, 0], 0, 1),
+  ready: P([-0.7, 0.5, 0, 0.5, 0.2], [-0.55, 0.3, 0, 0.6, 0.2], [-0.25, 0.1, 0.05], [0.1, 0, 0], 0, 0.5),
+  wind: P([-1.0, 0, -1.1, 0.2, 0], [-1.0, 0, -1.2, 0.2, 0], [-0.55, 0.1, 0.1], [0.4, 0, 0], -0.02, 1),
+  throwUp: P([1.2, 0.2, 0, 0.15, 0], [1.25, 0.2, 0, 0.15, 0], [0.12, 0, 0], [-0.2, 0, 0], 0, 0),
+  soar: P([-0.75, -0.2, -0.75, 0.15, 0], [-0.7, -0.2, -0.75, 0.15, 0], [-0.3, 0, 0.05], [-0.05, 0, 0], -0.02, 0.35),
+  shrug: P([-0.55, 0.45, 0, 1.0, 0.1], [-0.55, 0.45, 0, 1.0, 0.1], [0.04, 0, 0.04], [0.06, 0, 0.16], 0.01, 0.15),
+  hello: P([0.2, 0.2, 0, 0.95, 0], [-0.72, -0.1, 0, -1.45, 0.25], [0.03, 0.1, -0.09], [0.02, 0, 0.13], 0.025, 0.1)     // one hand up, the other on his hip
+};
+export function setPose(r, p) {
+  r.arms.forEach((a, i) => { const s = i ? 1 : -1, o = i * 5; a.rotation.set(p[o + 2], s * p[o + 1], s * p[o]); a.fore.rotation.set(0, s * p[o + 4], s * p[o + 3]); });
+  const shift = p[16], cr = p[17];
+  r.torso.rotation.set(p[10], p[11], p[12]); r.torso.position.set(shift, -cr * 0.095, 0);
+  r.head.rotation.set(p[13], p[14], p[15]);
+  r.legs.forEach((l, i) => { l.scale.y = 1 - cr * 0.42; l.rotation.z = -shift * 4.5 + (i ? 1 : -1) * -cr * 0.16; });
+}
+
 
 // ---------- faces ----------
 function face(b, z, k = 1, mood = 'happy', y = 0) {
