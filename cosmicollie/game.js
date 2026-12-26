@@ -208,7 +208,10 @@ function surf(dt) {
   if (nearEnd > 0) { if (!G.flick) { G.flick = true; G.armed = null; const e = $('flick'); $('flickT').textContent = t(TOUCH ? 'flick' : 'flickKey'); e.classList.add('show'); music.sfx('ready'); ribbonOff(); } if (G.armed === null) dt *= lerp(1, 0.36, nearEnd); } else G.flick = false;
   const s = P.stun > 0 ? 0 : steer * (1 - nearEnd), top = 17 + 8 * P.d / M.LEN;
   P.stun = max(0, P.stun - dt); P.safe = max(0, P.safe - dt); P.boost *= exp(-dt * 0.7);
-  P.v += ((P.stun > 0 ? 7 : top * (1 - 0.1 * abs(s)) + P.boost) - P.v) * ease(1.7, dt);
+  if (nearEnd && G.armed !== null) {                                   // the run-up: faster and faster, all the way to the lip
+    const w = power(); P.v = max(P.v, min(45 + 55 * w, P.v + (14 + 80 * w) * dt));
+    if (random() < dt * (20 + 70 * w)) { M.place(_v, P.u + (random() - 0.5) * 1.2, P.d - 0.8, 0.3); burst(_v, C3[floor(random() * 3)], 1, 3, 0.35); }
+  } else P.v += ((P.stun > 0 ? 7 : top * (1 - 0.1 * abs(s)) + P.boost) - P.v) * ease(1.7, dt);
   P.vu += (s * 13.5 * (P.air ? 0.55 : 1) - nearEnd * P.u * 1.5 - P.vu) * ease(P.air ? 3 : 8, dt);
   P.u += P.vu * dt; if (abs(P.u) > WALL) { P.u = sign(P.u) * WALL; P.vu *= 0.2; }
   P.d += P.v * dt;
@@ -248,25 +251,26 @@ function gulp(dt) {                                                  // swallowe
   G.t += dt; gap = lerp(gap, -4, ease(5, dt)); P.spin += dt * 14; P.d += 3 * dt; P.y = floorAt(P.u, P.d) + 1;
   if (G.t > 1.15) { P.d = min(M.LEN - 80, P.d + 16); P.u = 0; P.vu = 0; P.v = 24; P.y = floorAt(0, P.d) + 0.6; P.vy = 7; P.gvy = 0; P.air = true; P.airT = 0; P.spun = 0; P.safe = 2; gap = 40; G.mode = 'surf'; music.sfx('jump'); music.air(true); wakePts = []; }
 }
-// The flick winds up the jump: time picks up again, he tucks and races for the lip.
-// q: how clean the flick was, 0 to 1.
+// The flick winds up the jump: time picks up again at once, he tucks and races for the lip.
+// q: how strong the flick was, 0 to 1. A long flick can still add to it after it has begun.
+const power = () => 0.45 * (G.armed ?? 0) + 0.55 * min(1, energy / GOAL);     // swipe and energy together, 0 to 1
 function arm(q) {
-  if (!G.flick || G.armed !== null) return;
-  G.armed = q; P.boost = 12; $('flick').classList.remove('show'); music.sfx('grow'); buzz(25);
+  if (!G.flick) return;
+  if (G.armed !== null) { G.armed = max(G.armed, q); return; }
+  G.armed = q; P.stun = 0; P.boost = 5; P.v += 7 + 14 * power(); G.shake = 0.12 + 0.2 * power(); $('flick').classList.remove('show'); music.sfx('charge', power()); buzz(25);
   M.place(_v, P.u, P.d, 0.4); burst(_v, WHITE, 16, 8, 0.35);
 }
 // Off the lip: a real jump, thrown upwards by the curl, with a full spin and a grab on the way up.
 function takeOff() {
   const a = floorAt(P.u, P.d - 0.4), b = floorAt(P.u, P.d);
   G.mode = 'leap'; G.t = 0; $('hint').classList.remove('show'); $('flick').classList.remove('show'); document.body.className = 'fly'; ribbonOff();
-  P.air = true; P.x = M.curve(P.d) + P.u; P.vx = P.vu + M.curveSlope(P.d) * P.v; P.vy = clamp((b - a) / 0.4 * P.v, 8, 17) + 3; P.vy0 = P.vy; P.spin = 0; P.stun = 0;
+  P.air = true; P.x = M.curve(P.d) + P.u; P.vx = P.vu + M.curveSlope(P.d) * P.v; P.vy = P.vy0 = max(13, min(17, (b - a) / 0.4 * P.v)) + 8 * power(); P.hang = lerp(0.46, 0.36, power()); P.spin = 0; P.stun = 0;
   music.air(true); music.sfx('jump'); buzz(35); burst(_v.set(P.x, P.y + 0.3, -P.d), C3[2], 24, 9, 0.35);
 }
 function leap(dt) {
-  dt *= lerp(1, 0.55, clamp(G.t / 0.9, 0, 1));                        // time stretches towards the peak
-  G.t += dt; P.vy -= GRAV * dt; P.y += P.vy * dt; P.d += P.v * 0.55 * dt; P.x += P.vx * 0.55 * dt;             // the curl turns speed into height
-  const k = clamp((G.t - 0.12) / (P.vy0 / GRAV - 0.2), 0, 1); P.spin = PI * 2 * k * k * (3 - 2 * k);
-  if (P.vy <= 0) { P.spin = 0; launch(G.armed ?? 0); }              // the warp lights at the top of the jump
+  G.t += dt; P.vy -= GRAV * dt; P.y += P.vy * dt; P.d += P.v * 0.4 * dt; P.x += P.vx * 0.4 * dt;             // the curl turns speed into height
+  const k = clamp((G.t - 0.05) / (P.hang - 0.05), 0, 1); P.spin = PI * 2 * k * k * (3 - 2 * k);
+  if (G.t >= P.hang) { P.spin = 0; white = 0.3 + 0.25 * power(); G.shake = 0.35; launch(G.armed ?? 0); }              // one spin, and the warp lights while he is still rising
 }
 function launch(q) {
   $('flick').classList.remove('show'); G.flick = false; document.body.className = 'fly';
@@ -345,7 +349,7 @@ cv.addEventListener('pointermove', e => {
   rib.trail.push([e.timeStamp, e.clientY]); while (rib.trail.length > 2 && e.timeStamp - rib.trail[0][0] > 110) rib.trail.shift();
   if (G.flick) {
     const [t0, y0] = rib.trail[0], up = y0 - e.clientY, sp = up / max(8, e.timeStamp - t0) * 1000;
-    if (up > 36 && sp > 380) { rib.id = null; arm(clamp((sp - 380) / 1500, 0, 1)); }
+    if (up > 24 && sp > 380) { arm(clamp((sp - 380) / 1500, 0, 1)); }
     return;
   }
   let dx = e.clientX - rib.x; if (abs(dx) > REACH) { rib.x += dx - sign(dx) * REACH; dx = sign(dx) * REACH; }
@@ -394,7 +398,7 @@ function move(r, dt, T) {
   if (G.mode === 'title') {
     base(S.hello); want[3] += sin(T * 7) * 0.32 * smooth(sin(T * 0.9) + 0.4); want[16] += sin(T * 1.1) * 0.012; want[12] += sin(T * 1.1) * 0.05; want[17] += 0.06 + sin(T * 2.2) * 0.05; turn = 0.45 + sin(T * 0.8) * 0.14; quick = 9;
   } else if (G.mode === 'leap') {
-    base(G.t < 0.26 ? S.throwUp : S.grab); quick = G.t < 0.26 ? 22 : 11;
+    base(G.t < 0.14 ? S.throwUp : S.grab); quick = G.t < 0.14 ? 34 : 20;
   } else if (G.mode === 'fly' || G.mode === 'card') {
     if (!fly?.done) { base(S.soar); want[0] += sin(T * 9) * 0.1; want[5] += sin(T * 9 + 1) * 0.1; }
     else if (fly.reach) {                                                                // made it: a little victory groove
@@ -532,11 +536,11 @@ function view(dt, p) {
   } else if (G.mode === 'leap') {
     // hang back at the lip and watch him go
     const far = P.d - M.LEN, lip = M.height(0, M.LEN), x = M.curve(M.LEN - 9);
-    cam.p.set(lerp(x, p.x, 0.3) + (tall ? 1.5 : 4), lip + 3.4 + (p.y - lip) * 0.18, -(M.LEN - 9.5 + far * 0.3)); cam.l.set(p.x, p.y + (tall ? -0.5 : 0) - 1, p.z); k = 6; fov = lerp(fov, tall ? 52 : 40, clamp(G.t, 0, 1));
+    cam.p.set(lerp(x, p.x, 0.3) + (tall ? 1.5 : 4), lip + 3.4 + (p.y - lip) * 0.18, -(M.LEN - 9.5 + far * 0.55)); cam.l.set(p.x, p.y + (tall ? -0.5 : 0) - 1, p.z); k = 9; fov = tall ? 70 : 56;
   } else {
     const back = tall ? 9.2 : 8, h = M.height(P.u, P.d), air = max(0, P.y - h);
     M.place(cam.p, P.u * 0.82, P.d - back); cam.p.y = max(M.height(P.u * 0.82, P.d - back) + 1.8, h + (tall ? 6 : 5) + air * 0.55);
-    M.place(cam.l, P.u * 0.9, P.d + 9); cam.l.y = M.height(P.u * 0.9, P.d + 9) + (tall ? 0.6 : 1.4) + air * 0.5; fov += (P.v - 17) * 0.55; k = 16;
+    M.place(cam.l, P.u * 0.9, P.d + 9); cam.l.y = M.height(P.u * 0.9, P.d + 9) + (tall ? 0.6 : 1.4) + air * 0.5; fov += min(30, (P.v - 17) * 0.55); k = 16;
   }
   const snap = cam.snap; cam.snap = false;
   if (snap) { view.p = cam.p.clone(); view.l = cam.l.clone(); }

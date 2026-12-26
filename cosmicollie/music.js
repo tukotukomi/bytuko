@@ -64,6 +64,7 @@ export const music = {
     else if (k === 'quest') [74, 78, 81, 86].forEach((p, i) => bell(p, t + i * 0.09, 0.15, 0.9));
     else if (k === 'bump') { tone('sine', 150, t, 0.28, 0.6, fx, { to: 45 }); hit(t, 0.12, 0.3, 'lowpass', 900, fx); tone('triangle', 420, t + 0.05, 0.3, 0.14, fx, { to: 190 }); }
     else if (k === 'gulp') { tone('sine', 420, t, 0.8, 0.45, fx, { to: 40 }); tone('sine', 70, t + 0.95, 0.25, 0.4, fx, { to: 380 }); }
+    else if (k === 'charge') { hit(t, 1.1, 0.12 + 0.2 * x, 'bandpass', 900, fx); tone('sawtooth', 110, t, 1, 0.05 + 0.06 * x, fx, { a: 0.02, to: 420 + 300 * x, cut: 1400 }); c.slice(1).forEach((p, i) => tone('triangle', hz(p + 12), t + i * 0.05, 0.35, 0.12, fx)); }
     else if (k === 'jump') tone('triangle', 260, t, 0.3, 0.16, fx, { to: 700 });
     else if (k === 'land') { tone('sine', 120, t, 0.18, 0.4, fx, { to: 50 }); hit(t, 0.2, 0.14, 'bandpass', 1800, fx); }
     else if (k === 'ready') [69, 74, 78, 81].forEach((p, i) => tone('triangle', hz(p), t + i * 0.12, 0.6, 0.13, fx));
