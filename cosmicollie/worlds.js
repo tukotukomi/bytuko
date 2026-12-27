@@ -4,7 +4,7 @@ const { sin, cos } = Math;
 export const WORLDS = [
   {
     name: 'galaxy', goal: 400, need: [0, 60, 170],                    // energy to warp, and energy before each size of planet can be collected
-    // What each level of the slope offers, and what it costs in gold, pink and blue pickups.
+    // What each level of the slope offers, and what it costs in gold, pink and blue pickups. Each galaxy takes about 40% more runs to max than the one before.
     levels: [
       { len: 800, kind: 0, gap: 1.12 },
       { len: 950, kind: 1, gap: 1.08, cost: [30, 20, 20] },
@@ -27,10 +27,10 @@ export const WORLDS = [
     name: 'galaxy2', goal: 450, need: [0, 65, 185], reef: true, hint: 'jelly',
     levels: [
       { len: 900, kind: 0, gap: 1.1 },
-      { len: 1050, kind: 1, gap: 1.06, cost: [40, 40, 40] },
-      { len: 1200, kind: 1, gap: 0.98, cost: [70, 60, 90] },
-      { len: 1400, kind: 2, gap: 0.95, cost: [110, 130, 110] },
-      { len: 1600, kind: 2, gap: 0.88, cost: [200, 200, 200] }
+      { len: 1050, kind: 1, gap: 1.06, cost: [50, 50, 50] },
+      { len: 1200, kind: 1, gap: 0.98, cost: [90, 90, 110] },
+      { len: 1400, kind: 2, gap: 0.95, cost: [170, 190, 170] },
+      { len: 1600, kind: 2, gap: 0.88, cost: [300, 300, 300] }
     ],
     curve: d => 20 * sin(d * 0.0075) + 10 * sin(d * 0.019 + 2) - 10 * sin(2),
     curveSlope: d => 0.15 * cos(d * 0.0075) + 0.19 * cos(d * 0.019 + 2),
@@ -48,10 +48,10 @@ export const WORLDS = [
     name: 'galaxy3', goal: 500, need: [0, 70, 200], io: true, hint: 'lava', grav: 13, spring: 10, air: 1.35,
     levels: [
       { len: 1000, kind: 0, gap: 1.1 },
-      { len: 1150, kind: 1, gap: 1.05, cost: [50, 50, 50] },
-      { len: 1300, kind: 1, gap: 0.98, cost: [90, 80, 110] },
-      { len: 1500, kind: 2, gap: 0.94, cost: [150, 160, 140] },
-      { len: 1700, kind: 2, gap: 0.87, cost: [240, 240, 240] }
+      { len: 1150, kind: 1, gap: 1.05, cost: [80, 80, 80] },
+      { len: 1300, kind: 1, gap: 0.98, cost: [140, 130, 160] },
+      { len: 1500, kind: 2, gap: 0.94, cost: [240, 260, 230] },
+      { len: 1700, kind: 2, gap: 0.87, cost: [420, 420, 420] }
     ],
     curve: d => 17 * sin(d * 0.0085) + 11 * sin(d * 0.017 + 4) - 11 * sin(4),
     curveSlope: d => 0.1445 * cos(d * 0.0085) + 0.187 * cos(d * 0.017 + 4),
@@ -70,10 +70,10 @@ export const WORLDS = [
     name: 'galaxy4', goal: 480, need: [0, 68, 190], ice: true, hint: 'ice', grav: 14, air: 1.2, half: 20, pipe: { flat: 10, R: 10.75 },
     levels: [
       { len: 1200, kind: 0, gap: 1.1 },
-      { len: 1350, kind: 1, gap: 1.05, cost: [60, 60, 60] },
-      { len: 1500, kind: 1, gap: 0.98, cost: [110, 100, 120] },
-      { len: 1700, kind: 2, gap: 0.94, cost: [180, 190, 170] },
-      { len: 1900, kind: 2, gap: 0.87, cost: [280, 280, 280] }
+      { len: 1350, kind: 1, gap: 1.05, cost: [110, 110, 110] },
+      { len: 1500, kind: 1, gap: 0.98, cost: [190, 180, 210] },
+      { len: 1700, kind: 2, gap: 0.94, cost: [330, 350, 310] },
+      { len: 1900, kind: 2, gap: 0.87, cost: [560, 560, 560] }
     ],
     curve: d => 18 * sin(d * 0.007) + 9 * sin(d * 0.015 + 3) - 9 * sin(3),
     curveSlope: d => 0.126 * cos(d * 0.007) + 0.135 * cos(d * 0.015 + 3),
@@ -91,10 +91,10 @@ export const WORLDS = [
     name: 'galaxy5', goal: 660, need: [0, 85, 245], metal: true, hint: 'metal', grav: 15, air: 1.1, half: 12,
     levels: [
       { len: 1300, kind: 0, gap: 1.08 },
-      { len: 1450, kind: 1, gap: 1.03, cost: [70, 70, 70] },
-      { len: 1600, kind: 1, gap: 0.97, cost: [130, 120, 140] },
-      { len: 1800, kind: 2, gap: 0.93, cost: [210, 220, 200] },
-      { len: 2000, kind: 2, gap: 0.86, cost: [320, 320, 320] }
+      { len: 1450, kind: 1, gap: 1.03, cost: [150, 150, 150] },
+      { len: 1600, kind: 1, gap: 0.97, cost: [260, 250, 280] },
+      { len: 1800, kind: 2, gap: 0.93, cost: [450, 470, 430] },
+      { len: 2000, kind: 2, gap: 0.86, cost: [750, 750, 750] }
     ],
     curve: d => 19 * sin(d * 0.008) + 9 * sin(d * 0.018 + 5) - 9 * sin(5),
     curveSlope: d => 0.152 * cos(d * 0.008) + 0.162 * cos(d * 0.018 + 5),

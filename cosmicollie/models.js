@@ -135,7 +135,8 @@ export function buildOllie(seat = 1, low = false) {
   const tail = new THREE.Group(), tb = new Suit();                   // the daisy antenna, on its spring
   ollieAntenna(tb); tail.add(tb.mesh()); tail.position.set(0.2, 0.17, 0.12); head.add(tail);
 
-  return { root, flip, spin, body, torso, head, legs, arms, tail };
+  const skin = toon(); root.traverse(o => { if (o.material === SOLID) o.material = skin; });         // his own paint, so energy can light up the suit
+  return { root, flip, spin, body, torso, head, legs, arms, tail, shine: k => skin.color.setScalar(k) };
 }
 
 // ---------- Ollie's poses ----------
@@ -529,7 +530,6 @@ export function buildSlope() {
         vec2 g=q*vec2(.9,.55),i=floor(g),o=fract(g)-.5;float r=h(i);
         vec2 k=(vec2(h(i+7.),h(i+13.))-.5)*.7;
         c+=vec3(1.,.95,.8)*step(.72,r)*smoothstep(.09,.05,length((o-k)*vec2(1.,1.6)))*(1.-.7*metal)*(.45+.4*sin(t*2.+r*60.))*fade;
-        c+=vec3(.12,.08,.02)*glow;
         c=mix(c,fog,smoothstep(70.,250.,z));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
