@@ -11,7 +11,7 @@ function pluck(n) {                                                          // 
 function noiseBuf(s) { const b = ac.createBuffer(1, ac.sampleRate * s, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .96 + (rnd() * 2 - 1) * .2; d[i] = l; } return b; }
 let nb;
 function burst(f0, f1, len, vol, q = 1, type = 'bandpass', t = ac.currentTime) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.03, len * .2)); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f).connect(g).connect(soundG); s.start(t, rnd()); s.stop(t + len + .05); }
-function tone(f0, f1, len, vol, type = 'sine', t = ac.currentTime) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(soundG); o.start(t); o.stop(t + len + .05); }
+function tone(f0, f1, len, vol, type = 'sine', t = ac.currentTime, to = soundG) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(to); o.start(t); o.stop(t + len + .05); }
 // Sixteen bars in G, thumb on the bass and a slow tune over it.
 const CH = [[43, 55, 59, 62], [43, 55, 59, 62], [48, 55, 60, 64], [43, 55, 59, 62], [40, 55, 59, 64], [40, 55, 59, 64], [50, 57, 62, 66], [50, 57, 60, 66], [43, 55, 59, 62], [47, 54, 59, 62], [48, 55, 60, 64], [48, 55, 60, 64], [43, 55, 59, 62], [50, 57, 60, 66], [43, 55, 59, 62], [43, 55, 59, 62]];
 const TUNE = { 0: 71, 3: 74, 6: 71, 8: 69, 11: 67, 16: 72, 19: 71, 22: 69, 24: 67, 32: 67, 35: 71, 38: 74, 40: 76, 44: 74, 48: 74, 52: 69, 56: 72, 60: 69, 64: 71, 67: 74, 70: 79, 72: 78, 75: 74, 80: 76, 84: 72, 88: 67, 91: 69, 96: 71, 100: 67, 104: 69, 107: 66, 112: 67 };
@@ -27,6 +27,20 @@ export const audio = {
   apply() { if (!ac) return; musicG.gain.setTargetAtTime(on.music ? .5 : 0, ac.currentTime, .1); soundG.gain.setTargetAtTime(on.sound ? 1 : 0, ac.currentTime, .1); },
   hush(h) { if (ac) h ? ac.suspend() : ac.resume(); },
   tick(dt, rough, speed) { if (!ac || ac.state !== 'running') return; if (next < ac.currentTime - .5) next = ac.currentTime + .1; band(); water.gain.setTargetAtTime(.07 + rough * .5 + speed * .012, ac.currentTime, .4); if ((birdT -= dt) < 0) { birdT = 3 + rnd() * 9; const b = 2300 + rnd() * 1700, n = 2 + Math.floor(rnd() * 4), v = .012 + rnd() * .02; for (let i = 0; i < n; i++) tone(b * (1 + rnd() * .1), b * (.8 + rnd() * .5), .09 + rnd() * .1, v, 'sine', ac.currentTime + i * .17); } },
+  // bird calls. pan: -1 left to 1 right. near: 0 to 1
+  sing(what, pan, near) { if (!ac || ac.state !== 'running') return; const t = ac.currentTime + .02, p = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (p.pan) p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(soundG); setTimeout(() => p.disconnect(), 5000); const v = .02 + near * .07, n = (a, b, at, len, k = 1, type = 'sine') => tone(a, b, len, v * k, type, t + at, p), rep = (c, gap, f) => { for (let i = 0; i < c; i++) f(i * gap, i); };
+    if (what === 'cheer') { rep(3, .34, a => n(4100, 1900, a, .27)); rep(5, .16, a => n(2100, 2700, 1.1 + a, .1)); }
+    if (what === 'teakettle') rep(4, .36, a => { n(3300, 2500, a, .09, 1.1); n(2300, 2900, a + .1, .08, 1.1); n(3700, 2700, a + .2, .1, 1.1); });
+    if (what === 'sweet') rep(7, .19, a => n(3900, 5000, a, .1));
+    if (what === 'hoot') for (const [a, f, l] of [[0, 330, .16], [.3, 330, .16], [.62, 345, .2], [.98, 360, .5], [1.75, 330, .16], [2.05, 330, .16], [2.37, 345, .2], [2.73, 385, .7]]) { n(f, f * .82, a, l, 1.7, 'triangle'); }
+    if (what === 'rattle') rep(17, .055, a => n(3100, 2300, a, .035, .8, 'square'));
+    if (what === 'whistle') rep(6, .21, (a, i) => n(2500 + i * 90, 3300 + i * 60, a, .11));
+    if (what === 'eagle') rep(7, .14, (a, i) => n(3600 - i * 190, 2700 - i * 120, a, .11, 1.1));
+    if (what === 'honk') rep(3, .42, a => { n(330, 470, a, .13, 1.1, 'sawtooth'); n(560, 480, a + .14, .16, 1, 'sawtooth'); });
+    if (what === 'whine') rep(2, .6, a => n(900, 1900, a, .42, .9));
+    if (what === 'croak') rep(2, .38, a => n(150, 95, a, .26, 1.3, 'sawtooth'));
+    if (what === 'laugh') rep(9, .13, a => n(1500, 1150, a, .08, 1.1, 'triangle'));
+    if (what === 'drum') rep(17, .062, (a, i) => n(420, 180, a, .035, 2 * (1 - i * .035), 'square')); },
   do(what, k = 1) { if (!ac || ac.state !== 'running') return; const t = ac.currentTime;
     if (what === 'paddle') { burst(900, 380, .42, .3, .7); burst(2200, 900, .2, .1, .8, 'bandpass', t + .32); }
     if (what === 'cast') { burst(700, 3000, .22, .5 * k, 1.4); for (let i = 0; i < 9; i++) burst(3800, 3600, .02, .22, 5, 'bandpass', t + .12 + i * .05); }
@@ -39,6 +53,9 @@ export const audio = {
     if (what === 'snap') { burst(4200, 900, .09, 1, 1); tone(700, 110, .3, .2, 'triangle'); }
     if (what === 'land' && on.sound) [55, 62, 67, 71, 74, 79].forEach((n, i) => play(n, t + i * .07, .5));
     if (what === 'tap') burst(1800, 1200, .04, .3, 2);
+    if (what === 'shutter') { burst(5200, 2600, .028, .7, 1.2); burst(3000, 1500, .04, .6, 1.5, 'bandpass', t + .075); tone(210, 120, .05, .12, 'triangle', t + .07); }
+    if (what === 'focus') { tone(2350, 2350, .05, .05, 'sine', t); tone(2350, 2350, .05, .05, 'sine', t + .09); }
+    if (what === 'dial') burst(2600, 2100, .018, .3, 4);
     if (what === 'bump') tone(120, 60, .2, .3);
   },
 };
