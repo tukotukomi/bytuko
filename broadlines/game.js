@@ -1,14 +1,14 @@
 // Broad Lines: paddle the Broad River, find the fish, cast, set the hook, reel.
 import * as THREE from 'three';
-import { mid, half, shore, height, shoalAt, SITES, WILD, ROCKS, LANDING, END, FT } from './river.js';
+import { PLACE, PLACES, HERE, mid, half, shore, height, shoalAt, SITES, WILD, ROCKS, LANDING, END, FT } from './river.js';
 import { U, toon, setHour, buildSky, buildWater } from './water.js';
 import { buildPlants, buildLand, buildRocks, buildLandmarks, buildGulls, buildCanoe } from './scenery.js';
-import { FISH, KINDS, hatch, fight as plan, lbs, inches, drawFish, buildFish, warmFish } from './fish.js';
+import { FISH, KINDS, LOCAL, lives, hatch, fight as plan, lbs, inches, drawFish, buildFish, warmFish } from './fish.js';
 import { buildInk } from './ink.js';
 import { drawChart, place } from './chart.js';
 import { audio } from './audio.js';
 import { feel } from './feel.js';
-import { BIRDS, KINDS as WINGED, Flock, buildPerches, warmBirds, setLens, outline } from './birds.js';
+import { BIRDS, KINDS as WINGED, LOCAL as NEARBY, haunts, Flock, buildPerches, warmBirds, setLens, outline } from './birds.js';
 import { BY, TRAYS, PACKS, EARN, STOCK, GOOD, SPOT, room, owned, called, match, verdict, drawLure, picture, drawBox } from './tackle.js';
 import { createAccount } from './tuko-account.js';
 import { lens, STOPS, SHUTS, FILMS, WIDE, LONG, fovOf, meter, balance, frame, measure, judge } from './camera.js';
@@ -79,7 +79,7 @@ function showLure(at, len, hang) {
 
 // ---------- state ----------
 let mode = 'title', sheet = null, now = 0;                       // title, paddle, ready, load, fly, wait, strike, reelin, fight, lift, card, free, photo
-const me = { x: LANDING.x, z: mid(LANDING.x) + 2, a: 0, v: 0, turn: 0, twist: 0 };       // a: where you're looking, 0 is toward -z. twist: how far the canoe points away from that
+const me = { x: LANDING.x, z: mid(LANDING.x) + LANDING.v, a: 0, v: 0, turn: 0, twist: 0 };       // a: where you're looking, 0 is toward -z. twist: how far the canoe points away from that
 const aim = (x, z) => atan2(-(x - me.x), -(z - me.z));          // heading that faces a point
 let spots = [], goal = null, site = null, cast = null, bout = null, rises = [], stroke = 0, side = 1, rodA = .9, bend = 0, stand = 0;
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -103,11 +103,11 @@ function checkSpots() {
   }
   gulls.forEach((g, i) => { const s = spots[i]?.site; s ? g.set(lerp(s.x, s.tx, .6), 0, lerp(s.z, s.tz, .6)) : g.set(0, -500, 0); });
 }
-const likely = s => KINDS.filter(k => (s.like[k] || 0) >= .7 * s.like[likes(s)]).map(k => ({ smallmouth: 'smallmouth', largemouth: 'largemouth', striper: 'stripers' })[k]).join(' and ');
+const likely = s => KINDS.filter(k => (s.like[k] || 0) >= .7 * s.like[likes(s)]).map(k => ({ striper: 'stripers', whitebass: 'white bass', rainbow: 'rainbow trout', brown: 'brown trout', brook: 'brook trout' })[k] || k).join(' and ');
 const likes = s => KINDS.slice().sort((a, b) => (s.like[b] || 0) - (s.like[a] || 0))[0];
 // Everywhere else worth a cast: the little spots, and the charted ones when they're quiet. Rings and jumping fish give them away.
 const wilds = [...SITES, ...WILD].map(site => ({ site, wild: true }));
-function draw(s) { const early = save.hour < 8.5 || save.hour > 17, w = KINDS.map(k => (s.like[k] || 0) * rig().like[k] * (k === 'striper' ? early ? 1.5 : .6 : 1)); let r = random() * w.reduce((a, b) => a + b); return KINDS[w.findIndex(x => (r -= x) < 0)] || likes(s); }
+function draw(s) { const early = save.hour < 8.5 || save.hour > 17, w = KINDS.map(k => (s.like[k] || 0) * rig().like[k] * (k === 'striper' ? early ? 1.5 : .6 : k === 'brown' ? early ? 1.4 : .75 : 1)); let r = random() * w.reduce((a, b) => a + b); return KINDS[w.findIndex(x => (r -= x) < 0)] || likes(s); }
 
 // ---------- fishing ----------
 const facing = s => atan2(-(s.tx - s.x), -(s.tz - s.z));
@@ -116,8 +116,8 @@ let canoeTo = null;
 function ready() { mode = 'ready'; cast = null; bout = null; quiet(); const out = bareHook(); document.body.classList.remove('busy'); buttons('', 'Paddle on'); if ((save.seen.cast | 0) < 3) { hint('Pull down, then swipe up toward a ring'); $('swipe').classList.add('on'); } else if (out) hint(out, 6); else if (!save.seen.box) hint('Tap the picture in the corner to open your tackle box', 8); else hint(save.seen.turn ? '' : 'Drag sideways to turn and fish another side', 7); }
 // Out of that bait? Put on the next one, or a lure.
 function bareHook() { const l = rig(); if (l.tray !== 'bait' || box.left[l.id] > 0) return ''; const n = owned(box.packs).find(q => q.tray === 'bait' && box.left[q.id] > 0) || BY.pumpkin; box.tied = n.id; tieUI(); store(); return `That was the last of the ${l.name.toLowerCase()}. You have ${called(n)} on now.`; }
-// What the fish here are looking at: depth in feet, the hour, and who's home.
-const waterAt = (x, z, s) => ({ depth: max(1, -height(x, z) * FT), hour: save.hour, like: s.like });
+// What the fish here are looking at: depth in feet (over the deep of the lake they hang partway down), the hour, and who's home.
+const waterAt = (x, z, s) => ({ depth: min(HERE.lake ? 18 : 99, max(1, -height(x, z) * FT)), hour: save.hour, like: s.like });
 function leave() { mode = 'paddle'; site = null; rises = []; cast = null; canoeTo = null; buttons(); hint(''); $('swipe').classList.remove('on'); document.body.classList.remove('busy', 'fishing'); }
 const sideView = () => atan(tan(baseFov * PI / 360) * camera.aspect);      // half the width of the view, as an angle
 // Fish rise wherever you're facing: first at a good casting distance, then closer in, and failing that anywhere round the canoe.
@@ -179,7 +179,7 @@ function landed() {
 }
 
 // ---------- sheets ----------
-function show(id) { if (!id && acct?.state.conflict && !asked) id = askSave(); if (sheet) $(sheet).hidden = true; sheet = id; if (id) $(id).hidden = false; if (id === 'map') mapSheet(); if (id === 'book') bookSheet(); if (id === 'opts') { optSheet(); acctUI(); } if (id === 'box') boxSheet('whole'); picked = null; }
+function show(id) { if (!id && acct?.state.conflict && !asked) id = askSave(); if (sheet) $(sheet).hidden = true; sheet = id; if (id) $(id).hidden = false; if (id === 'map') mapSheet(); if (id === 'where') placeSheet(); if (id === 'book') bookSheet(); if (id === 'opts') { optSheet(); acctUI(); } if (id === 'box') boxSheet('whole'); picked = null; }
 let charted = false;
 function mapSheet() {
   if (!charted) { drawChart($('chart').firstElementChild); charted = true; }
@@ -219,8 +219,8 @@ let page = 'fish';
 $('tabFish').onclick = () => { page = 'fish'; audio.do('tap'); bookSheet(); }; $('tabBird').onclick = () => { page = 'birds'; audio.do('tap'); bookSheet(); };
 function bookSheet() {
   $('tabFish').className = page === 'fish' ? 'on' : ''; $('tabBird').className = page === 'birds' ? 'on' : ''; $('plates').hidden = $('logT').hidden = $('log').hidden = page !== 'fish'; $('roost').hidden = $('roostN').hidden = page === 'fish';
-  if (page === 'birds') { $('roost').innerHTML = ''; $('roostN').textContent = `${WINGED.filter(k => save.birds[k]).length} of ${WINGED.length} birds photographed`; for (const k of WINGED) { const o = BIRDS[k], b = save.birds[k], d = document.createElement('div'); d.className = 'photo' + (b ? '' : ' none'); d.innerHTML = `<div class="pic"></div><strong>${o.name}</strong>${b ? starRow(b.stars) + `<p>Day ${b.day}, ${clock(b.hour)}${b.doing ? ', ' + b.doing : ''}. ${b.score} out of 100.</p>` : '<p class="best">Not photographed yet</p>'}<p>${o.note}</p>`; { const im = new Image(), own = b && album[k]; im.alt = own ? o.name : ''; im.src = own || outline(renderer, k); d.firstChild.append(im); } $('roost').append(d); } return; }
-  $('plates').innerHTML = ''; for (const k of KINDS) { const d = document.createElement('div'), pl = document.createElement('div'), b = save.best[k], n = save.count[k] || 0; plateOf(k, pl, !!n); d.append(pl); d.insertAdjacentHTML('beforeend', n ? `<p class="best">Best: ${lbs(b.lb)}, ${inches(b.len)}</p><p>Caught ${n}. ${FISH[k].note}</p>` : `<p class="best">Not caught yet</p><p>${FISH[k].note}</p>`); $('plates').append(d); }
+  if (page === 'birds') { $('roost').innerHTML = ''; $('roostN').textContent = `${WINGED.filter(k => save.birds[k]).length} of ${WINGED.length} birds photographed`; for (const k of WINGED) { const o = BIRDS[k], b = save.birds[k], d = document.createElement('div'); d.className = 'photo' + (b ? '' : ' none'); d.innerHTML = `<div class="pic"></div><strong>${o.name}</strong>${b ? starRow(b.stars) + `<p>Day ${b.day}, ${clock(b.hour)}${b.doing ? ', ' + b.doing : ''}. ${b.score} out of 100.</p>` : '<p class="best">Not photographed yet</p>'}<p>${o.note}</p><p class="where">Seen on ${haunts(k)}.</p>`; { const im = new Image(), own = b && album[k]; im.alt = own ? o.name : ''; im.src = own || outline(renderer, k); d.firstChild.append(im); } $('roost').append(d); } return; }
+  $('plates').innerHTML = ''; for (const k of KINDS) { const d = document.createElement('div'), pl = document.createElement('div'), b = save.best[k], n = save.count[k] || 0; plateOf(k, pl, !!n); d.append(pl); d.insertAdjacentHTML('beforeend', (n ? `<p class="best">Best: ${lbs(b.lb)}, ${inches(b.len)}</p><p>Caught ${n}. ${FISH[k].note}</p>` : `<p class="best">Not caught yet</p><p>${FISH[k].note}</p>`) + `<p class="where">Lives in ${lives(k)}.</p>`); $('plates').append(d); }
   $('logT').hidden = $('log').hidden = !save.log.length; $('log').innerHTML = save.log.slice(0, 16).map(e => `<li>Day ${e.day}, ${clock(e.hour)}: ${FISH[e.kind].name}, ${lbs(e.lb)}, ${e.at}${BY[e.on] ? `, on ${called(BY[e.on])}` : ''}</li>`).join('');
 }
 function optSheet() { $('pace').innerHTML = ''; for (const k in PACE) { const b = document.createElement('button'); b.textContent = PACE[k].name; b.className = k === save.pace ? 'on' : ''; b.onclick = () => { save.pace = k; store(); audio.do('tap'); optSheet(); }; $('pace').append(b); } $('paceNote').textContent = pace().note; $('tFeel').textContent = `Vibration: ${save.feel ? 'on' : 'off'}`; $('tFeel').className = save.feel ? 'on' : ''; for (const k of ['music', 'sound']) slide(k); }
@@ -236,6 +236,15 @@ $('bRelease').onclick = () => { show(null); mode = 'free'; cast.t = 0; cast.wet 
 $('bMain').onclick = () => { const s = here(); if (mode === 'paddle' && s) fishHere(s); };
 for (const [id, t] of [['tL', -1], ['tR', 1]]) { const b = $(id); b.onpointerdown = e => { spinBtn = t; feel.touch(); try { b.setPointerCapture(e.pointerId); } catch { /* lifted already */ } }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { spinBtn = 0; }; }
 $('bBack').onclick = () => { if (mode === 'ready') leave(); else if (mode === 'wait') { mode = 'reelin'; cast.t = 0; buttons(); quiet(); } };
+// ---------- which stretch of river ----------
+// Each one is its own world, so choosing another remembers it and opens the page again there, already on the water.
+$('tPlace').textContent = `${HERE.name}, ${HERE.state}`;
+function placeSheet() {
+  const list = $('places'); list.innerHTML = '';
+  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=12" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
+}
+function goTo(id) { try { localStorage.setItem('tl-place', id); sessionStorage.setItem('tl-go', '1'); } catch { /* private window: carried in the address instead */ } store(); $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('place'); let kept = false; try { kept = localStorage.getItem('tl-place') === id; } catch { /* no storage */ } if (!kept) u.searchParams.set('place', id); if (u.href === location.href) location.reload(); else location.replace(u.href); }, 450); }
+$('tGo').onclick = () => { audio.wake(); show('where'); }; $('mGo').onclick = () => { audio.do('tap'); show('where'); };
 $('go').onclick = () => { document.body.classList.remove('title'); mode = 'paddle'; if (!save.seen.go) { save.seen.go = 1; hint('Touch and hold the water to paddle that way', 7); setTimeout(() => { if (mode === 'paddle' && !sheet) hint('Tap Chart to see where the fish are, or look for rings and jumping fish', 8); }, 8500); } };
 function dusk() { const n = save.today.length, top = save.today.reduce((a, b) => !a || b.lb > a.lb ? b : a, null); $('dT').textContent = `Sundown, day ${save.day}`; $('dP').textContent = n ? `${n} fish today. The best was a ${lbs(top.lb)} ${FISH[top.kind].name.toLowerCase()} from ${top.at}.` : 'No fish today. The river will be there in the morning.'; if (save.birdsToday) $('dP').textContent += ` You added ${save.birdsToday} new ${save.birdsToday > 1 ? 'birds' : 'bird'} to your book.`; show('dusk'); }
 $('bDawn').onclick = () => { $('fade').classList.add('on'); setTimeout(() => { if (site) leave(); save.day++; save.hour = DAWN; save.today = []; save.birdsToday = 0; restock(); tieUI(); goal = null; freshSpots(); store(); show(null); setTimeout(() => $('fade').classList.remove('on'), 300); }, 600); };
@@ -373,7 +382,7 @@ function snap() {
 }
 const small = pic => { const c = document.createElement('canvas'), k = 560 / max(pic.width, pic.height); c.width = round(pic.width * k); c.height = round(pic.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height); let url, q = .8; do url = c.toDataURL('image/jpeg', q); while (url.length > PIC && (q -= .1) > .15); return url; };
 // Thirteen pictures and the save have to fit in one online document, so older, bigger ones are made smaller once.
-const PIC = 64000, slim = async () => { let n = 0; for (const k in album) if (album[k].length > PIC) { const im = new Image(); im.src = album[k]; try { await im.decode(); album[k] = small(im); n++; } catch { /* leave it */ } } if (n) keep(); };
+const PIC = 46000, slim = async () => { let n = 0; for (const k in album) if (album[k].length > PIC) { const im = new Image(); im.src = album[k]; try { await im.decode(); album[k] = small(im); n++; } catch { /* leave it */ } } if (n) keep(); };
 const starRow = n => `<span class="stars" role="img" aria-label="${n} of 5 stars">${[1, 2, 3, 4, 5].map(i => `<svg viewBox="0 0 24 24" class="${i <= n ? 'on' : ''}"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>`).join('')}</span>`;
 function print(pic, r) {
   const o = r && BIRDS[r.kind], old = r && save.birds[r.kind], fresh = r && !old, best = r && (!old || r.score > old.score); if (r) { save.birdsToday = (save.birdsToday || 0) + (fresh ? 1 : 0); if (best) { save.birds[r.kind] = { score: r.score, stars: r.stars, day: save.day, hour: save.hour, doing: r.doing || '' }; album[r.kind] = small(pic); keep(); } store(); }
@@ -403,7 +412,7 @@ function paddling(dt) {
   const way = me.a + me.twist; let x = me.x - sin(way) * me.v * dt, z = me.z - cos(way) * me.v * dt; const s = shore(x, z);
   if (s > -2.2) { const gx = shore(x + 1, z) - shore(x - 1, z), gz = shore(x, z + 1) - shore(x, z - 1), l = hypot(gx, gz) || 1, k = s + 2.2; x -= gx / l * k; z -= gz / l * k; if (me.v > 2.5) { audio.do('bump'); feel.do('bump'); } me.v *= 1 - min(1, dt * 4); }
   for (const [rx, rz, rs] of ROCKS) { const dx = x - rx, dz = z - rz, r = rs * 1.15 + .75; if (abs(dx) < r && abs(dz) < r) { const l = hypot(dx, dz) || 1; if (l < r) { x = rx + dx / l * r; z = rz + dz / l * r; if (me.v > 2.5) { audio.do('bump'); feel.do('bump'); } me.v *= 1 - min(1, dt * 3); } } }
-  if (abs(x) > END) { x = sign(x) * END; if (me.v > .5 && now > (paddling.said || 0)) { call('Too shallow past here', 'Turn back toward the landing', 3); paddling.said = now + 6; } }
+  if (abs(x) > END) { x = sign(x) * END; if (me.v > .5 && now > (paddling.said || 0)) { call(HERE.lake ? 'This is the end of the lake' : 'Too shallow past here', 'Turn back toward the landing', 3); paddling.said = now + 6; } }
   me.x = x; me.z = z;
   const working = go !== 0 || abs(turn) > .1; const before = stroke; if (working || stroke % 1 > .02) stroke += dt * .72; if (floor(before) !== floor(stroke)) { side = me.turn < -.25 ? 1 : me.turn > .25 ? -1 : floor(stroke) % 6 < 3 ? 1 : -1; if (!working) stroke = floor(stroke); } if (working && before % 1 < .18 && stroke % 1 >= .18) { audio.do('paddle'); feel.do('paddle'); const c = cos(me.a), n = sin(me.a); water.ring(me.x + c * side * .8 - n * .4, me.z - n * side * .8 - c * .4, .9); }
   const h = here(); if (h && h !== wasHere) feel.do('near'); wasHere = h; buttons(h && !sheet ? 'Fish here' : '', '');
@@ -504,8 +513,8 @@ function tick(dt) {
   if (live) { save.hour = min(20, save.hour + dt * HOURS_PER_SEC); checkSpots(); if (save.hour >= DUSK && ['paddle', 'ready', 'photo'].includes(mode)) { if (mode === 'photo') putAway(); dusk(); } }
   setHour(save.hour); scene.fog.color.copy(U.uLow.value).lerp(U.uMid.value, .3); scene.fog.density = U.uFog.value * .9; hemi.color.copy(U.uAmb.value).lerp(U.uTop.value, .22); sun.color.copy(U.uSunCol.value); sun.position.copy(U.uSunDir.value).multiplyScalar(50); sun.position.y += 12;
   if (canoeTo && live) { const k = ease(1.7, dt); me.x = lerp(me.x, canoeTo.x, k); me.z = lerp(me.z, canoeTo.z, k); me.a += wrap(canoeTo.a - me.a) * k; me.turn *= 1 - k; }
-  if (mode === 'title') me.a = aim(me.x - 60, mid(me.x - 60)); if (mode === 'paddle') paddling(dt); turning(dt); if (mode === 'photo') shooting(dt); if (!sheet) flock.step(dt, me, save.day, save.hour); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); if (mode === 'card') holdUp(dt); life(dt); tackle(dt); movePaddle(); drops.step(dt); labels(); hud(dt);
-  water.u.uCanoe.value.set(me.x, me.z, -sin(me.a + me.twist), cos(me.a + me.twist)); audio.tick(dt, shoalAt(me.x), me.v);
+  if (mode === 'title') me.a = aim(HERE.look[0], mid(HERE.look[0]) + HERE.look[1]); if (mode === 'paddle') paddling(dt); turning(dt); if (mode === 'photo') shooting(dt); if (!sheet) flock.step(dt, me, save.day, save.hour); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); if (mode === 'card') holdUp(dt); life(dt); tackle(dt); movePaddle(); drops.step(dt); labels(); hud(dt);
+  water.u.uCanoe.value.set(me.x, me.z, -sin(me.a + me.twist), cos(me.a + me.twist)); audio.tick(dt, max(shoalAt(me.x), PLACE === 'gorge' ? .9 * exp(-(((me.x + 214) / 80) ** 2)) : 0), me.v);
 }
 function render() { if (mode === 'photo') glass(); water.mirror(renderer, scene, camera, [rod, line, arc, reel, canoe.paddle, drops.m]); const lined = line.visible; line.visible = false; renderer.setRenderTarget(inked.target); renderer.render(scene, camera); inked.show(renderer); if (lined) { line.visible = true; renderer.autoClear = false; renderer.render(line, camera); renderer.autoClear = true; } }      // the line goes on last, with the finest brush
 let last = 0;
@@ -521,11 +530,12 @@ function pace60(raw) {
 }
 
 // ---------- begin ----------
-const steps = [() => scene.add(buildSky()), () => buildLand(scene), () => buildPlants(scene), () => { buildRocks(scene); buildLandmarks(scene); }, () => { water = buildWater(); inked = buildInk(camera); scene.add(water.mesh); gulls = buildGulls(scene); flock = new Flock(scene, buildPerches(scene), world); canoe = buildCanoe(); scene.add(canoe); }, () => { warmFish(); fish3 = buildFish(); leaper = buildFish(); scene.add(fish3, leaper); }, ...WINGED.map(k => () => warmBirds(k)), () => { resize(); tieUI(); freshSpots(); checkSpots(); tick(.016); render(); }];
+const steps = [() => scene.add(buildSky()), () => buildLand(scene), () => buildPlants(scene), () => { buildRocks(scene); buildLandmarks(scene); }, () => { water = buildWater(); inked = buildInk(camera); scene.add(water.mesh); gulls = buildGulls(scene); flock = new Flock(scene, buildPerches(scene), world); canoe = buildCanoe(); scene.add(canoe); }, () => { warmFish(); fish3 = buildFish(); leaper = buildFish(); scene.add(fish3, leaper); }, ...NEARBY.map(k => () => warmBirds(k)), () => { resize(); tieUI(); freshSpots(); checkSpots(); tick(.016); render(); }];
 (async () => {
   save.hour = clamp(save.hour, DAWN, DUSK); try { await Promise.race([Promise.all(['500 20px "Libre Franklin"', '700 20px "Libre Franklin"', '30px "IM Fell Double Pica"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch { /* fallbacks will do */ }
   for (let i = 0; i < steps.length; i++) { steps[i](); $('load').querySelector('i').style.width = (i + 1) / steps.length * 100 + '%'; if (i < 6 || i % 3 === 0) await new Promise(r => setTimeout(r, 16)); }
   document.body.classList.remove('loading'); document.body.classList.add('title'); slim(); acctUI(); if (acct && !acct.state.user) acct.prepare();       // have Google ready before the tap, or browsers block its window
+  try { if (sessionStorage.getItem('tl-go')) { sessionStorage.removeItem('tl-go'); $('go').click(); call(HERE.name, HERE.state, 3.5); } } catch { /* start from the title */ }
   requestAnimationFrame(t => { last = t; loop(t); });
-  if (DEBUG) window.G = { me, save, box, acct, packed, adopt, ahead, get album() { return album; }, get sheet() { return sheet; }, BY, rig, lure, float, boxSheet, tieUI, match, owned, waterAt, fishedHere, gifts, get card() { return $('cNote').textContent; }, get mode() { return mode; }, get spots() { return spots; }, get rises() { return rises; }, get bout() { return bout; }, get cast() { return cast; }, travel, fishHere, show, SITES, wilds, here, fish3, leaper, jumpA, feel, flock, lens, snap, takeOut, putAway, lookBy, setZoom(mm) { zoomTo = lens.mm = mm; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get shot() { return lastShot; }, scene, get site() { return site; }, ratio: () => best * step, pace60, get step1() { return step; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); render(); }, spotAt(id) { const s = { site: SITES.find(q => q.id === id), from: save.hour, until: 19, len: 4 }; spots[0] = s; return s; }, camera, renderer };
+  if (DEBUG) window.G = { PLACE, LOCAL, NEARBY, goTo, mid, half, me, save, box, acct, packed, adopt, ahead, get album() { return album; }, get sheet() { return sheet; }, BY, rig, lure, float, boxSheet, tieUI, match, owned, waterAt, fishedHere, gifts, get card() { return $('cNote').textContent; }, get mode() { return mode; }, get spots() { return spots; }, get rises() { return rises; }, get bout() { return bout; }, get cast() { return cast; }, travel, fishHere, show, SITES, wilds, here, fish3, leaper, jumpA, feel, flock, lens, snap, takeOut, putAway, lookBy, setZoom(mm) { zoomTo = lens.mm = mm; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get shot() { return lastShot; }, scene, get site() { return site; }, ratio: () => best * step, pace60, get step1() { return step; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); render(); }, spotAt(id) { const s = { site: SITES.find(q => q.id === id), from: save.hour, until: 19, len: 4 }; spots[0] = s; return s; }, camera, renderer };
 })();

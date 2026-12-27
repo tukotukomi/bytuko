@@ -5,11 +5,17 @@ const { sin, cos, abs, min, max, PI } = Math, clamp = (x, a, b) => min(b, max(a,
 export const TRAYS = { bait: 'Bait', top: 'Topwater', crank: 'Cranks', flash: 'Spinners', soft: 'Soft baits' };
 // run: where it fishes. top stays on the surface, under swims, deep goes down, float hangs below the float.
 // water: the depth it likes, in feet. tone: natural for bright days, bright or dark for low light.
-// like: how much [smallmouth, largemouth, striper] care for it. size: over 1 tempts bigger fish. pack: comes with an upgrade.
-const L = (id, tray, name, shape, look, run, water, tone, like, size, note, pack) => ({ id, tray, name, shape, look, run, water, tone, like: { smallmouth: like[0], largemouth: like[1], striper: like[2] }, size, note, pack });
+// like: how much [smallmouth, largemouth, striper] care for it, and UP for the rest. size: over 1 tempts bigger fish. pack: comes with an upgrade.
+// How the mountain fish feel about each one, in tenths: [rainbow, brown, brook, white bass, crappie, bluegill]
+const UP = { worm: [13, 14, 15, 8, 9, 17], minnow: [10, 14, 11, 14, 17, 5], craw: [7, 14, 6, 5, 3, 5], hell: [15, 15, 15, 5, 5, 10], herring: [4, 8, 1, 12, 3, 1],
+  redhead: [4, 6, 2, 9, 2, 1], bluewalk: [4, 6, 2, 11, 2, 1], blackplop: [2, 7, 2, 5, 1, 1], frogplop: [1, 4, 1, 3, 1, 1], ribprop: [3, 5, 2, 6, 2, 3], popper: [6, 6, 6, 6, 4, 11], frog: [1, 2, 1, 1, 1, 1], goldprop: [5, 6, 4, 8, 3, 4], bone: [1, 4, 1, 7, 1, 1], sunpop: [6, 5, 7, 6, 4, 12],
+  redcraw: [6, 11, 5, 6, 3, 2], squarebill: [5, 7, 3, 8, 6, 3], deepshad: [6, 9, 2, 13, 8, 1], trout: [13, 16, 11, 9, 7, 4], blackback: [13, 14, 12, 12, 11, 6], tiger: [11, 14, 12, 9, 7, 4], deepcraw: [4, 11, 2, 5, 3, 1], jointed: [4, 10, 2, 10, 2, 1], goldmin: [15, 15, 14, 11, 9, 6], chartcrank: [5, 6, 5, 8, 9, 4],
+  whitespin: [5, 6, 4, 12, 8, 2], chartspin: [5, 5, 5, 9, 9, 3], buzz: [2, 3, 1, 6, 1, 1], silver: [6, 7, 3, 15, 7, 2], redrattle: [4, 6, 3, 9, 4, 2], goldspoon: [14, 13, 14, 12, 7, 5], bluerattle: [5, 7, 3, 16, 5, 1], inline: [17, 15, 17, 14, 11, 10], blackbuzz: [1, 4, 1, 4, 1, 1], slab: [8, 8, 3, 16, 9, 2],
+  pumpkin: [9, 10, 8, 8, 12, 9], smoke: [11, 11, 9, 14, 16, 10], purple: [2, 3, 1, 2, 2, 3], bucktail: [8, 10, 7, 14, 10, 3], blackjig: [3, 7, 2, 3, 5, 2], orange: [6, 9, 6, 3, 3, 4], swim: [4, 9, 2, 10, 3, 1], tube: [6, 10, 5, 5, 10, 5], green: [9, 8, 9, 9, 15, 11], whitetail: [6, 9, 3, 13, 5, 1] };
+const L = (id, tray, name, shape, look, run, water, tone, like, size, note, pack) => ({ id, tray, name, shape, look, run, water, tone, like: { smallmouth: like[0], largemouth: like[1], striper: like[2], ...Object.fromEntries(['rainbow', 'brown', 'brook', 'whitebass', 'crappie', 'bluegill'].map((k, i) => [k, UP[id][i] / 10])) }, size, note, pack });
 export const TACKLE = [
   L('worm', 'bait', 'Nightcrawlers', 'crawler', {}, 'float', [0, 16], 'natural', [1, 1, .6], .92, 'Everything in the river eats a nightcrawler.'),
-  L('minnow', 'bait', 'Live minnows', 'livefish', { back: '#6f7f63', side: '#d8d6c0', belly: '#f6f1e2', h: 25 }, 'float', [3, 25], 'natural', [.8, .9, 1], 1, 'Hooked through the lips so it keeps swimming. Good for all three fish.'),
+  L('minnow', 'bait', 'Live minnows', 'livefish', { back: '#6f7f63', side: '#d8d6c0', belly: '#f6f1e2', h: 25 }, 'float', [3, 25], 'natural', [.8, .9, 1], 1, 'Hooked through the lips so it keeps swimming. Good for nearly everything.'),
   L('craw', 'bait', 'Crawfish', 'craw', { a: '#8a5a34', b: '#b98252' }, 'float', [0, 12], 'natural', [1.3, .9, .2], 1.05, 'What smallmouth are looking for around the rocks.'),
   L('hell', 'bait', 'Hellgrammites', 'hell', {}, 'float', [0, 9], 'dark', [1.6, .5, .1], 1.08, 'Turned up from under river rocks. Smallmouth can’t leave them alone.', 'cooler'),
   L('herring', 'bait', 'Blueback herring', 'livefish', { back: '#33586b', side: '#cfd9d8', belly: '#f7f4ea', h: 40 }, 'float', [8, 30], 'natural', [.4, .5, 1.7], 1.15, 'The striper bait. Fish it over deep water.', 'cooler'),
@@ -56,7 +62,7 @@ export const TACKLE = [
   L('swim', 'soft', 'Big shad swimbait', 'swim', { back: '#4e6470', side: '#dfe0d6', belly: '#fffaf0', head: '#8a8f90' }, 'deep', [9, 30], 'natural', [.4, .8, 1.7], 1.25, 'The tail thumps like a real shad. Built for the biggest fish in the river.', 'deep'),
   L('tube', 'soft', 'Brown tube', 'tube', { a: '#7a4c2c', b: '#b07c4c', mark: '#2f2018' }, 'deep', [3, 15], 'dark', [1.7, .6, .2], 1.08, 'Spirals down between the rocks.', 'deep'),
   L('green', 'soft', 'Green glitter grub', 'grub', { head: '#cfe04a', body: '#4f8a3c', mark: '#e8d34e' }, 'under', [2, 13], 'bright', [1.3, 1.1, .5], .98, 'Green with red and gold flecks, like a string of lights.', 'deep'),
-  L('whitetail', 'soft', 'Big white bucktail', 'jig', { head: '#fffaf0', face: '#f0c23c', skirt: ['#fffaf0', '#d9d4c4'], hair: 1, long: 1 }, 'deep', [10, 30], 'natural', [.5, .4, 1.8], 1.22, 'Heavy enough for the Blue Hole, and big enough to be worth a chase.', 'deep'),
+  L('whitetail', 'soft', 'Big white bucktail', 'jig', { head: '#fffaf0', face: '#f0c23c', skirt: ['#fffaf0', '#d9d4c4'], hair: 1, long: 1 }, 'deep', [10, 30], 'natural', [.5, .4, 1.8], 1.22, 'Heavy enough for the deepest holes, and big enough to be worth a chase.', 'deep'),
 ];
 export const BY = Object.fromEntries(TACKLE.map(l => [l.id, l]));
 // The upgrades. Each fish landed counts toward the next one, and you pick the order.

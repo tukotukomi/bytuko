@@ -1,6 +1,6 @@
 // Light, sky and water. The palette moves through the day; every shader reads the same uniforms.
 import * as THREE from 'three';
-import { MAPX, MAPZ, shore, height, shoalAt, mid, half } from './river.js';
+import { HERE, MID_GLSL, MAPX, MAPZ, shore, height, shoalAt, mid, half } from './river.js';
 const C = h => new THREE.Color(h), V = (...a) => new THREE.Vector3(...a);
 export const U = { uTime: { value: 0 }, uTop: { value: C(0) }, uMid: { value: C(0) }, uLow: { value: C(0) }, uSunCol: { value: C(0) }, uSunDir: { value: V(0, 1, 0) }, uAmb: { value: C(0) }, uFog: { value: .003 }, uCloud: { value: C(0) } };
 
@@ -17,7 +17,7 @@ export function setHour(h) {
   let i = 0; while (i < DAY.length - 2 && h > DAY[i + 1][0]) i++;
   const a = DAY[i], b = DAY[i + 1], k = Math.min(1, Math.max(0, (h - a[0]) / (b[0] - a[0]))), mix = (u, n) => u.value.copy(a[n]).lerp(b[n], k);
   mix(U.uTop, 1); mix(U.uMid, 2); mix(U.uLow, 3); mix(U.uSunCol, 4); mix(U.uCloud, 5); mix(U.uAmb, 6);
-  U.uFog.value = a[7] + (b[7] - a[7]) * k; const e = a[8] + (b[8] - a[8]) * k, az = h < 13 ? .5 : 2.5;   // sun over the far bank, morning one way and evening the other
+  U.uFog.value = (a[7] + (b[7] - a[7]) * k) * (HERE.peak ? .62 : 1); const e = a[8] + (b[8] - a[8]) * k, az = h < 13 ? .5 : 2.5;   // sun over the far bank, morning one way and evening the other
   U.uSunDir.value.set(Math.cos(az), e, -Math.sin(az)).normalize();
 }
 
@@ -85,7 +85,7 @@ export function buildWater() {
       vec2 k=p-uCanoe.xy;k=vec2(k.x*uCanoe.w+k.y*uCanoe.z,-k.x*uCanoe.z+k.y*uCanoe.w);   // no water inside the canoe: k.x across, k.y along
       float al=abs(k.y)/2.55;if(al<1.&&abs(k.x)<.473*pow(1.-pow(al,2.3),.8))discard;
       vec4 m=texture2D(uMap,p/vec2(${(MAPX * 2).toFixed(1)},${(MAPZ * 2).toFixed(1)})+.5);float sd=(m.r-.502)*85.,rough=m.g,deep=m.b*7.5;
-      vec2 q=vec2(p.x,p.y-58.*sin(p.x*.0058)-22.*sin(p.x*.0131+1.9));float t=uTime;vec2 g=fwidth(q);      // g: how much river one pixel covers
+      vec2 q=vec2(p.x,p.y-${MID_GLSL});float t=uTime;vec2 g=fwidth(q);      // g: how much river one pixel covers
       vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;
       vec2 n=(texture2D(uN,q*vec2(.021,.043)-t*vec2(.013,.002)).xy-.5)*.9+(texture2D(uN,q*vec2(.083,.13)-t*vec2(.05,-.008)).xy-.5)*.75+(texture2D(uN,q*vec2(.3,.41)-t*vec2(.12,.02)).xy-.5)*.12;
       n*=(.11+rough*.4)*mix(1.,.35,smoothstep(20.,220.,dist));

@@ -1,7 +1,7 @@
-// The three fish: how they grow, how they fight, and how they look.
+// The fish: how they grow, how they fight, and how they look.
 // They're drawn from code as hand-coloured engravings, and the same picture wraps the 3D fish.
 import * as THREE from 'three';
-import { rng } from './river.js';
+import { PLACE, PLACES, rng } from './river.js';
 import { U, GLSL } from './water.js';
 const { sin, cos, abs, min, max, hypot, PI, floor, round } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -13,7 +13,15 @@ export const FISH = {
   smallmouth: { name: 'Smallmouth Bass', latin: 'Micropterus dolomieu', plate: 1, len: [10, 22], k: .00053, taps: 3, perLb: .8, sweep: 1.6, zone: .25, burst: .18, jump: .8, note: 'Bronze, barred and all muscle. Holds behind rocks in quick water and jumps the moment it feels the hook.' },
   largemouth: { name: 'Largemouth Bass', latin: 'Micropterus salmoides', plate: 2, len: [11, 25], k: .00062, taps: 3, perLb: .6, sweep: 1.95, zone: .28, burst: .1, jump: .5, note: 'Lies up under docks, weeds and fallen trees. The jaw runs back past the eye, and a dark band runs down the side.' },
   striper: { name: 'Striped Bass', latin: 'Morone saxatilis', plate: 3, len: [18, 42], k: .00042, taps: 5, perLb: .28, sweep: 1.45, zone: .23, burst: .38, jump: 0, note: 'Runs the deep pools and chases bait early and late. Seldom jumps, just pulls hard and keeps pulling.' },
+  rainbow: { name: 'Rainbow Trout', latin: 'Oncorhynchus mykiss', plate: 4, len: [9, 24], k: .0004, taps: 3, perLb: .9, sweep: 1.5, zone: .25, burst: .24, jump: .85, note: 'Rose along the side and spotted right out to the tail. Loves fast, cold water and spends half the fight in the air.' },
+  brown: { name: 'Brown Trout', latin: 'Salmo trutta', plate: 5, len: [10, 28], k: .00042, taps: 4, perLb: .65, sweep: 1.55, zone: .24, burst: .28, jump: .3, note: 'Butter gold with red spots in pale rings. Wary and wise, and the biggest ones feed early and late.' },
+  brook: { name: 'Brook Trout', latin: 'Salvelinus fontinalis', plate: 6, len: [6, 15], k: .00043, taps: 3, perLb: .9, sweep: 1.75, zone: .28, burst: .16, jump: .4, note: 'The mountains’ own native trout. Look for the wormy marks on its back and the white edge on each fin.' },
+  whitebass: { name: 'White Bass', latin: 'Morone chrysops', plate: 7, len: [9, 18], k: .0005, taps: 3, perLb: .9, sweep: 1.5, zone: .25, burst: .3, jump: .1, note: 'The striper’s little cousin. Travels in schools over open water, so where there’s one there are more.' },
+  crappie: { name: 'Black Crappie', latin: 'Pomoxis nigromaculatus', plate: 8, len: [7, 16], k: .00055, taps: 3, perLb: .6, sweep: 2.05, zone: .3, burst: .08, jump: .1, note: 'Silver and speckled, with a mouth like paper. Hangs around docks and sunken trees, and is mighty good to eat.' },
+  bluegill: { name: 'Bluegill', latin: 'Lepomis macrochirus', plate: 9, len: [5, 11], k: .00078, taps: 3, perLb: .6, sweep: 1.9, zone: .3, burst: .2, jump: .05, note: 'Most people’s first fish. Turns its flat side to you and pulls in circles, far harder than its size.' },
 };
+const WHERE = { shoals: ['smallmouth', 'largemouth', 'striper'], gorge: ['rainbow', 'brown', 'brook', 'smallmouth'], lure: ['largemouth', 'smallmouth', 'bluegill', 'crappie', 'whitebass', 'rainbow'] };
+export const LOCAL = WHERE[PLACE], lives = k => { const p = Object.keys(WHERE).filter(p => WHERE[p].includes(k)); return p.length === 3 ? 'all three stretches' : p.map(q => PLACES[q].name).join(' and '); };
 export const KINDS = Object.keys(FISH);
 export const weigh = (kind, len) => FISH[kind].k * len ** 3;
 // big: how much of the size range is on offer. Unmarked spots hold smaller fish.
@@ -35,6 +43,25 @@ const LOOK = {
   striper: { top: [[0, .008], [.05, .034], [.13, .064], [.23, .092], [.37, .108], [.5, .1], [.64, .072], [.76, .043], [.86, .033]], bot: [[0, .014], [.05, .04], [.13, .068], [.23, .092], [.37, .106], [.5, .1], [.64, .072], [.76, .043], [.86, .033]],
     back: '#3d4c50', side: '#b4bbb2', low: '#dcdfd6', belly: '#f5f2e8', fin: '#8b958f', ray: '#4b5656', eye: '#d0b566', jaw: .098, jawY: .036, eyeAt: [.1, -.018, .0135],
     dorsal: [[.33, .015], [.36, .078], [.4, .09], [.45, .066], [.5, .026], [.525, .01]], soft: [[.56, .02], [.585, .085], [.63, .068], [.69, .04], [.725, .015]], anal: [[.61, .02], [.64, .082], [.68, .055], [.725, .022], [.735, .012]], tail: .125, fork: .062 },
+  // trout: one soft fin mid-back, the little adipose fin behind it, and fine scales. pel: where the belly fins sit
+  rainbow: { trout: 1, top: [[0, .012], [.05, .044], [.12, .07], [.22, .09], [.36, .1], [.5, .094], [.64, .072], [.76, .046], [.86, .042]], bot: [[0, .014], [.05, .042], [.12, .07], [.22, .093], [.36, .104], [.5, .098], [.64, .076], [.76, .048], [.86, .042]],
+    back: '#4d6646', side: '#b9b48c', low: '#e4d8c2', belly: '#f6f1e6', fin: '#a08e64', ray: '#57503a', eye: '#d9b45a', jaw: .118, jawY: .034, eyeAt: [.098, -.022, .0165], pel: .52,
+    soft: [[.415, .02], [.445, .088], [.48, .092], [.53, .062], [.565, .025]], anal: [[.655, .015], [.685, .068], [.72, .056], [.755, .02]], tail: .108, fork: .036 },
+  brown: { trout: 1, top: [[0, .012], [.05, .044], [.12, .072], [.22, .094], [.36, .107], [.5, .1], [.64, .077], [.76, .051], [.86, .047]], bot: [[0, .016], [.05, .046], [.12, .074], [.22, .097], [.36, .11], [.5, .103], [.64, .08], [.76, .052], [.86, .047]],
+    back: '#5b4525', side: '#c08d3a', low: '#e3bd68', belly: '#f5e7bd', fin: '#b58440', ray: '#5b3f1c', eye: '#c9943c', jaw: .138, jawY: .04, eyeAt: [.102, -.024, .0165], pel: .52,
+    soft: [[.415, .02], [.445, .085], [.48, .09], [.53, .065], [.565, .025]], anal: [[.655, .015], [.685, .072], [.72, .06], [.755, .02]], tail: .11, fork: .014 },
+  brook: { trout: 1, top: [[0, .013], [.05, .048], [.12, .078], [.22, .1], [.36, .114], [.5, .106], [.64, .08], [.76, .052], [.86, .048]], bot: [[0, .016], [.05, .048], [.12, .078], [.22, .102], [.36, .117], [.5, .11], [.64, .083], [.76, .053], [.86, .048]],
+    back: '#2f4a3d', side: '#5f7a5c', low: '#d97a3a', belly: '#f0a75c', fin: '#d5653a', ray: '#7a2f20', eye: '#d9a63f', jaw: .145, jawY: .041, eyeAt: [.104, -.026, .0175], pel: .52,
+    soft: [[.415, .02], [.445, .085], [.48, .088], [.53, .06], [.565, .025]], anal: [[.655, .015], [.685, .074], [.72, .06], [.755, .02]], tail: .112, fork: .008 },
+  whitebass: { top: [[0, .01], [.05, .042], [.13, .085], [.23, .128], [.36, .148], [.5, .134], [.64, .092], [.76, .052], [.86, .04]], bot: [[0, .016], [.05, .046], [.13, .08], [.23, .11], [.36, .126], [.5, .118], [.64, .086], [.76, .05], [.86, .04]],
+    back: '#4a5a64', side: '#c3c9c4', low: '#e2e4dc', belly: '#f7f5ec', fin: '#96a09c', ray: '#525e60', eye: '#e2c04e', jaw: .1, jawY: .036, eyeAt: [.108, -.022, .0175], cheek: 1.1, slim: .82,
+    dorsal: [[.32, .015], [.35, .076], [.39, .086], [.44, .064], [.49, .026], [.515, .01]], soft: [[.55, .02], [.575, .08], [.62, .066], [.68, .04], [.715, .015]], anal: [[.6, .02], [.63, .08], [.67, .055], [.715, .022], [.728, .012]], tail: .125, fork: .06 },
+  crappie: { top: [[0, .012], [.05, .036], [.13, .074], [.23, .13], [.38, .168], [.52, .158], [.66, .11], [.77, .064], [.86, .052]], bot: [[0, .02], [.05, .056], [.13, .1], [.23, .138], [.38, .162], [.52, .152], [.66, .108], [.77, .064], [.86, .052]],
+    back: '#4a5548', side: '#b9bfae', low: '#dcdcca', belly: '#f3f0e2', fin: '#8d937c', ray: '#3f463b', eye: '#d6b257', jaw: .118, jawY: .046, eyeAt: [.106, -.02, .0215], cheek: 1.15, slim: .62, deep: .18,
+    dorsal: [[.4, .012], [.43, .034], [.47, .05], [.5, .062], [.52, .07]], soft: [[.5, .06], [.54, .08], [.6, .084], [.66, .076], [.71, .03]], anal: [[.48, .02], [.53, .07], [.6, .088], [.67, .08], [.73, .03]], tail: .125, fork: .034, pel: .3 },
+  bluegill: { top: [[0, .012], [.05, .06], [.13, .12], [.23, .172], [.36, .192], [.5, .176], [.64, .116], [.76, .062], [.86, .054]], bot: [[0, .016], [.05, .056], [.13, .11], [.23, .16], [.36, .186], [.5, .17], [.64, .112], [.76, .062], [.86, .054]],
+    back: '#34493f', side: '#6f8a66', low: '#d9893c', belly: '#efb35c', fin: '#6d7a5a', ray: '#2f3b33', eye: '#b5532e', jaw: .066, jawY: .026, eyeAt: [.106, -.03, .0215], cheek: 1.4, slim: .52, deep: .2,
+    dorsal: [[.28, .012], [.31, .036], [.38, .043], [.45, .042], [.5, .042]], soft: [[.49, .042], [.54, .072], [.6, .082], [.66, .07], [.7, .02]], anal: [[.53, .018], [.57, .062], [.63, .076], [.68, .062], [.71, .015]], tail: .12, fork: .03, pel: .27 },
 };
 const cr = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const p = (n) => pts[clamp(n, 0, pts.length - 1)][1], a = pts[i - 1], b = pts[i], t = (x - a[0]) / (b[0] - a[0]), m0 = (p(i) - p(i - 2)) / 2, m1 = (p(i + 1) - p(i - 1)) / 2, t2 = t * t, t3 = t2 * t; return a[1] * (2 * t3 - 3 * t2 + 1) + m0 * (t3 - 2 * t2 + t) + b[1] * (3 * t2 - 2 * t3) + m1 * (t3 - t2); } return pts[pts.length - 1][1]; };
 const px = x => X0 + x * LEN, py = y => CY + y * LEN, upY = (k, x) => -cr(LOOK[k].top, x) * smooth(-.012, .03, x), loY = (k, x) => cr(LOOK[k].bot, x) * smooth(-.012, .03, x);
@@ -51,21 +78,31 @@ export function drawFish(kind, loose = false) {
     for (let i = 0; i <= n; i++) { const t = i / n, b = base(t), p = tip(t); line([b, [(b[0] + p[0]) / 2 + .003, (b[1] + p[1]) / 2], p], o.ray, spiny ? 3.4 : 2, .85); if (!spiny && i < n) for (const q of [.33, .66]) { const t2 = (i + q) / n, b2 = base(t2), p2 = tip(t2); line([[b2[0] + (p2[0] - b2[0]) * .4, b2[1] + (p2[1] - b2[1]) * .4], p2], o.ray, 1.1, .6); } }
   };
   const along = (list, sgn) => { const a = list[0][0], b = list[list.length - 1][0], edge = x => sgn < 0 ? upY(kind, x) + .006 : loY(kind, x) - .006; return [t => { const x = a + (b - a) * t; return [x, edge(x)]; }, t => { const x = a + (b - a) * t, h = cr(list, x); return [x + h * .42, edge(x) + sgn * h]; }]; };
-  fin(...along(o.soft, -1), 12, false); fin(...along(o.dorsal, -1), 9, true); fin(...along(o.anal, 1), 11, false);
+  fin(...along(o.soft, -1), 12, false); if (o.dorsal) fin(...along(o.dorsal, -1), 9, true); fin(...along(o.anal, 1), 11, false);
+  if (o.trout) { g.fillStyle = kind === 'rainbow' ? '#6d7a4c' : o.side; g.strokeStyle = '#38301f'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(px(.7), py(upY(kind, .7) + .006)); g.quadraticCurveTo(px(.722), py(upY(kind, .72) - .03), px(.752), py(upY(kind, .75) - .03)); g.quadraticCurveTo(px(.748), py(upY(kind, .74) - .008), px(.735), py(upY(kind, .735) + .006)); g.fill(); g.stroke(); }
   fin(t => [.855, (t * 2 - 1) * .042], t => { const s = t * 2 - 1; return [1 - (1 - abs(s) ** 1.6) * o.fork - .012 * abs(s) ** 8, s * o.tail]; }, 17, false, .9);
-  const pel = kind === 'striper' ? .3 : .285; fin(t => [pel + t * .035, loY(kind, pel + t * .035) - .008], t => [pel + .04 + t * .07, loY(kind, pel) + .074 - t * .055], 6, false);
+  const pel = o.pel || (kind === 'striper' ? .3 : .285); fin(t => [pel + t * .035, loY(kind, pel + t * .035) - .008], t => [pel + .04 + t * .07, loY(kind, pel) + .074 - t * .055], 6, false);
   // body
   const body = () => { g.beginPath(); for (let i = 0; i <= 120; i++) { const x = i / 120 * .87; g[i ? 'lineTo' : 'moveTo'](px(x), py(upY(kind, x))); } for (let i = 120; i >= 0; i--) { const x = i / 120 * .87; g.lineTo(px(x), py(loY(kind, x))); } g.closePath(); };
   g.save(); body(); g.clip();
-  const gr = g.createLinearGradient(0, py(-.135), 0, py(.135)); [[0, o.back], [.2, o.back], [.44, o.side], [.63, o.low], [.8, o.belly], [1, o.belly]].forEach(s => gr.addColorStop(...s)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 900; i++) { const x = r() * .87, y = (r() - .5) * .27; g.globalAlpha = .05 + r() * .06; g.fillStyle = r() < .5 ? o.back : o.belly; g.beginPath(); g.ellipse(px(x), py(y), 8 + r() * 26, 4 + r() * 8, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
+  const gr = g.createLinearGradient(0, py(-(o.deep || (o.trout ? .112 : .135))), 0, py(o.deep || (o.trout ? .112 : .135))); [[0, o.back], [.2, o.back], [.44, o.side], [.63, o.low], [.8, o.belly], [1, o.belly]].forEach(s => gr.addColorStop(...s)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 900; i++) { const x = r() * .87, y = (r() - .5) * 2 * (o.deep || .135); g.globalAlpha = .05 + r() * .06; g.fillStyle = r() < .5 ? o.back : o.belly; g.beginPath(); g.ellipse(px(x), py(y), 8 + r() * 26, 4 + r() * 8, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
   const at = (x, k) => { const a = upY(kind, x), b = loY(kind, x); return a + (b - a) * k; };                                   // k: 0 along the back, 1 along the belly
   if (kind === 'largemouth') for (let i = 0; i < 420; i++) { const x = .2 + r() * .67, k = .47 + (r() + r() - 1) * (.085 + .025 * sin(x * 95)); g.globalAlpha = .34; g.fillStyle = '#29301c'; g.beginPath(); g.ellipse(px(x), py(at(x, k)), 9 + r() * 15, 4 + r() * 7, 0, 0, 7); g.fill(); }
   if (kind === 'largemouth') for (let i = 0; i < 150; i++) { const x = .22 + r() * .55; g.globalAlpha = .25; g.fillStyle = '#39401f'; g.beginPath(); g.arc(px(x), py(at(x, .62 + r() * .15)), 2.5 + r() * 3, 0, 7); g.fill(); }
   if (kind === 'smallmouth') { for (let b = 0; b < 10; b++) { const x0 = .225 + b * .064; for (let i = 0; i < 60; i++) { const k = .16 + r() * .56, w = .013 * (1 - abs(k - .42) * 1.1); g.globalAlpha = .2; g.fillStyle = '#33250f'; g.beginPath(); g.ellipse(px(x0 + (r() * 2 - 1) * w + sin(k * 9 + b) * .003), py(at(x0, k)), 4 + r() * 8, 7 + r() * 9, 0, 0, 7); g.fill(); } } for (const [a, b] of [[.045, .085], [.02, .065], [-.012, .034]]) line([[.128, a * .5 - .012], [.16, a * .75], [.196, b * .8]], '#3a2912', 8, .5); }
   if (kind === 'striper') for (let s = 0; s < 8; s++) { const k = .17 + s * .083, pts = []; for (let i = 0; i <= 90; i++) { const x = .205 + i / 90 * (s > 5 ? .42 : .655); pts.push([x, at(x, k) + (r() - .5) * .0014]); } line(pts, '#2b3335', 7.5, .82); for (let i = 0; i < 6; i++) { const q = floor(r() * 84); line(pts.slice(q, q + 2), o.side, 9, .7); } }
+  const spot = (x, y, R, col, a = .85) => { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.ellipse(px(x), py(y), R * 1.1, R, 0, 0, 7); g.fill(); g.globalAlpha = 1; };
+  // scattered evenly, so spots never pile up
+  const strew = (n, x0, x1, k0, k1, gap, f) => { const p = []; for (let i = 0; i < n * 12 && p.length < n; i++) { const x = x0 + r() * (x1 - x0), y = at(x, k0 + r() * (k1 - k0)); if (p.some(q => hypot(q[0] - x, q[1] - y) < gap)) continue; p.push([x, y]); f(x, y, p.length); } };
+  if (kind === 'rainbow') { const band = [[.44, 34, .22], [.45, 22, .34], [.455, 11, .4]]; for (const [k, w, a] of band) { const p = []; for (let i = 0; i <= 50; i++) { const x = .1 + i / 50 * .74; p.push([x, at(x, k + .012 * sin(x * 13))]); } line(p, '#cf5470', w * 1.5, a); } spot(.158, .012, 34, '#d2566e', .5); strew(190, .13, .86, .05, .5, .017, (x, y) => spot(x, y, 4 + r() * 2.6, '#23281f')); }
+  if (kind === 'brown') { strew(78, .13, .85, .06, .62, .034, (x, y, i) => { const red = i % 4 === 0 && x > .24; spot(x, y, 13.5, '#f0d594', .75); spot(x, y, red ? 7 : 8, red ? '#c23a26' : '#33200f', .95); }); }
+  if (kind === 'brook') { strew(120, .16, .86, .03, .3, .022, (x, y) => { const a = (r() - .5) * .9; line([[x - .013, y + a * .006], [x - .003, y - .004], [x + .006, y + .003], [x + .015, y - a * .005]], '#c9cf8a', 5.5, .85); }); strew(46, .2, .84, .34, .62, .036, (x, y, i) => { if (i % 3) spot(x, y, 7, '#dfcf7c', .9); else { spot(x, y, 12, '#7fa3c4', .9); spot(x, y, 6, '#d23b2a', 1); } }); }
+  if (kind === 'whitebass') for (let s = 0; s < 7; s++) { const k = .16 + s * .088, pts = []; for (let i = 0; i <= 90; i++) { const x = .22 + i / 90 * (s > 4 ? .4 : .64); pts.push([x, at(x, k) + (r() - .5) * .0014]); } line(pts, '#38444a', 5, .7); for (let i = 0; i < 9; i++) { const q = floor(r() * 84); line(pts.slice(q, q + 2), o.side, 7, .8); } }
+  if (kind === 'crappie') strew(210, .17, .86, .06, .82, .02, (x, y) => { for (let j = 0; j < 3; j++) spot(x + (r() - .5) * .014, y + (r() - .5) * .014, 4 + r() * 5, '#2c342c', .68); });
+  if (kind === 'bluegill') { for (let b = 0; b < 7; b++) { const x0 = .27 + b * .078; for (let i = 0; i < 60; i++) { const k = .08 + r() * .58; g.globalAlpha = .13; g.fillStyle = '#1f3028'; g.beginPath(); g.ellipse(px(x0 + (r() - .5) * .024), py(at(x0, k)), 6 + r() * 9, 9 + r() * 9, 0, 0, 7); g.fill(); } } g.globalAlpha = 1; for (let i = 0; i < 3; i++) line([[.03 + i * .01, .03 + i * .022], [.09, .036 + i * .024], [.15, .018 + i * .028]], '#4f8fb4', 9, .55); }
   // scales, then the engraver's hatching along back and belly
-  for (let row = 0, y = -.14; y < .14; y += .0088, row++) for (let x = .205 + (row % 2) * .0058; x < .86; x += .0116) { const up = upY(kind, x), lo = loY(kind, x); if (y < up || y > lo) continue; g.globalAlpha = .3; g.strokeStyle = y < .02 ? '#1f2114' : '#6b6248'; g.lineWidth = 1.2; g.beginPath(); g.arc(px(x), py(y), 7.4, -1.25, 1.25); g.stroke(); if (y > -.07 && y < .06) { g.globalAlpha = .16; g.strokeStyle = '#fffbe8'; g.beginPath(); g.arc(px(x) - 2, py(y), 6, -1.1, .3); g.stroke(); } }
+  for (let row = 0, y = -.14 - (o.deep ? .066 : 0); y < .14 + (o.deep ? .066 : 0) && !o.trout; y += .0088, row++) for (let x = .205 + (row % 2) * .0058; x < .86; x += .0116) { const up = upY(kind, x), lo = loY(kind, x); if (y < up || y > lo) continue; g.globalAlpha = .3; g.strokeStyle = y < .02 ? '#1f2114' : '#6b6248'; g.lineWidth = 1.2; g.beginPath(); g.arc(px(x), py(y), 7.4, -1.25, 1.25); g.stroke(); if (y > -.07 && y < .06) { g.globalAlpha = .16; g.strokeStyle = '#fffbe8'; g.beginPath(); g.arc(px(x) - 2, py(y), 6, -1.1, .3); g.stroke(); } }
   for (let i = 0; i < 330; i++) { const x = .02 + i / 330 * .85, a = upY(kind, x), b = loY(kind, x), h = b - a; line([[x, a], [x + .008, a + h * (.1 + r() * .06)]], '#201d12', 1.3, .5); line([[x, b], [x + .009, b - h * (.09 + r() * .08)]], '#4e452f', 1.2, .5); }
   // lateral line
   { const p = []; for (let i = 0; i <= 60; i++) { const x = .2 + i / 60 * .66; p.push([x, at(x, .345 + .13 * smooth(.25, .8, x))]); } line(p, '#2b2818', 2, .55); }
@@ -74,9 +111,10 @@ export function drawFish(kind, loose = false) {
   for (let i = 0; i < 5; i++) line([[.165 + i * .003, -.05], [.186 + i * .004, -.01], [.178 + i * .004, .045]], '#2d2a1a', 1.2, .35);
   g.restore();
   // gill cover, cheek, jaw
-  { const p = []; for (let i = 0; i <= 24; i++) { const a = -1.25 + i / 24 * 2.6; p.push([.15 + cos(a) * .062, .006 + sin(a) * .086]); } line(p, '#2a2416', 4.2, .9); line(p.map(([x, y]) => [x - .007, y]), '#fff6dc', 2, .3); const q = []; for (let i = 0; i <= 18; i++) { const a = -1 + i / 18 * 2.3; q.push([.122 + cos(a) * .044, .016 + sin(a) * .058]); } line(q, '#3a321f', 2.6, .6); if (kind !== 'striper') { g.globalAlpha = .75; g.fillStyle = '#23230f'; g.beginPath(); g.ellipse(px(.207), py(-.012), 9, 13, 0, 0, 7); g.fill(); g.globalAlpha = 1; } }
+  { const p = []; for (let i = 0; i <= 24; i++) { const a = -1.25 + i / 24 * 2.6; p.push([.15 + cos(a) * .062, .006 + sin(a) * .086 * (o.cheek || (o.trout ? .82 : 1))]); } line(p, '#2a2416', 4.2, .9); line(p.map(([x, y]) => [x - .007, y]), '#fff6dc', 2, .3); const q = []; for (let i = 0; i <= 18; i++) { const a = -1 + i / 18 * 2.3; q.push([.122 + cos(a) * .044, .016 + sin(a) * .058 * (o.trout ? .85 : 1)]); } line(q, '#3a321f', 2.6, .6); if (kind === 'bluegill') { g.fillStyle = '#17202a'; g.beginPath(); g.ellipse(px(.222), py(-.012), 20, 17, 0, 0, 7); g.fill(); } else if (!o.trout && !/striper|whitebass/.test(kind)) { g.globalAlpha = .75; g.fillStyle = '#23230f'; g.beginPath(); g.ellipse(px(.207), py(-.012), 9, 13, 0, 0, 7); g.fill(); g.globalAlpha = 1; } }
   { const e = o.jaw, y = o.jawY; g.fillStyle = o.side; g.globalAlpha = .95; g.beginPath(); g.moveTo(px(.002), py(.0)); g.quadraticCurveTo(px(e * .6), py(y * .25), px(e), py(y - .012)); g.quadraticCurveTo(px(e + .008), py(y + .004), px(e - .006), py(y + .009)); g.quadraticCurveTo(px(e * .5), py(y * .75), px(.0), py(.01)); g.closePath(); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#2a2416'; g.lineWidth = 2.8; g.stroke(); line([[.0, .011], [e * .5, y * .78], [e - .006, y + .009]], '#1c1810', 4.6); }
   { const [x, y, s] = o.eyeAt, R = s * LEN; const disc = (k, col) => { g.fillStyle = col; g.beginPath(); g.arc(px(x), py(y), R * k, 0, 7); g.fill(); }; disc(1.16, '#2a2416'); disc(1, o.eye); disc(.6, '#12100b'); g.strokeStyle = '#f7dfa0'; g.globalAlpha = .6; g.lineWidth = 2; g.beginPath(); g.arc(px(x), py(y), R * .78, 2.4, 5); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#fffdf2'; g.beginPath(); g.arc(px(x) - R * .25, py(y) - R * .3, R * .17, 0, 7); g.fill(); line([[.04, -.028], [.046, -.029]], '#1c1810', 5); }
+  if (kind === 'brook') for (const [x, a, b] of [[.66, [.664, .012], [.712, .064]], [pel, [pel + .002, .004], [pel + .04, .07]]]) line([[a[0], loY(kind, x) + a[1]], [b[0], loY(kind, x) + b[1]]], '#fff8ea', 8, .95);       // white leading edges
   const side = () => fin(t => [.218 + t * .006, .022 + t * .03], t => [.325 - abs(t - .4) * .05, .012 + t * .078], 10, false, .92); if (loose) { g.save(); g.translate(...PEC); side(); g.restore(); } else side();
   body(); g.strokeStyle = '#2f281a'; g.lineWidth = 3.6; g.stroke();
   // wet light along the shoulder
@@ -106,7 +144,7 @@ const FRAG = GLSL + `uniform sampler2D tMap;uniform float uFin,uPh,uShine;varyin
       float h=dot(N,normalize(E+vec3(0.,1.05,0.)))+(ns(vUv*vec2(150.,60.))-.5)*.05;c+=uSunCol*(smoothstep(.972,.976,h)*.34+smoothstep(.93,.934,h)*.09)*uShine;      // a wet shine, broken by the scales
       vec2 g=vUv*vec2(120.,54.);float k=h2(floor(g)),tw=sin(uPh*.6+k*40.);c+=uSunCol*step(.90,k)*step(.55,tw)*step(length(fract(g)-.5),.32)*smoothstep(.55,.85,h)*.42*uShine;}
     gl_FragColor=vec4(fogged(c,vW),1.);}`;
-const wide = (k, x) => (loY(k, x) - upY(k, x)) / 2 * .62 * (1 - smooth(.55, .87, x) * .72) * (1 + .13 * Math.exp(-(((x - .165) / .05) ** 2)));
+const wide = (k, x) => (loY(k, x) - upY(k, x)) / 2 * .62 * (LOOK[k].slim || 1) * (1 - smooth(.55, .87, x) * .72) * (1 + .13 * Math.exp(-(((x - .165) / .05) ** 2)));
 const mouthAt = (o, x) => { const e = o.jaw - .006; return x < e * .55 ? .011 + (o.jawY * .78 - .011) * x / (e * .55) : o.jawY * .78 + (o.jawY + .009 - o.jawY * .78) * (x - e * .55) / (e * .45); };
 function shape(k) {
   const o = LOOK[k], e = o.jaw - .006, p = [], n = [], uv = [], ax = [], ix = [], A = 84, B1 = 14, B2 = 10;
@@ -136,4 +174,4 @@ export function buildFish() {
   root.swim = (dt, { beat = 1.5, amp = .05, curl = 0, gape = 0, gill = 0 }) => { own.uPh.value += dt * beat * PI * 2; const k = 1 - Math.exp(-dt * 9); for (const [u, v] of [['uAmp', amp], ['uCurl', curl], ['uGape', gape], ['uGill', gill]]) own[u].value += (v - own[u].value) * k; };
   root.set({ kind: 'largemouth', len: 15 }); root.visible = false; return root;
 }
-export const warmFish = () => { for (const k of KINDS) shapes[k] ||= shape(k); };
+export const warmFish = () => { for (const k of LOCAL) shapes[k] ||= shape(k); };

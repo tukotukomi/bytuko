@@ -58,7 +58,7 @@ window.APPS = [
     accent: "#dba63c",
     facts: ["Free", "Browser + phone", "Fishing + birds"],
     about: [
-      "Paddle a canoe down the Broad River in South Carolina, find where the fish are holding, and cast for smallmouth, largemouth and striped bass.",
+      "Paddle a canoe on three stretches of the Broad River, from trout water in Hickory Nut Gorge and Lake Lure in the North Carolina mountains to the warm shoals of South Carolina. Catch nine kinds of fish and photograph 21 birds.",
       "Pick from a tackle box of hand-drawn lures and live bait that grows as you land fish. When the fishing is slow, take out the camera and photograph the river's birds."
     ]
   },

@@ -4,31 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Broad Lines</title>
-<meta name="claude:search" content="Broad Lines, a bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Carry a tackle box that grows from 24 hand-drawn lures to 40, with five baits, as you land fish. Take out a camera with zoom, aperture and shutter speed to photograph thirteen Carolina river birds, each picture rated. Drawn with flat colour and ink outlines in the palette of a coastal watercolour, with a fish journal of engraved plates.">
+<meta name="claude:search" content="Broad Lines, a river fishing game. Paddle a canoe on three stretches of the Broad River, from trout water under the granite cliffs of Hickory Nut Gorge and wide Lake Lure in North Carolina down to the shoals of South Carolina, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in bass, stripers, trout, crappie, bluegill and more: nine fish in all. Carry a tackle box that grows from 24 hand-drawn lures to 40, with five baits, as you land fish. Take out a camera with zoom, aperture and shutter speed to photograph 21 Carolina birds, each picture rated. Drawn with flat colour and ink outlines in the palette of a coastal watercolour, with a fish journal of engraved plates.">
 <meta name="description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta name="theme-color" content="#53574a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Broad Lines">
-<link rel="icon" href="icon-192.png?v=11" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=11">
-<link rel="manifest" href="manifest.webmanifest?v=11">
+<link rel="icon" href="icon-192.png?v=12" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=12">
+<link rel="manifest" href="manifest.webmanifest?v=12">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Broad Lines">
 <meta property="og:description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta property="og:url" content="https://bytuko.fun/broadlines/">
-<meta property="og:image" content="https://bytuko.fun/broadlines/share.jpg?v=11">
+<meta property="og:image" content="https://bytuko.fun/broadlines/share.jpg?v=12">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "./river.js": "./river.js?v=11", "./water.js": "./water.js?v=11", "./scenery.js": "./scenery.js?v=11", "./fish.js": "./fish.js?v=11", "./chart.js": "./chart.js?v=11", "./audio.js": "./audio.js?v=11", "./ink.js": "./ink.js?v=11", "./feel.js": "./feel.js?v=11", "./birds.js": "./birds.js?v=11", "./camera.js": "./camera.js?v=11", "./tackle.js": "./tackle.js?v=11", "./tuko-account.js": "./tuko-account.js?v=11"
+  "./river.js": "./river.js?v=12", "./water.js": "./water.js?v=12", "./scenery.js": "./scenery.js?v=12", "./fish.js": "./fish.js?v=12", "./chart.js": "./chart.js?v=12", "./audio.js": "./audio.js?v=12", "./ink.js": "./ink.js?v=12", "./feel.js": "./feel.js?v=12", "./birds.js": "./birds.js?v=12", "./camera.js": "./camera.js?v=12", "./tackle.js": "./tackle.js?v=12", "./tuko-account.js": "./tuko-account.js?v=12"
 } }
 </script>
 </head>
@@ -66,7 +66,7 @@
 </section>
 
 <section id="title">
-  <div class="mat"><div class="sheet"><h1>Broad Lines</h1><p>The Broad River, South Carolina</p><button id="go" class="btn">Go fishing</button><button id="tSign" class="gBtn" hidden><svg class="gLogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></button><p id="tWho" hidden></p><img src="fun-by-tuko.svg" alt="fun by tuko" width="180" height="100"></div></div>
+  <div class="mat"><div class="sheet"><h1>Broad Lines</h1><p id="tPlace">The Broad River</p><button id="go" class="btn">Go fishing</button><button id="tGo" class="btn quiet">Choose where to fish</button><button id="tSign" class="gBtn" hidden><svg class="gLogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></button><p id="tWho" hidden></p><img src="fun-by-tuko.svg" alt="fun by tuko" width="180" height="100"></div></div>
 </section>
 
 <section id="catch" class="over" hidden><div class="mat"><div class="sheet">
@@ -80,9 +80,14 @@
 </div></div></section>
 
 <section id="map" class="over" hidden><div class="mat"><div class="sheet">
-  <header><h2>Where the fish are holding</h2><button class="shut btn quiet">Close</button></header>
+  <header><h2>Where the fish are holding</h2><button id="mGo" class="shut2 btn quiet">Change waters</button><button class="shut btn quiet">Close</button></header>
   <div id="chart"><canvas></canvas><div id="pins"></div></div>
   <div id="spots"></div>
+</div></div></section>
+
+<section id="where" class="over" hidden><div class="mat"><div class="sheet">
+  <header><h2>Where would you like to fish?</h2><button class="shut btn quiet">Close</button></header>
+  <div id="places"></div>
 </div></div></section>
 
 <section id="box" class="over" hidden><div class="mat"><div class="sheet">
@@ -135,6 +140,6 @@
 
 <div id="fade"></div>
 <div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
-<script type="module" src="game.js?v=11"></script>
+<script type="module" src="game.js?v=12"></script>
 </body>
 </html>

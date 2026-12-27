@@ -42,6 +42,14 @@ export const audio = {
     if (what === 'honk') rep(3, .42, a => { n(330, 470, a, .13, 1.1, 'sawtooth'); n(560, 480, a + .14, .16, 1, 'sawtooth'); });
     if (what === 'whine') rep(2, .6, a => n(900, 1900, a, .42, .9));
     if (what === 'croak') rep(2, .38, a => n(150, 95, a, .26, 1.3, 'sawtooth'));
+    if (what === 'kak') rep(9, .15, (a, i) => { n(1750, 1500, a, .1, .8 + i * .03, 'sawtooth'); n(2900, 2500, a, .08, .35, 'square'); });
+    if (what === 'kronk') rep(2 + (rnd() * 2 | 0), .46, a => { n(330, 250, a, .26, 1.1, 'sawtooth'); n(660, 540, a + .01, .2, .5, 'square'); });
+    if (what === 'slur') { rep(3, .24, a => n(4700, 3100, a, .2, 1.2)); rep(6, .09, (a, i) => n(3300 + (i * 7 % 4) * 450, 4300 - (i * 5 % 3) * 600, .78 + a, .06, .8)); }       // three slurred notes, then a jumble
+    if (what === 'burry') rep(5, .4, (a, i) => { const f = [2300, 2700, 2100, 2600, 2200][i]; rep(7, .035, (b, j) => n(f * (j % 2 ? 1.12 : .95), f * (j % 2 ? .98 : 1.1), a + b, .034, .95, 'triangle')); });
+    if (what === 'zeezee') { rep(4, .15, a => n(5000, 5050, a, .1, .95)); n(3900, 3850, .64, .15, 1); n(5200, 5250, .82, .22, 1); }
+    if (what === 'wail') { n(560, 830, 0, .42, 1.5); n(830, 840, .36, .8, 1.6); n(840, 590, 1.1, .55, 1.4); }
+    if (what === 'purr') rep(14, .05, (a, i) => n(230 + i * 6, 170 + i * 5, a, .045, 1.5 * (1 - i * .04), 'triangle'));
+    if (what === 'seee') rep(2, .62, a => rep(8, .055, (b, i) => n(6900 - i * 25, 6700, a + b, .054, .62)));
     if (what === 'laugh') rep(9, .13, a => n(1500, 1150, a, .08, 1.1, 'triangle'));
     if (what === 'drum') rep(17, .062, (a, i) => n(420, 180, a, .035, 2 * (1 - i * .035), 'square')); },
   do(what, k = 1) { if (!ac || ac.state !== 'running') return; const t = ac.currentTime;
