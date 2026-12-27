@@ -33,6 +33,7 @@ if (!Array.isArray(save.w)) { save.w = [{ level: save.level || 1, dust: save.dus
 WORLDS.forEach((_, i) => { save.w[i] = { level: 1, dust: [0, 0, 0], best: 0, runs: 0, ...save.w[i] }; });
 save.w.forEach((w, i) => { if (w.best >= FAR) save.open = max(save.open | 0, i + 2); });        // a galaxy added since you got this far is open
 save.open = clamp(save.open | 0, 1, WORLDS.length); save.at = clamp(save.at | 0, 0, save.open - 1);
+const head_ = new THREE.Vector3();
 let party = null;                 // racing with friends (see party.js); party.race while one is on
 let at = save.at;                 // the galaxy on screen; you can look at one you haven't reached yet
 const me = () => save.w[at], levels = () => WORLDS[at].levels, lv = () => levels()[(party?.race?.l ?? me().level) - 1], locked = () => at >= save.open;
@@ -369,7 +370,7 @@ function surf(dt) {
   if (G.hold > 0) { G.hold -= dt; const n = max(0, ceil(G.hold / 0.9)); if (n < G.count) { G.count = n; pop(n ? String(n) : t('raceGo')); music.sfx('wind', n ? 3 - n : 4); } return; }
   const nearEnd = clamp((P.d - (M.LEN - 75)) / 25, 0, 1);
   if (nearEnd > 0) { if (!G.flick) { G.flick = true; G.armed = null; const e = $('flick'); $('flickT').textContent = t(TOUCH ? 'flick' : 'flickKey'); e.classList.add('show'); music.sfx('ready'); ribbonOff(); } if (G.armed === null) dt *= lerp(1, 0.36, nearEnd); } else G.flick = false;
-  const s = P.stun > 0 ? 0 : steer * (1 - nearEnd), top = (17 + 8 * P.d / M.LEN) * (party.race ? party.tow(P.d) : 1);
+  const s = P.stun > 0 ? 0 : steer * (1 - nearEnd), top = 17 + 8 * P.d / M.LEN;
   P.stun = max(0, P.stun - dt); P.safe = max(0, P.safe - dt); P.boost *= exp(-dt * 0.7);
   if (nearEnd && G.armed !== null) {                                   // the run-up: faster and faster, all the way to the lip
     const w = power(); P.v = max(P.v, min(45 + 55 * w, P.v + (14 + 80 * w) * dt));
@@ -838,6 +839,7 @@ function draw(dt) {
   sky.position.copy(camera.position); sky.far.forEach((m, i) => { m.rotation.y = sin(T * 0.1 + i) * 0.25; }); sky.children[0].rotation.y = P.d * 0.0002;
   if (sky.whale) { const a = T * 0.02 + 0.55; sky.whale.position.set(cos(a) * 330 - 390, 118 + sin(T * 0.5) * 9, -600); sky.whale.rotation.set(0, 0.25 + sin(T * 0.25) * 0.1, sin(T * 0.5 + 0.8) * 0.06); }
   // energy bar
+  if (G.flick && G.mode === 'surf') { const h = head_.copy(ollie.root.position); h.y += 2.3; h.project(camera); $('flick').style.top = max(0, (1 - h.y) / 2 * innerHeight).toFixed(1) + 'px'; }      // the warp prompt sits just above his head
   shown += (energy - shown) * ease(8, dt); $('fill').style.clipPath = `inset(0 ${(100 - clamp(shown / GOAL, 0, 1) * 100).toFixed(1)}% 0 0 round 16px)`; $('bar').classList.toggle('full', energy >= GOAL);
   $('tick1').classList.toggle('on', energy >= NEED[1]); $('tick2').classList.toggle('on', energy >= NEED[2]);
   const st = energy < NEED[1] ? 0 : energy < NEED[2] ? 1 : energy < GOAL ? 2 : 3; if (st !== stage) { stage = st; } music.level(G.mode === 'title' || G.mode === 'card' ? 0 : stage); music.wind(G.mode === 'surf' && !G.paused ? P.v / 30 : 0, abs(P.lean), clamp(1 - gap / 26, 0, 1) * (G.mode === 'surf' ? 1 : 0));

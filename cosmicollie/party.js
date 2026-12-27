@@ -72,8 +72,6 @@ export function makeParty(game) {
   party.finish = ly => { if (!race || race.mine) return; race.mine = true; home = performance.now(); race.ends[me] = { ly }; net.send({ t: 'end', ly }); board(); setTimeout(board, WAIT * 1000 + 200); };
   party.toRoom = () => { if (race && !race.mine) net?.send({ t: 'end', out: 1 }); race = null; document.body.classList.remove('racing'); for (const o of others.values()) { o.s = null; if (o.he) o.he.root.visible = o.tag.visible = false; } if (net) { hi(); set(); } show(); };
   party.start = i => ({ u: (race.who.slice().sort().indexOf(me) - (race.who.length - 1) / 2) * 2.6 });
-  // those behind get a gentle push, so everyone reaches the lip at about the same time
-  party.tow = d => { let first = d; for (const o of others.values()) if (o.s?.k === 1 && o.ph === 'race') first = max(first, o.s.d[1] / 100); return 1 + clamp((first - d - 6) / 300, 0, 0.12); };
 
   // ---------- telling the others where he is ----------
   party.tell = (dt, p, he, pose, energy) => {

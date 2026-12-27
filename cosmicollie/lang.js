@@ -10,7 +10,7 @@ const T = {
     'trick-ollie-full': 'Full ollie!', 'trick-ollie-hint': 'Double tap to ollie. Hold the second tap to go higher!', 'trick-ollie-keys': 'Space to ollie. Hold it to go higher!', 'q_trick-ollie': 'Do {n} ollies',
     galaxy2: 'Coral Nebula', galaxyN: 'Galaxy {n}', prevG: 'Previous galaxy', nextG: 'Next galaxy', locked: 'Locked', unlock: 'Warp here from {n} to unlock', galaxies: 'Galaxies', onward: 'Surf {n}', openedP: '{n} is open. Ready to dive in?', jelly: 'Bounce on the jellies and ride the currents!', got1_2: 'Puffer planets ready!', got2_2: 'Turtle planets ready!', up2_2: 'Next: longer slope, puffer planets', up3_2: 'Next: longer slope, more energy', up4_2: 'Next: longer slope, turtle planets', up5_2: 'Next: longest slope, more planets',
     lang: 'English', go: 'Surf', again: 'Surf again', galaxy: 'Milky Shallows', best: 'Best', ly: 'ly',
-    steer: 'Slide your thumb to steer', keys: 'Arrow keys or A and D to steer', flick: 'Flick up to warp!', flickKey: 'Press space to warp!',
+    steer: 'Slide your thumb to steer', keys: 'Arrow keys or A and D to steer', flick: 'Swipe up to warp!', flickKey: 'Press space to warp!',
     quests: 'Daily Quests', power: 'Next Power-Up', ready: 'Ready', magnet: 'Star magnet', shield: 'Bump shield', glow: 'Head start',
     paused: 'Paused', resume: 'Keep surfing', quit: 'End run', sound: 'Sound', close: 'Almost There!', arrived: 'Galaxy Reached!',
     closeP: 'Fill the energy bar to reach the next galaxy.', arrivedP: 'You made the jump. The next galaxy is still being made!',
