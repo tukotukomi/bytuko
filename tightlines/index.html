@@ -4,31 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tight Lines</title>
-<meta name="claude:search" content="Tight Lines, a bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Take out a camera with zoom, aperture and exposure to photograph twelve Carolina river birds, each picture rated. Drawn with flat colour and ink outlines in the palette of a coastal watercolour, with a fish journal of engraved plates.">
+<meta name="claude:search" content="Tight Lines, a bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Take out a camera with zoom, aperture and shutter speed to photograph twelve Carolina river birds, each picture rated. Drawn with flat colour and ink outlines in the palette of a coastal watercolour, with a fish journal of engraved plates.">
 <meta name="description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta name="theme-color" content="#53574a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tight Lines">
-<link rel="icon" href="icon-192.png?v=7" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=7">
-<link rel="manifest" href="manifest.webmanifest?v=7">
+<link rel="icon" href="icon-192.png?v=8" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=8">
+<link rel="manifest" href="manifest.webmanifest?v=8">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tight Lines">
 <meta property="og:description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta property="og:url" content="https://bytuko.fun/tightlines/">
-<meta property="og:image" content="https://bytuko.fun/tightlines/share.jpg?v=7">
+<meta property="og:image" content="https://bytuko.fun/tightlines/share.jpg?v=8">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "./river.js": "./river.js?v=7", "./water.js": "./water.js?v=7", "./scenery.js": "./scenery.js?v=7", "./fish.js": "./fish.js?v=7", "./chart.js": "./chart.js?v=7", "./audio.js": "./audio.js?v=7", "./ink.js": "./ink.js?v=7", "./feel.js": "./feel.js?v=7", "./birds.js": "./birds.js?v=7", "./camera.js": "./camera.js?v=7"
+  "./river.js": "./river.js?v=8", "./water.js": "./water.js?v=8", "./scenery.js": "./scenery.js?v=8", "./fish.js": "./fish.js?v=8", "./chart.js": "./chart.js?v=8", "./audio.js": "./audio.js?v=8", "./ink.js": "./ink.js?v=8", "./feel.js": "./feel.js?v=8", "./birds.js": "./birds.js?v=8", "./camera.js": "./camera.js?v=8"
 } }
 </script>
 </head>
@@ -52,11 +52,11 @@
 
 <section id="viewer" aria-label="Camera">
   <div id="vf"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><u class="v1"></u><u class="v2"></u><u class="h1"></u><u class="h2"></u><b id="af"></b><svg id="caller" viewBox="0 0 40 40" aria-hidden="true"><path d="M10 6l20 14-20 14z"/></svg><div id="blink"></div>
-    <div id="lcd"><span id="vShut"></span><span id="vMm"></span><div id="meter"><s></s><s></s><s></s><s></s><s></s><em id="needleEv"></em></div></div></div>
+    <div id="lcd"><span id="vMm"></span><div id="meter"><s></s><s></s><s></s><s></s><s></s><em id="needleEv"></em></div><span id="vLight"></span></div></div>
   <button id="bAway" class="paper">Put camera away</button><button id="film" class="paper" aria-label="Film"></button>
   <div id="zoom"><button id="zIn" class="paper" aria-label="Zoom in">+</button><div id="zTrack"><i id="zKnob"></i></div><button id="zOut" class="paper" aria-label="Zoom out">−</button></div>
   <button id="bSnap" aria-label="Take the picture"><i></i></button>
-  <div id="dials"><div class="paper"><button id="stopD" aria-label="Lower f-number">−</button><p>Aperture<b id="vStop"></b></p><button id="stopU" aria-label="Higher f-number">+</button></div><div class="paper"><button id="evD" aria-label="Darker">−</button><p>Exposure<b id="vEv"></b></p><button id="evU" aria-label="Brighter">+</button></div></div>
+  <div id="dials"><div class="paper"><button id="stopD" aria-label="Lower f-number">−</button><p>Aperture<b id="vStop"></b></p><button id="stopU" aria-label="Higher f-number">+</button></div><div class="paper"><button id="shutD" aria-label="Slower shutter speed">−</button><p>Shutter<b id="vShut"></b></p><button id="shutU" aria-label="Faster shutter speed">+</button></div></div>
 </section>
 
 <section id="fight" hidden aria-label="Reeling">
@@ -105,8 +105,9 @@
   <h3>How to photograph birds</h3><ul>
     <li>Tap the camera to look around from the canoe. Drag to look, tap a bird to center it, and pinch or use the slider to zoom. The brackets turn gold when a bird is in focus.</li>
     <li>Pictures score higher when nothing blocks the bird, it fills a good part of the frame, and it's centered or on one of the thin lines. Catching it singing, fishing or flying adds more.</li>
-    <li>Aperture: a low f-number blurs the background and gives a faster shutter for birds on the move. A high one keeps more in focus, but moving birds can smear.</li>
-    <li>Exposure: turn it down for white birds like egrets, and up for dark ones.</li>
+    <li>Aperture: a low f-number lets in more light and blurs the background. A high one lets in less light and keeps more in focus.</li>
+    <li>Shutter speed: a fast one like 1/2000 freezes a bird in flight but lets in less light. A slow one like 1/60 lets in more, but moving birds smear and a zoomed-in camera shakes.</li>
+    <li>Balance the two: when you change one, change the other to bring the light meter back to the middle. White birds often need one step faster, and dark ones one step slower.</li>
     <li>When a bird calls out of view, an arrow shows which side it's on. Different birds come out at different hours and places.</li></ul>
 </div></div></section>
 
@@ -114,6 +115,6 @@
 
 <div id="fade"></div>
 <div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
-<script type="module" src="game.js?v=7"></script>
+<script type="module" src="game.js?v=8"></script>
 </body>
 </html>
