@@ -10,6 +10,7 @@ import { audio } from './audio.js';
 import { feel } from './feel.js';
 import { BIRDS, KINDS as WINGED, Flock, buildPerches, warmBirds, setLens, outline } from './birds.js';
 import { BY, TRAYS, PACKS, EARN, STOCK, GOOD, SPOT, room, owned, called, match, verdict, drawLure, picture, drawBox } from './tackle.js';
+import { createAccount } from './tuko-account.js';
 import { lens, STOPS, SHUTS, FILMS, WIDE, LONG, fovOf, meter, balance, frame, measure, judge } from './camera.js';
 
 const $ = id => document.getElementById(id), { sin, cos, tan, abs, min, max, PI, floor, round, random, atan, atan2, hypot, exp, sign } = Math;
@@ -33,7 +34,7 @@ const TOP_SPEED = 6.6;
 const SMALL = .5;                                                // unmarked spots hold fish from the smaller half of the range
 
 // ---------- saved progress ----------
-const save = { day: 1, hour: DAWN, best: {}, count: {}, log: [], today: [], pace: 'easy', music: true, sound: true, feel: true, birds: {}, shots: 0, seen: {}, box: {} };
+const START = { day: 1, hour: DAWN, best: {}, count: {}, log: [], today: [], pace: 'easy', music: true, sound: true, feel: true, birds: {}, shots: 0, seen: {}, box: {} }, save = structuredClone(START);
 try { Object.assign(save, JSON.parse(localStorage.getItem('tl-save'))); } catch { /* first visit */ }
 if (!PACE[save.pace]) save.pace = 'easy';
 // The tackle box. tied: what's on the line. packs: upgrades added. left: bait still in the bucket. taken: what each one has caught.
@@ -42,8 +43,9 @@ const restock = () => { for (const l of owned(box.packs)) if (l.tray === 'bait')
 for (const l of owned(box.packs)) if (l.tray === 'bait') box.left[l.id] ??= room(l.id, box.packs); if (!owned(box.packs).some(l => l.id === box.tied)) box.tied = 'worm';
 const rig = () => BY[box.tied], afloat = () => rig().run === 'float', landedAll = () => Object.values(save.count).reduce((a, b) => a + b, 0), gifts = () => EARN.filter(n => landedAll() >= n).length - box.packs.length;
 let album = {}; try { album = JSON.parse(localStorage.getItem('tl-photos')) || {}; } catch { /* no album yet */ }
-const keep = () => { try { localStorage.setItem('tl-photos', JSON.stringify(album)); } catch { /* full: the picture stays until the page closes */ } };
-const store = () => { try { localStorage.setItem('tl-save', JSON.stringify(save)); } catch { /* private window */ } };
+let onStore = null;                                               // signed in, the account gets a copy too
+const keep = () => { try { localStorage.setItem('tl-photos', JSON.stringify(album)); } catch { /* full: the picture stays until the page closes */ } onStore?.(); };
+const store = () => { try { localStorage.setItem('tl-save', JSON.stringify(save)); } catch { /* private window */ } onStore?.(); };
 const pace = () => PACE[save.pace];
 audio.on.music = save.music; audio.on.sound = save.sound; feel.on = save.feel;
 
@@ -175,7 +177,7 @@ function landed() {
 }
 
 // ---------- sheets ----------
-function show(id) { if (sheet) $(sheet).hidden = true; sheet = id; if (id) $(id).hidden = false; if (id === 'map') mapSheet(); if (id === 'book') bookSheet(); if (id === 'opts') optSheet(); if (id === 'box') boxSheet('whole'); picked = null; }
+function show(id) { if (!id && acct?.state.conflict && !asked) id = askSave(); if (sheet) $(sheet).hidden = true; sheet = id; if (id) $(id).hidden = false; if (id === 'map') mapSheet(); if (id === 'book') bookSheet(); if (id === 'opts') { optSheet(); acctUI(); } if (id === 'box') boxSheet('whole'); picked = null; }
 let charted = false;
 function mapSheet() {
   if (!charted) { drawChart($('chart').firstElementChild); charted = true; }
@@ -231,6 +233,44 @@ $('bBack').onclick = () => { if (mode === 'ready') leave(); else if (mode === 'w
 $('go').onclick = () => { document.body.classList.remove('title'); mode = 'paddle'; if (!save.seen.go) { save.seen.go = 1; hint('Touch and hold the water to paddle that way', 7); setTimeout(() => { if (mode === 'paddle' && !sheet) hint('Tap Chart to see where the fish are, or look for rings and jumping fish', 8); }, 8500); } };
 function dusk() { const n = save.today.length, top = save.today.reduce((a, b) => !a || b.lb > a.lb ? b : a, null); $('dT').textContent = `Sundown, day ${save.day}`; $('dP').textContent = n ? `${n} fish today. The best was a ${lbs(top.lb)} ${FISH[top.kind].name.toLowerCase()} from ${top.at}.` : 'No fish today. The river will be there in the morning.'; if (save.birdsToday) $('dP').textContent += ` You added ${save.birdsToday} new ${save.birdsToday > 1 ? 'birds' : 'bird'} to your book.`; show('dusk'); }
 $('bDawn').onclick = () => { $('fade').classList.add('on'); setTimeout(() => { if (site) leave(); save.day++; save.hour = DAWN; save.today = []; save.birdsToday = 0; restock(); tieUI(); goal = null; freshSpots(); store(); show(null); setTimeout(() => $('fade').classList.remove('on'), 300); }, 600); };
+
+// ---------- Google account ----------
+// The device's own save always comes first. Signed in, a copy goes to the player's account and comes down on their other devices. See tuko-account.js.
+const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
+const packed = () => ({ save: JSON.stringify(sorted({ ...save, hour: clamp(floor(save.hour * 12) / 12, DAWN, DUSK) })), photos: JSON.stringify(sorted(album)) });
+const total = s => Object.values(s.count || {}).reduce((a, b) => a + b, 0), open = d => { try { return { ...START, ...JSON.parse(d.save) }; } catch { return START; } };
+function adopt(d) {                                              // carry on from the account's progress, without starting the game over
+  const s = open(d), b = { tied: 'worm', packs: [], left: {}, taken: {}, ...s.box }; if (mode === 'ready') leave(); if (mode === 'photo') putAway();
+  for (const k in save) if (k !== 'box') delete save[k]; for (const k in box) delete box[k]; Object.assign(save, structuredClone(START), s); save.box = Object.assign(box, b); if (!PACE[save.pace]) save.pace = 'easy'; if (!BY[box.tied]) box.tied = 'worm'; try { album = JSON.parse(d.photos) || {}; } catch { album = {}; }
+  audio.on.music = save.music; audio.on.sound = save.sound; audio.apply(); feel.on = save.feel; tieUI(); if (!site) { goal = null; freshSpots(); checkSpots(); } keep(); store();
+}
+// Is everything in b also in a? Then a can be kept without asking.
+const ahead = (a, b) => a.day >= b.day && KINDS.every(k => (a.count[k] || 0) >= (b.count[k] || 0) && (a.best[k]?.lb || 0) >= (b.best[k]?.lb || 0)) && Object.keys(b.birds).every(k => (a.birds[k]?.score || 0) >= b.birds[k].score) && (b.box?.packs || []).every(k => a.box?.packs?.includes(k));
+const HOME = /(^|\.)bytuko\.fun$/.test(location.hostname), framed = (() => { try { return top !== window; } catch { return true; } })();
+const acct = (HOME || DEBUG && location.hostname === 'localhost') && !framed ? createAccount({
+  app: 'broadlines', read: packed, write: adopt, fresh: d => { const s = open(d); return !total(s) && !Object.keys(s.birds).length && s.day < 2; },
+  config: { apiKey: 'AIzaSyDyj8JCrPoTyJ0aBVyftGmAp7RUD9-9UF8', authDomain: HOME ? 'bytuko.fun' : 'fun-by-tuko.firebaseapp.com', projectId: 'fun-by-tuko', storageBucket: 'fun-by-tuko.firebasestorage.app', messagingSenderId: '1017717662779', appId: '1:1017717662779:web:e0ca54e2c124b5c5dea81e' },       // public by design: the database's rules do the guarding
+}) : null;
+let asked = false, trouble = '';
+const tally = d => { const s = open(d), n = total(s), b = Object.keys(s.birds).length; return `Day ${s.day}, ${n} fish, ${b} ${b === 1 ? 'bird' : 'birds'}, ${(s.box?.packs || []).length} tackle box upgrades`; };
+function askSave() { asked = true; const c = acct.state.conflict; $('keepHere').lastChild.textContent = tally(c.device); $('keepAcct').lastChild.textContent = tally(c.account); return 'twoSaves'; }
+function acctUI() {
+  if (!acct) return; const s = acct.state, u = s.user, first = u?.name.split(' ')[0]; $('acct').hidden = false; $('aOut').hidden = !!u || !s.ready; $('aIn').hidden = $('aDelete').hidden = !u; $('tSign').hidden = !!u || !s.ready; $('tWho').hidden = !u && !trouble;
+  const say = trouble || { saved: 'Your progress is saved.', error: 'Couldn’t reach your account. Your progress is safe on this device, and it will try again.', conflict: 'This device and your account have different progress.' }[s.status] || 'Saving your progress…';
+  $('tWho').textContent = u ? s.status === 'error' || trouble ? say : `Signed in as ${first || u.email}` : trouble; $('aWho').textContent = u ? `Signed in as ${u.name || u.email}` : ''; $('aState').textContent = say; $('aPick').hidden = s.status !== 'conflict';
+}
+if (acct) {
+  onStore = () => acct.changed();
+  acct.on(s => {
+    if (s.user) trouble = ''; const c = s.conflict; if (!c) asked = false;
+    else { const a = open(c.device), b = open(c.account); if (ahead(a, b)) return void setTimeout(() => acct.keep('device')); if (ahead(b, a)) return void setTimeout(() => acct.keep('account')); if (!asked && !sheet && ['title', 'paddle', 'ready'].includes(mode)) show(askSave()); }
+    acctUI();
+  });
+  const signIn = () => { trouble = ''; audio.wake(); acct.signIn().catch(e => { console.warn(e); trouble = 'Google sign-in didn’t work just now. You can keep playing and try again later.'; acctUI(); $('aOut').lastChild.textContent = trouble; }); };
+  $('tSign').onclick = $('aSign').onclick = signIn; $('aLeave').onclick = () => acct.signOut(); $('aPick').onclick = () => show(askSave());
+  $('aDelete').onclick = () => { if (confirm('Delete your Broad Lines online save and sign out? Progress on this device stays, and your other games aren’t touched.')) acct.deleteSave().then(() => { $('aOut').lastChild.textContent = 'Your online save is deleted. Your progress is still on this device. Signing in again will save it online again.'; }).catch(e => { console.warn(e); trouble = 'That didn’t work. Please try again later.'; acctUI(); }); };
+  for (const [id, k] of [['keepHere', 'device'], ['keepAcct', 'account']]) $(id).onclick = () => { acct.keep(k); show(null); };
+}
 
 // ---------- touch, mouse and keys ----------
 const hold = { id: null, x: 0, y: 0 }, keys = {}; let pullG = null, padG = null;
@@ -325,7 +365,9 @@ function snap() {
   let r = null; if (m) { const c = document.createElement('canvas'), q = c.getContext('2d', { willReadFrequently: true }); c.width = m.w; c.height = m.h; q.drawImage(pic, 0, 0, m.w, m.h); r = judge(m, q.getImageData(0, 0, m.w, m.h).data, blur, camera, shake > moved); }
   const fl = $('blink'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); lastShot = { pic, r }; setTimeout(() => { if (mode === 'photo' && !sheet) print(pic, r); }, DEBUG ? 0 : 420); return r;
 }
-const small = pic => { const c = document.createElement('canvas'), k = 640 / max(pic.width, pic.height); c.width = round(pic.width * k); c.height = round(pic.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .8); };
+const small = pic => { const c = document.createElement('canvas'), k = 560 / max(pic.width, pic.height); c.width = round(pic.width * k); c.height = round(pic.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height); let url, q = .8; do url = c.toDataURL('image/jpeg', q); while (url.length > PIC && (q -= .1) > .15); return url; };
+// Twelve pictures and the save have to fit in one online document, so older, bigger ones are made smaller once.
+const PIC = 64000, slim = async () => { let n = 0; for (const k in album) if (album[k].length > PIC) { const im = new Image(); im.src = album[k]; try { await im.decode(); album[k] = small(im); n++; } catch { /* leave it */ } } if (n) keep(); };
 const starRow = n => `<span class="stars" role="img" aria-label="${n} of 5 stars">${[1, 2, 3, 4, 5].map(i => `<svg viewBox="0 0 24 24" class="${i <= n ? 'on' : ''}"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>`).join('')}</span>`;
 function print(pic, r) {
   const o = r && BIRDS[r.kind], old = r && save.birds[r.kind], fresh = r && !old, best = r && (!old || r.score > old.score); if (r) { save.birdsToday = (save.birdsToday || 0) + (fresh ? 1 : 0); if (best) { save.birds[r.kind] = { score: r.score, stars: r.stars, day: save.day, hour: save.hour, doing: r.doing || '' }; album[r.kind] = small(pic); keep(); } store(); }
@@ -477,6 +519,7 @@ const steps = [() => scene.add(buildSky()), () => buildLand(scene), () => buildP
 (async () => {
   save.hour = clamp(save.hour, DAWN, DUSK); try { await Promise.race([Promise.all(['500 20px "Libre Franklin"', '700 20px "Libre Franklin"', '30px "IM Fell Double Pica"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch { /* fallbacks will do */ }
   for (let i = 0; i < steps.length; i++) { steps[i](); $('load').querySelector('i').style.width = (i + 1) / steps.length * 100 + '%'; if (i < 6 || i % 3 === 0) await new Promise(r => setTimeout(r, 16)); }
-  document.body.classList.remove('loading'); document.body.classList.add('title'); requestAnimationFrame(t => { last = t; loop(t); });
-  if (DEBUG) window.G = { me, save, box, BY, rig, lure, float, boxSheet, tieUI, match, owned, waterAt, fishedHere, gifts, get card() { return $('cNote').textContent; }, get mode() { return mode; }, get spots() { return spots; }, get rises() { return rises; }, get bout() { return bout; }, get cast() { return cast; }, travel, fishHere, show, SITES, wilds, here, fish3, leaper, jumpA, feel, flock, lens, snap, takeOut, putAway, lookBy, setZoom(mm) { zoomTo = lens.mm = mm; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get shot() { return lastShot; }, scene, get site() { return site; }, ratio: () => best * step, pace60, get step1() { return step; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); render(); }, spotAt(id) { const s = { site: SITES.find(q => q.id === id), from: save.hour, until: 19, len: 4 }; spots[0] = s; return s; }, camera, renderer };
+  document.body.classList.remove('loading'); document.body.classList.add('title'); slim(); acctUI(); if (acct && !acct.state.user) acct.prepare();       // have Google ready before the tap, or browsers block its window
+  requestAnimationFrame(t => { last = t; loop(t); });
+  if (DEBUG) window.G = { me, save, box, acct, packed, adopt, ahead, get album() { return album; }, get sheet() { return sheet; }, BY, rig, lure, float, boxSheet, tieUI, match, owned, waterAt, fishedHere, gifts, get card() { return $('cNote').textContent; }, get mode() { return mode; }, get spots() { return spots; }, get rises() { return rises; }, get bout() { return bout; }, get cast() { return cast; }, travel, fishHere, show, SITES, wilds, here, fish3, leaper, jumpA, feel, flock, lens, snap, takeOut, putAway, lookBy, setZoom(mm) { zoomTo = lens.mm = mm; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get shot() { return lastShot; }, scene, get site() { return site; }, ratio: () => best * step, pace60, get step1() { return step; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); render(); }, spotAt(id) { const s = { site: SITES.find(q => q.id === id), from: save.hour, until: 19, len: 4 }; spots[0] = s; return s; }, camera, renderer };
 })();
