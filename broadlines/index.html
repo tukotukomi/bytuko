@@ -4,31 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Broad Lines</title>
-<meta name="claude:search" content="Broad Lines, a bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Carry a tackle box that grows from 24 hand-drawn lures to 40, with five baits, as you land fish. Take out a camera with zoom, aperture and shutter speed to photograph twelve Carolina river birds, each picture rated. Drawn with flat colour and ink outlines in the palette of a coastal watercolour, with a fish journal of engraved plates.">
+<meta name="claude:search" content="Broad Lines, a bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Carry a tackle box that grows from 24 hand-drawn lures to 40, with five baits, as you land fish. Take out a camera with zoom, aperture and shutter speed to photograph thirteen Carolina river birds, each picture rated. Drawn with flat colour and ink outlines in the palette of a coastal watercolour, with a fish journal of engraved plates.">
 <meta name="description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta name="theme-color" content="#53574a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Broad Lines">
-<link rel="icon" href="icon-192.png?v=10" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=10">
-<link rel="manifest" href="manifest.webmanifest?v=10">
+<link rel="icon" href="icon-192.png?v=11" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=11">
+<link rel="manifest" href="manifest.webmanifest?v=11">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Broad Lines">
 <meta property="og:description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta property="og:url" content="https://bytuko.fun/broadlines/">
-<meta property="og:image" content="https://bytuko.fun/broadlines/share.jpg?v=10">
+<meta property="og:image" content="https://bytuko.fun/broadlines/share.jpg?v=11">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "./river.js": "./river.js?v=10", "./water.js": "./water.js?v=10", "./scenery.js": "./scenery.js?v=10", "./fish.js": "./fish.js?v=10", "./chart.js": "./chart.js?v=10", "./audio.js": "./audio.js?v=10", "./ink.js": "./ink.js?v=10", "./feel.js": "./feel.js?v=10", "./birds.js": "./birds.js?v=10", "./camera.js": "./camera.js?v=10", "./tackle.js": "./tackle.js?v=10", "./tuko-account.js": "./tuko-account.js?v=10"
+  "./river.js": "./river.js?v=11", "./water.js": "./water.js?v=11", "./scenery.js": "./scenery.js?v=11", "./fish.js": "./fish.js?v=11", "./chart.js": "./chart.js?v=11", "./audio.js": "./audio.js?v=11", "./ink.js": "./ink.js?v=11", "./feel.js": "./feel.js?v=11", "./birds.js": "./birds.js?v=11", "./camera.js": "./camera.js?v=11", "./tackle.js": "./tackle.js?v=11", "./tuko-account.js": "./tuko-account.js?v=11"
 } }
 </script>
 </head>
@@ -38,7 +38,7 @@
 <div id="top">
   <div id="clock" class="paper"><b id="time"></b><span id="day"></span></div>
   <div id="guide" class="paper" hidden><svg id="needle" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l10 31-10-7-10 7z"/></svg><p><b id="gName"></b><span id="gInfo"></span></p></div>
-  <nav><button id="bCam" class="paper" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button><button id="bBox" class="paper">Tackle</button><button id="bMap" class="paper">Chart</button><button id="bBook" class="paper">Journal</button><button id="bSet" class="paper">Options</button></nav>
+  <nav><button id="bCam" class="paper" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button><button id="bBox" class="paper">Tackle</button><button id="bMap" class="paper">Chart</button><button id="bBook" class="paper">Journal</button><button id="bSet" class="paper">Settings</button></nav>
 </div>
 
 <div id="marks" aria-hidden="true"></div>
@@ -99,13 +99,16 @@
 </div></div></section>
 
 <section id="opts" class="over" hidden><div class="mat"><div class="sheet">
-  <header><h2>Options</h2><button class="shut btn quiet">Close</button></header>
+  <header><h2>Settings</h2><button class="shut btn quiet">Close</button></header>
+  <div class="vol"><label for="musicVol">Music</label><b id="musicAt"></b><button id="musicLess" aria-label="Music quieter">−</button><input id="musicVol" type="range" min="0" max="100" step="5"><button id="musicMore" aria-label="Music louder">+</button></div>
+  <div class="vol"><label for="soundVol">Sound Effects</label><b id="soundAt"></b><button id="soundLess" aria-label="Sound Effects quieter">−</button><input id="soundVol" type="range" min="0" max="100" step="5"><button id="soundMore" aria-label="Sound Effects louder">+</button></div>
+  <p class="fine" id="volNote">Sound Effects covers the birds, the river, your paddle and the reel.</p>
   <div id="acct" hidden><h3>Your progress</h3>
     <div id="aOut"><button id="aSign" class="gBtn"><svg class="gLogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></button><p class="fine">Saves your fish, tackle box and bird pictures to your Google account, so they’re safe and you can play on any device.</p></div>
     <div id="aIn" hidden><p id="aWho"></p><p id="aState"></p><div class="pick"><button id="aPick" hidden>Choose which progress to keep</button><button id="aLeave">Sign out</button></div></div>
     <p class="fine"><a href="https://farmhop.fun/privacy.html" target="_blank" rel="noopener">Privacy</a> <button id="aDelete" hidden>Delete my Broad Lines online save</button></p></div>
   <h3>How hard the fish fight</h3><div class="pick" id="pace"></div><p id="paceNote"></p>
-  <h3>Sound and feel</h3><div class="pick"><button id="tMusic"></button><button id="tSound"></button><button id="tFeel"></button></div><p class="fine">Vibration works on phones that have it and on game controllers. iPads have no vibration motor, but a controller paired with one can rumble if the browser allows it.</p>
+  <h3>Vibration</h3><div class="pick"><button id="tFeel"></button></div><p class="fine">Vibration works on phones that have it and on game controllers. iPads have no vibration motor, but a controller paired with one can rumble if the browser allows it.</p>
   <h3>How to fish</h3><ul>
     <li>Touch and hold the water to paddle that way. On a computer, use the arrow keys.</li>
     <li>Gulls circle over the best spots, and the chart shows how long each one will last. Rings and jumping fish mark small spots all along the river. They aren't on the chart, and the fish run smaller.</li>
@@ -132,6 +135,6 @@
 
 <div id="fade"></div>
 <div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
-<script type="module" src="game.js?v=10"></script>
+<script type="module" src="game.js?v=11"></script>
 </body>
 </html>
