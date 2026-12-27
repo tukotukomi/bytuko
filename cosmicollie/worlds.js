@@ -84,6 +84,27 @@ export const WORLDS = [
     sky: [[0, '#070a26'], [0.28, '#0f2350'], [0.42, '#1f5682'], [0.5, '#8accdc'], [0.55, '#4f93b8'], [1, '#173a63']],
     clouds: ['#4fe0b0', '#7a6bff', '#4fb0ff', '#b46bff', '#3fd6c6'],
     far: [[2, 40, 330, 175, -660], [0, 20, -120, 285, -720], [1, 34, -400, 120, -600]], farTint: 0xc4d4f0,
-    ramp: 0xb9a6ff, next: { core: ['rgba(255,244,214,1)', 'rgba(255,150,190,.85)', 'rgba(255,170,70,.3)'], dots: ['#ffb3d1', '#ffd98a', '#ffe9f4', '#ffffff'] }
+    ramp: 0xb9a6ff, next: { core: ['rgba(255,240,250,1)', 'rgba(255,80,130,.85)', 'rgba(120,130,190,.35)'], dots: ['#ff7fa8', '#c9d4f0', '#ff4f86', '#ffffff'] }
+  },
+  {
+    // Heavy metal: a river of riveted steel through a storm, lit like a stage. Rails to grind on, some of them high up.
+    name: 'galaxy5', goal: 660, need: [0, 85, 245], metal: true, hint: 'metal', grav: 15, air: 1.1, half: 12,
+    levels: [
+      { len: 1300, kind: 0, gap: 1.08 },
+      { len: 1450, kind: 1, gap: 1.03, cost: [70, 70, 70] },
+      { len: 1600, kind: 1, gap: 0.97, cost: [130, 120, 140] },
+      { len: 1800, kind: 2, gap: 0.93, cost: [210, 220, 200] },
+      { len: 2000, kind: 2, gap: 0.86, cost: [320, 320, 320] }
+    ],
+    curve: d => 19 * sin(d * 0.008) + 9 * sin(d * 0.018 + 5) - 9 * sin(5),
+    curveSlope: d => 0.152 * cos(d * 0.008) + 0.162 * cos(d * 0.018 + 5),
+    swell: (u, d) => 1.5 * sin(d * 0.036) + 0.3 * sin(d * 0.09), side: 3.2,
+    fog: 0x4f2348, light: [0xf1e6ff, 0x6a3a6e, 0xffeedd],
+    river: { a: [0.075, 0.085, 0.125], b: [0.15, 0.16, 0.225], edge: [0.30, 0.32, 0.42], line: [1, 0.10, 0.34], swell: [0.02, 0.02, 0.03], web: 0, metal: 1 },
+    rail: [0xe8ecf8, 0x4a4362, 0xe8ecf8, 0xff3f6e, 0xe8ecf8, 0x4a4362], wake: [1, 0.55, 0.7],
+    sky: [[0, '#07040f'], [0.28, '#190b26'], [0.42, '#481638'], [0.5, '#d23e62'], [0.55, '#4f2348'], [1, '#140a1c']],
+    clouds: ['#ff3f6e', '#7a4cff', '#c22e5e', '#3a4a8a', '#ff7a5c'],
+    far: [[1, 34, 300, 175, -680], [0, 17, -60, 270, -730]], farTint: 0xd0bcd8,
+    ramp: 0xaeb8d4, next: { core: ['rgba(244,255,226,1)', 'rgba(130,232,150,.85)', 'rgba(60,170,220,.3)'], dots: ['#b6ffb0', '#8fe8ff', '#f4ffc9', '#ffffff'] }
   }
 ];

@@ -78,7 +78,7 @@ export function makeParty(game) {
     if (!race || !net) return; const now = performance.now(), v = was && dt > 0.002 && abs(p.z - was.z) < 40 ? [(p.x - was.x) / dt, (p.y - was.y) / dt, (p.z - was.z) / dt] : [0, 0, 0];
     was = { x: p.x, y: p.y, z: p.z }; if (now - said < (G.mode === 'card' ? 500 : 95)) return; said = now;
     const c = x => round(x * 100), wrap = a => a - PI * 2 * round(a / PI / 2);
-    net.send({ t: 's', k: G.mode === 'surf' ? 1 : G.mode === 'gulp' ? 0 : 2, w: [c(p.x), c(p.y), c(p.z)], v: v.map(c), d: [c(P.u), c(P.d)], g: G.mode === 'surf' && !P.air ? 1 : 0, r: [he.root.rotation.x, he.root.rotation.y, he.root.rotation.z, wrap(he.flip.rotation.x), he.flip.rotation.z, wrap(he.spin.rotation.y), he.body.rotation.y].map(c), a: pose.map(c), e: round(energy) });
+    net.send({ t: 's', k: G.mode === 'surf' ? 1 : G.mode === 'gulp' ? 0 : 2, w: [c(p.x), c(p.y), c(p.z)], v: v.map(c), d: [c(P.u), c(P.d)], g: G.mode === 'surf' && !P.air ? P.grind ? 2 : 1 : 0, r: [he.root.rotation.x, he.root.rotation.y, he.root.rotation.z, wrap(he.flip.rotation.x), he.flip.rotation.z, wrap(he.spin.rotation.y), he.body.rotation.y].map(c), a: pose.map(c), e: round(energy) });
   };
 
   // ---------- the other Ollies ----------
@@ -95,7 +95,7 @@ export function makeParty(game) {
       const { root, flip, spin, body } = o.he, age = min(0.5, (performance.now() - o.at) / 1000 + 0.04), R = s.r, k = ease(15, dt);
       // where he should be by now: straight on from the last word of him, following the river if he's on it
       to.set((s.w[0] + s.v[0] * age) / 100, (s.w[1] + s.v[1] * age) / 100, (s.w[2] + s.v[2] * age) / 100);
-      if (s.g) { const d = -to.z; to.y = game.floorAt(to.x - M.curve(d), d); } else if (s.k === 1) to.y -= game.gravity * age * age / 2;
+      if (s.g === 1) { const d = -to.z; to.y = game.floorAt(to.x - M.curve(d), d); } else if (s.k === 1 && !s.g) to.y -= game.gravity * age * age / 2;
       if (o.snap || !o.pos) { o.pos = to.clone(); o.snap = false; } else { o.pos.x += s.v[0] / 100 * dt; o.pos.y += s.v[1] / 100 * dt; o.pos.z += s.v[2] / 100 * dt; o.pos.lerp(to, ease(9, dt)); }
       root.position.copy(o.pos); root.rotation.set(turn(root.rotation.x, R[0] / 100, k), turn(root.rotation.y, R[1] / 100, k), turn(root.rotation.z, R[2] / 100, k));
       const a = flip.rotation.x = turn(flip.rotation.x, R[3] / 100, k); flip.position.set(0, 0.52 - 0.52 * cos(a), -0.52 * sin(a)); flip.rotation.z = R[4] / 100; spin.rotation.y = turn(spin.rotation.y, R[5] / 100, k); body.rotation.y = turn(body.rotation.y, R[6] / 100, k);

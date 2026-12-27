@@ -22,7 +22,7 @@ const COLORS = [0xffd24a, 0xff7fb8, 0x6cc8ff];
 
 // ---------- saved progress ----------
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500], ['trick-ollie', 12], ['trick-front-flip', 3], ['trick-back-flip', 3], ['trick-left-360', 3], ['trick-right-360', 3]];
+const POOL = [['yellow', 60], ['pink', 60], ['blue', 60], ['planet', 12], ['big', 3], ['spin', 6], ['clean', 1], ['chain', 20], ['warp', 1], ['far', 2500], ['trick-ollie', 12], ['trick-front-flip', 3], ['trick-back-flip', 3], ['trick-left-360', 3], ['trick-right-360', 3], ['trick-grind', 6]];
 const BEST_OF = new Set(['chain']);   // these keep the best single go; the rest add up through the day
 // w: each galaxy's slope level, pickups to spend and best warp. at: the one you were last in. open: how many you can visit.
 let save = { best: 0, bank: 0, powers: 0, next: 0, runs: 0, day: '', quests: [], w: null, at: 0, open: 1 };
@@ -120,7 +120,7 @@ function drawGate(dt, p) {
 // ---------- the run ----------
 const G = { mode: 'title', time: 0, paused: false, cardT: 0 };
 const P = { u: 0, d: 0, y: 0, vu: 0, v: 0, vy: 0, air: false, spin: 0, spun: 0, stun: 0, safe: 0, lean: 0, crouch: 0, boost: 0, gvy: 0, pipe: 0, tilt: 0, low: 0 };      // pipe: which side of a half-pipe he has jumped off, -1 or 1. tilt: how far he leans with the wall under him
-let items = [], rampList = [], flows = [], pipes = [], moons = [], energy = 0, shown = 0, chain = 0, chainColor = -1, counts = [0, 0, 0], bumps = 0, gap = 40, magnet = false, shield = false, stage = 0, first = 0, fly = null, steer = 0, bitN = 0;
+let items = [], rampList = [], flows = [], pipes = [], grinds = [], moons = [], energy = 0, shown = 0, chain = 0, chainColor = -1, counts = [0, 0, 0], bumps = 0, gap = 40, magnet = false, shield = false, stage = 0, first = 0, fly = null, steer = 0, bitN = 0;
 const planetPool = [[], [], []];
 
 // Go to a galaxy: its river, sky, light, creatures and song.
@@ -132,16 +132,17 @@ function travel(i) {
   sky = skies[i] ||= M.buildSky(); hole = holes[i] ||= M.buildHole(); scene.add(sky, hole);
   scene.fog.color.set(w.fog); hemi.color.set(w.light[0]); hemi.groundColor.set(w.light[1]); sun.color.set(w.light[2]);
   galaxy.material.map = M.galaxyTex[i];
-  ramps.m.geometry = ramps.o.geometry = M.rampGeo[i]; rocks.m.geometry = rocks.o.geometry = w.reef ? M.urchinGeo : w.io ? M.lavaGeo : w.ice ? M.burrGeo : M.rockGeo;
-  jellies.m.geometry = jellies.o.geometry = w.io ? M.ventGeo : M.jellyGeo; corals.forEach((c, k) => { c.m.geometry = c.o.geometry = (w.io ? M.isleGeo : w.ice ? M.frostGeo : M.coralGeo)[k]; });
-  Object.assign(bubbles.material, { map: w.reef ? M.bubbleTex : M.glowTex, size: w.io ? 0.55 : w.ice ? 0.42 : 0.9, opacity: w.reef ? 0.6 : 0.95 }); bubbles.material.color.set(w.io ? 0xffa040 : w.ice ? 0xffffff : 0xd8fff8);
+  ramps.m.geometry = ramps.o.geometry = M.rampGeo[i]; rocks.m.geometry = rocks.o.geometry = w.reef ? M.urchinGeo : w.io ? M.lavaGeo : w.ice ? M.burrGeo : w.metal ? M.maceGeo : M.rockGeo;
+  jellies.m.geometry = jellies.o.geometry = w.io ? M.ventGeo : M.jellyGeo; corals.forEach((c, k) => { c.m.geometry = c.o.geometry = (w.io ? M.isleGeo : w.ice ? M.frostGeo : w.metal ? M.stageGeo : M.coralGeo)[k]; });
+  Object.assign(bubbles.material, { map: w.reef ? M.bubbleTex : M.glowTex, size: w.io ? 0.55 : w.ice ? 0.42 : w.metal ? 0.38 : 0.9, opacity: w.reef ? 0.6 : 0.95 }); bubbles.material.color.set(w.io ? 0xffa040 : w.ice ? 0xffffff : w.metal ? 0xffc27a : 0xd8fff8);
   document.body.style.background = w.sky[0][1]; buildSlope(); music.song(i); cam.snap = true;
 }
 
 function clearItems() {
   for (const o of items) if (o.mesh) { o.mesh.visible = false; planetPool[o.kind].push(o.mesh); }
   for (const m of moons) scene.remove(m.mesh);
-  items = []; rampList = []; flows = []; pipes = []; moons = [];
+  for (const g of grinds) { scene.remove(g.mesh); g.mesh.geometry.dispose(); }
+  items = []; rampList = []; flows = []; pipes = []; grinds = []; moons = [];
 }
 // Lay out the river: a row of something every so often, ramps at fixed spots, and room to land after each.
 function layOut(seed) {
@@ -151,7 +152,7 @@ function layOut(seed) {
   const col = () => floor(r() * 3);
   const line = (d, n, c, f, type = 'star', step = 2.3) => { for (let i = 0; i < n; i++) add({ type, c, u: clamp(f(i), -8.6, 8.6), d: d + i * step, up: 1 }); };
   const planet = (d, u, kind) => { const mesh = planetPool[kind].pop() || M.buildPlanet(kind); mesh.visible = false; scene.add(mesh); add({ type: 'planet', kind, u, d, up: RADIUS[kind] + 0.35, mesh, ready: null }); };
-  const L = lv(), { reef, io, pipe, grav, air: A = 1, spring = 9 } = WORLDS[at], springs = reef || io, long = !!grav;
+  const L = lv(), { reef, io, pipe, metal, grav, air: A = 1, spring = 9 } = WORLDS[at], springs = reef || io, long = !!grav;
   // where a jump is x metres after take-off, where gravity is low and jumps are long
   const arcUp = (x, v) => { const s = x / 23; return 1.7 + v * s - GRAV / 2 * s * s; };
   let d = 44, seen = 0, nextRamp = 150, last = -1;
@@ -162,10 +163,15 @@ function layOut(seed) {
       const u = (r() - 0.5) * (pipe ? 13 : 9), c = col();
       rampList.push({ u, d }); line(d - 9, 3, c, () => u);
       for (let i = 0; i < 9; i++) { const q = (i + 1) / 10; add({ type: i === 4 ? 'wisp' : 'star', c, u, d: d + M.RAMP_LEN + 2 + i * 2.7, up: long ? arcUp(2 + i * 3.6, 10.3) : 1.6 + 13 * q * (1 - q) + (1 - q) * 0.8 }); if (long) items[items.length - 1].d = d + M.RAMP_LEN + 2 + i * 3.6; }
+      if (metal && r() < 0.65) {                                     // a high rail to come down on, out beyond the ramp
+        const j = items.length - 9, g = layGrind({ d: d + M.RAMP_LEN + 14, len: 36 + r() * 14, u, k: (r() - 0.5) * 7, h0: 3.7, h1: 1.7 }); items.splice(j + 4, 5).forEach(o => { if (o.mesh) scene.remove(o.mesh); });
+        starRail(add, g, c); for (const x of [16, 20, 24]) add({ type: 'wisp', c: (c + 1) % 3, u, d: d + M.RAMP_LEN + x * A, up: arcUp(x * A, 17.6) + 0.6 });
+        nextRamp = d + 240 + r() * 50; d = g.d + g.len + 24; continue;
+      }
       for (const x of [17, 21, 25]) add({ type: 'wisp', c: (c + 1) % 3, u, d: d + M.RAMP_LEN + x * A, up: long ? arcUp(x * A, 17.6) : HIGH });      // for a charged ollie off the lip
       nextRamp = d + 230 + r() * 50; d += 52 * A; continue;
     }
-    let k; do { k = floor(r() * (pipe ? 9 : springs ? 8 : 6)); if (k === 8) k = 6; } while (k === last); if ((springs || pipe) && !seen++) k = 6; if (pipe && k === 6 && d > M.LEN - 215) k = 0; last = k;      // the reef opens with a jelly
+    let k; do { k = floor(r() * (pipe ? 9 : springs || metal ? 8 : 6)); if (k === 8 || (metal && k === 7)) k = 6; } while (k === last); if ((springs || pipe || metal) && !seen++) k = 6; if (pipe && k === 6 && d > M.LEN - 215) k = 0; last = k;      // the reef opens with a jelly
     const c = col(), a = (r() - 0.5) * 9, w = r() * 6, d1 = d; off = pipe && k < 6 && k !== 1 ? (r() < 0.5 ? -6.5 : 6.5) : 0;
     if (k === 0) { line(d, 9, c, i => sin(i * 0.5 + w) * 5); d += 28 * L.gap; }
     else if (k === 1) {                                              // a fork: two colors, one rock between
@@ -176,6 +182,7 @@ function layOut(seed) {
       planet(d + 6, a, kind); if (r() < 0.55) planet(d + 12, a > 0 ? a - 8 : a + 8, max(0, kind - 1));
       line(d - 3, 3, c, () => a); d += 28 * L.gap;
     } else if (k === 6 && pipe) d = layPipe(add, r, d, c, p);
+    else if (k === 6 && metal) d = layRails(add, r, d, c, p);
     else if (k === 6) {                                              // jellies: bounce from one to the next, stars along each arc
       const n = p > 0.35 && r() < 0.6 && d < M.LEN - 215 ? 2 : 1; let u = a * 0.7; line(d - 7, 3, c, () => u);
       for (let j = 0; j < n; j++) {
@@ -221,13 +228,32 @@ function layPipe(add, r, d, c, p) {
   }
   return d + 14;
 }
+// Rails: easy hops onto a low one, and further down two or three in a row, each a jump from the last.
+const grindU = (g, d) => g.u + g.k * smooth((d - g.d) / g.len), grindY = (g, d) => M.height(grindU(g, d), d) + lerp(g.h0, g.h1, smooth((d - g.d) / g.len));
+function layGrind(g) {
+  g.mesh = M.buildGrind(g.len, (x, v) => { const d = g.d + x, u = grindU(g, d); return v.set(M.curve(d) + u, grindY(g, d), -d); }, (x, v) => M.place(v, grindU(g, g.d + x), g.d + x));
+  scene.add(g.mesh); grinds.push(g); return g;
+}
+function starRail(add, g, c) { for (let x = 4, i = 0; x < g.len - 1; x += 4.2, i++) add({ type: i % 3 === 2 ? 'wisp' : 'star', c, u: grindU(g, g.d + x), d: g.d + x, up: lerp(g.h0, g.h1, smooth(x / g.len)) + 1, high: true }); }
+function layRails(add, r, d, c, p) {
+  const n = p < 0.25 ? 1 : p < 0.55 ? 1 + floor(r() * 2) : 2 + floor(r() * 2); let u = (r() - 0.5) * 8; d += 14;
+  for (let i = 0; i < 3; i++) add({ type: 'star', c, u, d: d - 13 + i * 2.3, up: 1 }); for (let i = 0; i < 2; i++) add({ type: 'star', c, u, d: d - 5 + i * 3, up: 2 + i * 0.8 });
+  for (let j = 0; j < n; j++) {
+    const len = 28 + r() * 14; if (d + len > M.LEN - 130) break;
+    const k = clamp(u + (r() - 0.5) * 7, -6.5, 6.5) - u, g = layGrind({ d, len, u, k, h0: 1.7, h1: 1.7 + r() * 0.8, first: !j }); starRail(add, g, (c + j) % 3);
+    const e = u + k, to = clamp(e + (r() < 0.5 ? -1 : 1) * (2 + r() * 1.6), -6.5, 6.5); d += len;
+    if (j < n - 1 && d + 45 < M.LEN - 130) for (let i = 1; i < 4; i++) { const q = i / 4; add({ type: i === 2 ? 'wisp' : 'star', c: (c + j) % 3, u: lerp(e, to, q), d: d + 14 * q, up: g.h1 + 1 + 5 * q * (1 - q), high: true }); }
+    u = to; d += 14;
+  }
+  return d + 12;
+}
 const flowU = (f, d) => clamp(f.u + sin((d - f.d) * 0.13 + f.w) * f.k, -6.8, 6.8);
 const HIGH = 11.6;
 function rampAt(u, d) { for (const r of rampList) if (d >= r.d && d <= r.d + M.RAMP_LEN && abs(u - r.u) < M.RAMP_W) return M.rampLift((d - r.d) / M.RAMP_LEN); return 0; }
 const floorAt = (u, d) => M.height(u, d) + rampAt(u, d);
 
 const screen = c => { for (const k of ['title', 'surf', 'fly', 'card-up']) document.body.classList.toggle(k, k === c); };      // which screen is up (the party has classes of its own)
-function toTitle() { noFlips(); tumble = null; P.pipe = P.tilt = P.low = 0; G.mode = 'title'; screen('title'); $('over').hidden = true; fly = null; Object.assign(P, { u: 0, d: 4, v: 0, vu: 0, air: false, spin: 0, stun: 0, lean: 0 }); P.y = floorAt(0, 4); gap = 14; energy = shown = 0; layOut(7); wakePts = []; drawTitle(); $('dist').hidden = true; }
+function toTitle() { noFlips(); tumble = null; P.grind = null; P.slide = 0; music.grind(0); P.pipe = P.tilt = P.low = 0; G.mode = 'title'; screen('title'); $('over').hidden = true; fly = null; Object.assign(P, { u: 0, d: 4, v: 0, vu: 0, air: false, spin: 0, stun: 0, lean: 0 }); P.y = floorAt(0, 4); gap = 14; energy = shown = 0; layOut(7); wakePts = []; drawTitle(); $('dist').hidden = true; }
 const ticks = () => { [1, 2].forEach(k => { $('tick' + k).hidden = lv().kind < k; $('tick' + k).style.left = NEED[k] / GOAL * 100 + '%'; }); };
 function start(seed) {
   const race = party?.race; if (locked() && !race) return;
@@ -239,7 +265,7 @@ function start(seed) {
   G.hold = 0; if (race) { P.u = party.start().u; P.y = floorAt(P.u, 6); G.hold = 3; G.count = 4; }      // a race: everyone side by side, no power-ups, and a countdown
   else if (save.powers > 0) { const w = powerName(); save.powers--; save.next++; if (w === 'magnet') magnet = true; else if (w === 'shield') shield = true; else energy = 40; pop(t(w)); }
   save.runs++; me().runs++; store();
-  ch = null; P.recent = null; P.kick = 0; G.told = G.toldFlip = false; P.pipe = P.tilt = P.low = 0; P.hold = false; G.flick = false; G.armed = null; noFlips(); stroke1.way = 0; tumble = null;
+  ch = null; P.recent = null; P.kick = 0; P.grind = null; P.slide = 0; P.combo = 0; P.left = null; G.toldRail = false; G.told = G.toldFlip = false; P.pipe = P.tilt = P.low = 0; P.hold = false; G.flick = false; G.armed = null; noFlips(); stroke1.way = 0; tumble = null;
   G.mode = 'surf'; G.paused = false; screen('surf'); $('over').hidden = true; $('dist').hidden = true; $('flick').classList.remove('show'); drawCounts(); ticks();
   if (race) hint(t(WORLDS[at].name), 3000); else if (WORLDS[at].hint && me().runs <= 2) hint(t(WORLDS[at].hint), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
 }
@@ -288,6 +314,29 @@ function bounce(o) {
   const k = spend(); o.sq = 1; o.cd = 1; o.spent = 1; P.air = true; P.airT = 0; P.spun = 0; P.vy = (WORLDS[at].spring || 9) + (k === null ? 0 : lift('jelly', k)); if (k !== null) popped(k); P.stun = 0; P.crouch = 0; P.v = max(P.v, 21); gain(2);
   M.place(_v, o.u, o.d, 1.6); burst(_v, WORLDS[at].io ? WHITE : JELLY[o.c], 12, 7, 0.32); music.air(true); music.sfx(WORLDS[at].io ? 'geyser' : 'boing'); buzz(20);
 }
+// ---------- grinding ----------
+// Coming down on a rail locks the board to it. He can ollie off, lean hard to one side to drop off, or ride to the end.
+function catchRail(dt) {
+  if (P.stun > 0) return false;
+  const g = grinds.find(g => P.d >= g.d - 0.3 && P.d < g.d + g.len - 3 && abs(P.u - grindU(g, P.d)) < 1.55); if (!g || (g === P.left && P.airT < 0.25)) return false;      // hopping and coming back down on the same one is fine
+  const y = grindY(g, P.d); if (P.vy - (y - grindY(g, P.d - 0.5)) * 2 * P.v > 4 || P.y > y + 0.12 || P.y - P.vy * dt < y - 0.95) return false;
+  if (!touchdown(false)) return false;                              // a flip that wasn't finished
+  P.air = false; P.grind = g; P.from = P.d; P.off = 0; P.hold = true; P.y = y; P.crouch = 1; if (g !== P.left) P.combo = (P.combo || 0) + 1; P.boost = max(P.boost, 4.5);
+  music.air(false); music.sfx('rail', P.combo); buzz(22); sparks(16, 8); return true;
+}
+function sparks(n, sp) { for (let i = 0; i < n; i++) burst(_v.set(M.curve(P.d) + P.u + (random() - 0.5) * 0.7, P.y + 0.05, -P.d), [GLOW, WHITE, FIRE][floor(random() * 3)], 1, sp, 0.2); }
+function leaveRail(vy) {
+  const m = P.d - P.from, { pay, per } = TRICKS['trick-grind']; P.left = P.grind; P.grind = null; P.air = true; P.airT = 0; P.spun = 0; P.crouch = 0; P.vy = max(P.gvy, -9) + vy; music.grind(0); music.air(true);
+  if (m < 5) return; const n = min(4, P.combo);
+  gain((pay + floor(m / per)) * n); quest('trick-grind'); (save.tricks['trick-grind'] ||= { n: 0 }).n++; pop(t('trick-grind', round(m)) + (n > 1 ? ' ×' + n : '')); music.sfx('landed', n); G.cheer = 0.7;
+}
+function grinding(dt, s) {
+  const g = P.grind; P.boost = max(P.boost, 3.5); P.u = grindU(g, P.d); P.vu = (grindU(g, P.d + 0.5) - grindU(g, P.d - 0.5)) * P.v;
+  if (P.d >= g.d + g.len) { const k = spend(); leaveRail(6 + (k === null ? 0 : lift('rail', k))); if (k !== null) popped(k); else music.sfx('jump'); return; }
+  const y = grindY(g, P.d); P.gvy = clamp((y - P.y) / dt, -14, 6); P.y = y; music.grind(0.7 + 0.3 * sin(G.time * 31)); if (random() < dt * 70) sparks(1, 5);
+  if (abs(s) < 0.3) P.hold = false; P.off = !P.hold && abs(s) > 0.75 ? P.off + dt : 0;
+  if (P.off > 0.4) { leaveRail(4); P.vu = sign(s) * 9; }
+}
 // ---------- the ollie ----------
 // Double tap for a small one; hold the second tap to wind up a bigger one. A wound-up ollie is
 // spent by letting go, or by itself off the lip of a ramp or the top of a jelly.
@@ -305,7 +354,7 @@ function release() {
   else hop(k);
 }
 const climbing = () => !!WORLDS[at].pipe && M.wallTilt(P.u) * sign(P.vu) > 0.15 && abs(P.vu) > 5 && P.d < M.LEN - 112;
-const springAhead = () => climbing() || rampAt(P.u, P.d) > 0 || rampAt(P.u, P.d + 3) > 0 || rampAt(P.u, P.d + 7) > 0 || items.some(o => o.type === 'jelly' && !o.cd && o.d > P.d && o.d < P.d + 8 && abs(o.u - P.u) < 2);
+const springAhead = () => P.grind ? P.d > P.grind.d + P.grind.len - 7 : climbing() || rampAt(P.u, P.d) > 0 || rampAt(P.u, P.d + 3) > 0 || rampAt(P.u, P.d + 7) > 0 || items.some(o => o.type === 'jelly' && !o.cd && o.d > P.d && o.d < P.d + 8 && abs(o.u - P.u) < 2);
 // The ollie to add to a ramp or jelly: the one being wound up, or one let go a moment ago.
 function spend() { const k = ch ? wound() : P.recent ? P.recent.k : null; ch = null; P.recent = null; return k; }
 function popped(k) { P.kick = 1; P.big = k; quest(trick); (save.tricks[trick] ||= { n: 0 }).n++; music.sfx(trick, k); buzz(12 + 25 * k); if (k >= 1) pop(t(trick + '-full')); }
@@ -316,6 +365,7 @@ function offLip(side, out) {
   music.air(true); music.sfx('lip', (v - 6) / 15); if (k !== null) popped(k); buzz(20); M.place(_v, P.u, P.d, 0.3); burst(_v, WHITE, 14, 7, 0.34);
 }
 function hop(k) {
+  if (P.grind) { leaveRail(lift('air', k)); P.recent = { k, t: 0.4 }; popped(k); sparks(10, 8); return; }
   P.air = true; P.airT = 0; P.spun = 0; P.crouch = 0;
   P.vy = max(min(P.gvy, P.v * 0.5), -7) + lift('air', k); P.y += 0.05; P.recent = { k, t: 0.4 };
   M.place(_v, P.u, P.d, 0.2); burst(_v, k > 0.5 ? C3[0] : WHITE, 6 + round(16 * k), 5 + 5 * k, 0.26 + 0.12 * k); music.air(true); popped(k);
@@ -383,9 +433,10 @@ function surf(dt) {
   if (P.recent && (P.recent.t -= dt) <= 0) P.recent = null;
   P.kick = max(0, P.kick - dt * 3.2);
   if (!G.told && P.d > 95 && done('trick-ollie') < 3) { G.told = true; hint(t(TOUCH ? 'trick-ollie-hint' : 'trick-ollie-keys'), 6500); }
-  if (!P.air && !G.toldFlip && P.d > 95 && SPINS.every(knows) && SPINS.reduce((n, id) => n + done(id), 0) < 2 && (rampList.some(r => r.d > P.d + 25 && r.d < P.d + 60) || pipes.some(q => q.lip > P.d + 25 && q.lip < P.d + 60))) { G.toldFlip = true; hint(t(TOUCH ? 'spin-hint' : 'spin-keys'), 6500); }
+  if (!P.air && !G.toldFlip && P.d > 95 && !grinds.length && SPINS.every(knows) && SPINS.reduce((n, id) => n + done(id), 0) < 2 && (rampList.some(r => r.d > P.d + 25 && r.d < P.d + 60) || pipes.some(q => q.lip > P.d + 25 && q.lip < P.d + 60))) { G.toldFlip = true; hint(t(TOUCH ? 'spin-hint' : 'spin-keys'), 6500); }
+  if (!G.toldRail && done('trick-grind') < 3 && grinds.some(g => g.first && g.d > P.d + 24 && g.d < P.d + 50)) { G.toldRail = G.told = true; hint(t(TOUCH ? 'grind-hint' : 'grind-keys'), 5500); }
   if (!P.air && !G.toldFlip && P.d > 130 && done('trick-ollie') >= 3 && FLIPS.reduce((n, id) => n + done(id), 0) < 2 && rampList.some(r => r.d > P.d + 25 && r.d < P.d + 60)) { G.toldFlip = true; hint(t(TOUCH ? 'flip-hint' : 'flip-keys'), 6500); }
-  if (P.pipe) { P.u = P.pipe * M.pipeU((P.airT + dt) / P.pipeT); P.vu = -P.pipe * 5; }
+  if (P.grind) { /* the rail steers */ } else if (P.pipe) { P.u = P.pipe * M.pipeU((P.airT + dt) / P.pipeT); P.vu = -P.pipe * 5; }
   else {
     P.u += P.vu * (P.air ? 1 : cos(th)) * dt; const edge = M.HALF - (pipe ? M.LIP : 0.9);
     if (abs(P.u) > edge) { const side = sign(P.u); P.u = side * edge; if (pipe && !P.air && P.vu * side > 5 && P.stun <= 0 && P.d < M.LEN - 112) offLip(side, P.vu * side); else P.vu *= 0.2; }
@@ -394,7 +445,8 @@ function surf(dt) {
   { const x = P.airT / P.pipeT; P.tilt = lerp(P.tilt, P.pipe ? P.pipe * 1.15 * (0.3 + 0.7 * min(1, abs(2 * x - 1))) : P.air ? 0 : th, ease(P.air && !P.pipe ? 3 : 14, dt)); }
   P.d += P.v * dt;
   const f = floorAt(P.u, P.d);
-  if (!P.air) {
+  if (P.grind) grinding(dt, s);
+  else if (!P.air) {
     const ball = P.gvy - GRAV * dt, need = (f - P.y) / dt;
     if (ball - need > 3 && !nearEnd) { P.air = true; P.vy = min(P.gvy, P.v * 0.5) + 1.6; P.spun = 0; P.airT = 0; music.air(true); if (rampAt(P.u, P.d - 1.5) > 0 && (ch || P.recent)) { const k = spend(); P.vy += lift('ramp', k); popped(k); } else music.sfx('jump'); P.y += P.vy * dt; }
     else { P.gvy = clamp(need, -30, P.v * 0.5); P.y = f; }
@@ -402,26 +454,27 @@ function surf(dt) {
     P.airT += dt; P.vy -= GRAV * dt; P.y += P.vy * dt; turnFlips(dt);
     if (P.hold && (abs(s) < 0.3 || sign(s) !== P.pipe)) P.hold = false;             // holding on up the wall and over the lip isn't asking for a spin
     if (tw.todo.length) { /* turning already */ } else if (abs(s) > 0.3 && !P.hold) { const q = s * 8.5 * dt; P.spin += q; P.spun += q; } else settle(dt);
-    if (P.y <= f) {
-      P.air = false; P.big = 0; P.y = f; P.gvy = -5; P.hold = false; if (P.pipe) { P.vu = -P.pipe * 11; P.pipe = 0; } P.low = M.wall(P.u); P.crouch = 1; music.air(false); music.sfx('land');
+    if (grinds.length && !nearEnd && catchRail(dt)) { /* on a rail */ }
+    else if (P.y <= f) {
+      P.air = false; P.big = 0; P.y = f; P.gvy = -5; P.hold = false; P.combo = 0; P.left = null; if (P.pipe) { P.vu = -P.pipe * 11; P.pipe = 0; } P.low = M.wall(P.u); P.crouch = 1; music.air(false); music.sfx('land');
       M.place(_v, P.u, P.d, 0.2); burst(_v, C3[2], 10, 6, 0.28);
-      const n = floor(abs(P.spun) / (PI * 2) + 0.2); if (n > 0) { gain(5 * n); quest('spin', n); pop(t('spin', n)); P.boost = 4; }
-      const ok = landFlips(nearEnd > 0);
+      const ok = touchdown(nearEnd > 0);
       if (ok && P.recent?.wait && !nearEnd) hop(P.recent.k);
     }
   }
   if (!P.air) settle(dt);
   // the black hole drifts along at almost your speed; bumps let it catch up
   let inFlow = false;
-  if (!P.air && !nearEnd) for (const f of flows) if (P.d > f.d && P.d < f.d + f.len) { const c = flowU(f, P.d); if (abs(P.u - c) < 2.1) { inFlow = true; P.boost = min(9, P.boost + 16 * dt); P.vu += (c - P.u) * 5 * dt; } }
+  if (!P.air && !P.grind && !nearEnd) for (const f of flows) if (P.d > f.d && P.d < f.d + f.len) { const c = flowU(f, P.d); if (abs(P.u - c) < 2.1) { inFlow = true; P.boost = min(9, P.boost + 16 * dt); P.vu += (c - P.u) * 5 * dt; } }
   if (inFlow && !G.flow) music.sfx('flow'); G.flow = inFlow;
   gap = min(42, gap + (P.v - top * 0.93) * dt); if (nearEnd) gap = max(gap, 14);
+  if (gap <= 0 && P.grind) gap = 0.1;
   if (gap <= 0) { P.pipe = P.tilt = 0; G.mode = 'gulp'; G.t = 0; energy = max(0, energy - 20); bumps++; chain = 0; pop(t('eaten')); music.sfx('gulp'); ribbonOff(); return; }
   // touch things
   const reach = magnet ? 4.2 : 1.75, bu = P.u - sin(P.tilt), by = P.y + cos(P.tilt), lim = pipe ? 14 : 8.4;      // bu, by: his middle, which leans off a wall
   while (first < items.length && items[first].d < P.d - 12) first++;
   for (let i = first; i < items.length; i++) {
-    const o = items[i]; if (o.d > P.d + 6) break; if (o.gone) continue;
+    const o = items[i]; if (o.d > P.d + 6) break; if (o.gone) continue; if (o.high && abs(M.height(o.u, o.d) + o.up - by) > 1.35) continue;      // out of reach from the river below a rail
     if (o.sway) o.u = clamp(o.u0 + sin(G.time * 1.25 + o.phase) * o.sway, -lim, lim);
     const dd = o.d - P.d, du = o.u - bu, dy = M.height(o.u, o.d) + o.up - by;
     if (o.type === 'jelly') { if (!o.cd && hypot(dd, du) < 2.1 && dy < 1.7 && dy > (WORLDS[at].io ? -5 : -1.7) && (P.vy * P.air < 4 || P.recent)) bounce(o); }
@@ -432,6 +485,7 @@ function surf(dt) {
   }
   if (P.d >= M.LEN - 0.5) takeOff();
 }
+function touchdown(soft) { const n = floor(abs(P.spun) / (PI * 2) + 0.2); if (n > 0) { gain(5 * n); quest('spin', n); pop(t('spin', n)); P.boost = 4; } P.spun = 0; return landFlips(soft); }
 function settle(dt) { const n = round(P.spin / PI) * PI; P.spin += (n - P.spin) * ease(9, dt); }
 function gulp(dt) {                                                  // swallowed, a dizzy moment, then spat out further on
   G.t += dt; gap = lerp(gap, -4, ease(5, dt)); P.spin += dt * 14; P.d += 3 * dt; P.y = floorAt(P.u, P.d) + 1;
@@ -449,7 +503,7 @@ function arm(q) {
 // Off the lip: a real jump, thrown upwards by the curl, with a full spin and a grab on the way up.
 function takeOff() {
   const a = floorAt(P.u, P.d - 0.4), b = floorAt(P.u, P.d);
-  noFlips(); tumble = null; G.mode = 'leap'; G.t = 0; $('hint').classList.remove('show'); $('flick').classList.remove('show'); screen('fly'); ribbonOff();
+  noFlips(); tumble = null; P.grind = null; music.grind(0); G.mode = 'leap'; G.t = 0; $('hint').classList.remove('show'); $('flick').classList.remove('show'); screen('fly'); ribbonOff();
   P.air = true; P.x = M.curve(P.d) + P.u; P.vx = P.vu + M.curveSlope(P.d) * P.v; P.vy = P.vy0 = max(13, min(17, (b - a) / 0.4 * P.v)) + 8 * power(); P.hang = lerp(0.46, 0.36, power()); P.spin = 0; P.stun = 0;
   { const h = P.hang, vy = P.vy - 17 * h; gate.position.set(P.x + P.vx * 0.4 * h, P.y + P.vy * h - 8.5 * h * h + 1, -(P.d + P.v * 0.4 * h) - 1); gate.lookAt(_w.set(P.vx * 0.4, vy, -P.v * 0.4).add(gate.position)); gate.scale.setScalar(0.001); }
   music.air(true); music.sfx('jump'); music.sfx('gale', { hang: P.hang, len: P.hang + 2.2 + min(energy * LY, 1000) / 320 }); buzz(35); burst(_v.set(P.x, P.y + 0.3, -P.d), C3[2], 24, 9, 0.35);
@@ -520,7 +574,7 @@ function showCard(won) {
   if (party.race) { $('onward').hidden = true; $('again').classList.remove('plain'); if (!fly.fresh) $('overP').textContent = won ? '' : t('need', ceil(GOAL * LY - fly.ly - 1e-6)); party.finish(fly.ly); }
   drawGrow(); questRows($('overQ')); powerRow($('overL'), $('overF')); music.calm();
 }
-function pause(on) { if (on && G.mode !== 'surf') return; ch = null; tap.t = -1e9; downs.clear(); G.paused = on; $('pauseCard').hidden = !on; music.pause(on); ribbonOff(); }
+function pause(on) { if (on && G.mode !== 'surf') return; ch = null; tap.t = -1e9; downs.clear(); G.paused = on; $('pauseCard').hidden = !on; music.pause(on); music.grind(0); ribbonOff(); }
 
 // ---------- controls ----------
 // The ribbon: put a thumb down anywhere and slide. The middle follows if you overshoot,
@@ -642,6 +696,8 @@ function move(r, dt, T) {
     } else { base(S.shrug); want[0] += sin(T * 1.7) * 0.14; want[5] += sin(T * 1.7 + 0.8) * 0.14; want[12] += sin(T * 1.2) * 0.07; turn = -0.2; quick = 4; }
   } else if (P.stun > 0) {                                                                // whoa, whoa: windmilling for balance
     base(S.heel); want[0] = 0.4 + sin(T * 19) * 1.1; want[5] = 0.4 + sin(T * 19 + 2.4) * 1.1; want[1] = want[6] = 0.2; want[12] = sin(T * 15) * 0.3; quick = 26;
+  } else if (P.grind) {
+    base(S.grind); const k = sin(T * 5.3) * 0.7 + sin(T * 8.1) * 0.3; want[0] += k * 0.42; want[5] -= k * 0.42; want[12] = k * 0.13; want[15] = -k * 0.1; want[16] += k * 0.012; want[17] += abs(k) * 0.12; mix(S.land, clamp(P.crouch, 0, 1) * 0.6); if (ch) mix(S.wind, min(1, ch.t * 4) * (0.4 + 0.4 * wound())); turn = 0.15; quick = 18;
   } else if (P.air) {
     base(S.air); mix(S.grab, clamp(max(abs(steer) * 1.6 - 0.4, (P.airT > 0.25 && P.big > 0.6 ? 0.9 : 0)), 0, 1)); mix(S.throwUp, clamp(P.kick * 2 - 1, 0, 1)); want[0] += sin(T * 8) * 0.1; want[5] += cos(T * 8) * 0.1; quick = 12; if (fl.todo.length) { base(S.tuck); mix(S.grab, 0.55); quick = 20; }
   } else if (G.mode === 'surf' && G.flick) {
@@ -681,13 +737,13 @@ function pose(dt) {
     r.root.rotation.order = 'YXZ';
     r.root.rotation.y = -(yaw + atan(M.curveSlope(P.d)));
     r.root.rotation.x = lerp(r.root.rotation.x, P.air ? 0.05 + max(0, P.kick - 0.35) * 0.95 : pitch, ease(P.kick > 0.35 ? 18 : P.air ? 5 : 16, dt));
-    r.root.rotation.z = WORLDS[at].pipe ? -P.lean * (1 - min(1, abs(P.tilt) / 1.1)) + P.tilt : -P.lean + (P.air ? 0 : roll * 0.7);
+    r.root.rotation.z = WORLDS[at].pipe ? -P.lean * (1 - min(1, abs(P.tilt) / 1.1)) + P.tilt : -P.lean + (P.air || P.grind ? sin(T * 5.3) * 0.05 * P.slide : roll * 0.7);
     let turn = fl.todo.length ? fl.a * TRICKS[fl.todo[0]].swipe : 0;
     if (tumble) { tumble.t += dt; const q = min(1, tumble.t / 0.55); turn = lerp(tumble.a, 1, 1 - (1 - q) * (1 - q)) * tumble.way; p.y += sin(q * PI) * 0.9; if (q >= 1) tumble = null; }
     const a = -turn * PI * 2; r.flip.rotation.x = a; r.flip.position.set(0, WAIST - WAIST * cos(a), -WAIST * sin(a));      // round his middle, not his feet
     r.flip.rotation.z = P.stun > 0 ? sin(P.stun * 26) * 0.35 * P.stun : 0;
   }
-  r.spin.rotation.y = -P.spin;
+  P.slide = lerp(P.slide || 0, P.grind && G.mode === 'surf' ? 1 : 0, ease(14, dt)); r.spin.rotation.y = -P.spin + P.slide * PI * 0.42;      // board across the rail, body facing down it
   P.crouch = max(0, P.crouch - dt * 3);
   r.body.rotation.y = lerp(r.body.rotation.y, G.mode === 'title' ? -0.55 : fly?.done ? -PI + 0.35 : -PI / 2, ease(8, dt));
   move(r, dt, T);
@@ -758,6 +814,8 @@ function draw(dt) {
       at_(_v, L); _m.makeBasis(_s, _w, orient).scale(orient.set(1.2 * e, 1, 1.2 * e)).setPosition(_v); arrows.setMatrixAt(na, _m); arrows.setColorAt(na++, _c.set(M.RAINBOW[floor(((x / 2.4 - T * 3.75) % 6 + 6) % 6)]));
     }
   }
+  // where to jump for a rail
+  if (onSlope) for (const g of grinds) if (g.first && g.d > P.d - 2 && g.d < P.d + 170) for (let x = (T * 9) % 2.4; x < 13 && na < 160; x += 2.4) { const d = g.d - 17 + x, e = min(1, x / 3, (13 - x) / 2); _q.setFromEuler(_e.set(atan(M.height(g.u, d + 0.5) - M.height(g.u, d - 0.5)), -atan(M.curveSlope(d)), 0, 'YXZ')); _e.order = 'XYZ'; arrows.setMatrixAt(na, _m.compose(M.place(_v, g.u, d, 0.22), _q, _s.set(1.1 * e, 1, 1.1 * e))); arrows.setColorAt(na++, _c.set(M.RAINBOW[floor(((x / 2.4 - T * 3.75) % 6 + 6) % 6)])); }
   arrows.count = na; arrows.visible = na > 0; arrows.instanceMatrix.needsUpdate = arrows.instanceColor.needsUpdate = true;
   // the reef along both banks, and bubbles drifting up past you
   const reef = WORLDS[at].reef; bubbles.visible = !!reef && onSlope;
@@ -781,6 +839,18 @@ function draw(dt) {
     }
     const B = bubbles.geometry.attributes.position, wrap = (x, n) => ((x % n) + n) % n;
     if (onSlope) { for (let i = 0; i < BUB; i++) { const x = i * 7.31 + T * 1.6, y = i * 3.77 + T * (1.5 + i % 5 * 0.7), z = i * 5.93; B.setXYZ(i, p.x - 24 + wrap(x + sin(T * 2 + i) * 0.8 - p.x, 48), p.y - 5 + wrap(y - p.y, 20), p.z + 8 - wrap(z + p.z, 85)); } B.needsUpdate = true; }
+  }
+  // the steel's banks: amps that thump to the song, guitars and cogs, sweeping lights, slow far-off lightning, sparks on the wind
+  if (WORLDS[at].metal) {
+    sky.ground.position.y = fly && !onSlope ? -fly.at * 1.3 : 0; sky.ground.visible = onSlope || !fly || fly.at < 700; sky.land.rotation.x = -P.d * 0.0011; sky.lamps.forEach((m, i) => m.rotation.set(-0.12 + sin(T * 0.31 + i) * 0.1, 0, sin(T * 0.42 + i * 1.9) * 0.42));
+    sky.bolts.forEach((m, i) => { const q = (T * 0.11 + i / 3) % 1; m.material.opacity = q < 0.12 ? smooth(q / 0.012) * (1 - smooth(q / 0.12)) * 0.9 : 0; });
+    bubbles.visible = onSlope; const thump = 1 + 0.05 * (0.5 + 0.5 * cos(T * PI * 2 * music.bpm / 60)) ** 3;
+    if (onSlope) for (let i = floor((P.d - 16) / 14); i < (P.d + 235) / 14; i++) {
+      const h = abs(sin(i * 12.9898) * 43758.5453) % 1, g = abs(sin(i * 78.233) * 12543.531) % 1, s = i % 2 ? 1 : -1, d = i * 14 + h * 6, near = clamp((P.d + 235 - d) / 40, 0, 1); if (d > M.LEN + 5) break;
+      const kind = i % 5 < 2 ? 0 : i % 5 === 4 ? 2 : 1, z = (kind === 0 ? 1.5 + g * 0.6 : kind === 1 ? 1.15 + g * 0.5 : 1.3 + g * 0.5) * near; M.place(_v, s * (17.5 + g * 7), d, -3 - g * 1.5); _q.setFromEuler(_e.set(0, kind === 2 ? T * 0.4 * s : s * -0.55, kind === 1 ? s * -0.16 : 0)); corals[kind].put(_m.compose(_v, _q, _s.set(z * (kind ? 1 : thump), z, z * (kind ? 1 : thump))));
+    }
+    const B = bubbles.geometry.attributes.position, wrap = (x, n) => ((x % n) + n) % n;
+    if (onSlope) { for (let i = 0; i < BUB; i++) { const x = i * 7.31 + T * 0.8, y = i * 3.77 + T * (1.1 + i % 5 * 0.6), z = i * 5.93; B.setXYZ(i, p.x - 24 + wrap(x + sin(T * 2.4 + i) * 0.7 - p.x, 48), p.y - 5 + wrap(y - p.y, 20), p.z + 8 - wrap(z + p.z, 85)); } B.needsUpdate = true; }
   }
   // the ice's banks: spires, arches and snowmen, with snow on the wind
   if (WORLDS[at].ice) {
@@ -808,8 +878,8 @@ function draw(dt) {
   // wake and spray
   if (onSlope && G.mode === 'surf') {
     const l = wakePts[wakePts.length - 1]; M.place(_v, P.u, P.d, 0.1);
-    if (!l || _v.distanceToSquared(l.p) > 0.4) { wakePts.push({ p: _v.clone(), a: P.air ? 0 : 1, w: 0.34 + abs(P.lean) * 0.5 }); if (wakePts.length > WN) wakePts.shift(); }
-    if (!P.air && random() < dt * (14 + abs(P.lean) * 95)) { const b = parts[bitN++ % 150]; b.life = b.max = 0.45; b.p.copy(_v); b.v.set(-P.lean * 11 + (random() - 0.5) * 3, 2.5 + random() * 3.5, -P.v * 0.35); b.c = C3[floor(random() * 3)]; b.s = 0.2 + random() * 0.14; }
+    if (!l || _v.distanceToSquared(l.p) > 0.4) { wakePts.push({ p: _v.clone(), a: P.air || P.grind ? 0 : 1, w: 0.34 + abs(P.lean) * 0.5 }); if (wakePts.length > WN) wakePts.shift(); }
+    if (!P.air && !P.grind && random() < dt * (14 + abs(P.lean) * 95)) { const b = parts[bitN++ % 150]; b.life = b.max = 0.45; b.p.copy(_v); b.v.set(-P.lean * 11 + (random() - 0.5) * 3, 2.5 + random() * 3.5, -P.v * 0.35); b.c = C3[floor(random() * 3)]; b.s = 0.2 + random() * 0.14; }
   }
   for (let i = 0; i < WN; i++) {
     const [wr, wg, wb] = WORLDS[at].wake || [0.7, 0.9, 1], w = wakePts[min(i, wakePts.length - 1)], q = w ? i / max(1, wakePts.length) : 0, W = w ? w.w * (1.9 - q) : 0;
@@ -894,4 +964,4 @@ party = makeParty({ scene, G, P, save, floorAt, wear, toRoom, version: VERSION, 
   sound() { music.unlock(); music.play(); }, home() { travel(save.at); toTitle(); },
   race(r) { G.paused = false; $('pauseCard').hidden = true; music.pause(false); travel(r.g); start(r.seed); } });
 apply(); resize(); travel(at); toTitle(); party.invited(); requestAnimationFrame(loop);
-if (DEBUG) window.__cs = { stroke, get pipes() { return pipes; }, get tw() { return tw; }, M, get fl() { return fl; }, get tumble() { return tumble; }, TRICKS, knows, done, cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, get ollie() { return ollie; }, get party() { return party; }, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
+if (DEBUG) window.__cs = { stroke, get pipes() { return pipes; }, get tw() { return tw; }, M, get fl() { return fl; }, get tumble() { return tumble; }, TRICKS, knows, done, cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, get grinds() { return grinds; }, grindU, grindY, get ollie() { return ollie; }, get party() { return party; }, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
