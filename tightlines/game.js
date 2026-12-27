@@ -4,6 +4,7 @@ import { mid, half, shore, height, shoalAt, SITES, ROCKS, LANDING, END, FT } fro
 import { U, setHour, buildSky, buildWater } from './water.js';
 import { buildPlants, buildLand, buildRocks, buildLandmarks, buildGulls, buildCanoe } from './scenery.js';
 import { FISH, KINDS, hatch, fight as plan, lbs, inches, drawFish, buildFish } from './fish.js';
+import { buildPaint } from './paint.js';
 import { drawChart, place } from './chart.js';
 import { audio } from './audio.js';
 
@@ -15,14 +16,15 @@ const DEBUG = new URLSearchParams(location.search).has('debug');
 // sweep: stretches the time a fish takes to cross the bar. zone: widens the catching range. line: slips before it breaks.
 // hook: seconds to set the hook. help: how far a cast is nudged toward the nearest rise.
 const PACE = {
-  easy: { name: 'Easy going', sweep: 1.4, zone: .07, line: 7, hook: 3.2, help: .5, note: 'Slower fish, a wider range and a little help with aim.' },
-  steady: { name: 'Steady', sweep: 1.1, zone: .02, line: 5, hook: 2.1, help: .25, note: 'Fish run at their natural speed.' },
+  easy: { name: 'Easy going', sweep: 1.4, zone: .07, line: 7, hook: 3.2, help: .3, note: 'Slower fish, a wider range and a little help with aim.' },
+  steady: { name: 'Steady', sweep: 1.1, zone: .02, line: 5, hook: 2.1, help: .12, note: 'Fish run at their natural speed.' },
   sporting: { name: 'Sporting', sweep: .85, zone: -.02, line: 4, hook: 1.4, help: 0, note: 'Fast fish, light line and no help.' },
 };
 const DAWN = 6.25, DUSK = 19.75, HOURS_PER_SEC = 1 / 120;       // an hour on the river is two minutes
 const SPOTS = 4, SPOT_HOURS = [2.4, 5.2];                       // how many spots at once, and how long each one lasts
-const NEAR = 5, FAR = 28;                                        // shortest and longest cast, in metres
-const LOAD = .24, FAST = 2.3;                                    // full rod load and full swipe speed, in screen heights
+const NEAR = 4, FAR = 28;                                        // shortest and longest cast, in metres
+const LOAD = .3, SWEEP = .4, FAST = 3.2;                         // the pull, the swipe and the swipe speed that count as full, in screen heights
+const LAZY = .35;                                                // share of the pull's reach that even the gentlest swipe gets
 const TOP_SPEED = 6.6;
 
 // ---------- saved progress ----------
@@ -38,15 +40,15 @@ THREE.ColorManagement.enabled = false;                          // colours are m
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .06, 1200); scene.fog = new THREE.FogExp2(0, .003);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x6d6650, 2), sun = new THREE.DirectionalLight(0xffffff, 2); scene.add(hemi, sun);
-let water, canoe, gulls, fish3, ratio = min(devicePixelRatio, 2);
-function resize() { const w = innerWidth, h = innerHeight; ratio = min(ratio, Math.sqrt(4.2e6 / (w * h))); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 64 : 52; camera.updateProjectionMatrix(); water?.size(w * ratio, h * ratio); }
+let water, canoe, gulls, fish3, paint, ratio = min(devicePixelRatio, 2);
+function resize() { const w = innerWidth, h = innerHeight; ratio = min(ratio, Math.sqrt(3.4e6 / (w * h))); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 64 : 52; camera.updateProjectionMatrix(); water?.size(w * ratio, h * ratio); paint?.size(floor(w * ratio), floor(h * ratio)); }
 addEventListener('resize', resize);
 
 // a camera-facing strip: used for the rod and the line
 function strip(n, color) { const g = new THREE.BufferGeometry(), p = new THREE.BufferAttribute(new Float32Array(n * 6), 3), c = new Float32Array(n * 6), ix = []; for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); for (let i = 0; i < n; i++) { const q = new THREE.Color(color(i / (n - 1))); q.toArray(c, i * 6); q.multiplyScalar(.55).toArray(c, i * 6 + 3); } g.setAttribute('position', p); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })), a = V(), b = V(); m.frustumCulled = false; m.visible = false;
   m.draw = (pts, w) => { for (let i = 0; i < n; i++) { a.copy(pts[min(n - 1, i + 1)]).sub(pts[max(0, i - 1)]); b.copy(camera.position).sub(pts[i]); const d = b.length(); a.cross(b).normalize().multiplyScalar(w(i / (n - 1), d)); p.setXYZ(i * 2, pts[i].x + a.x, pts[i].y + a.y, pts[i].z + a.z); p.setXYZ(i * 2 + 1, pts[i].x - a.x, pts[i].y - a.y, pts[i].z - a.z); } p.needsUpdate = true; }; scene.add(m); return m; }
 const rod = strip(22, t => t < .13 ? '#c49a68' : t < .16 ? '#d9b45c' : abs((t * 6) % 1 - .5) < .05 ? '#d9b45c' : '#5b2a22'), line = strip(26, () => '#f3efe2');
-const rodP = Array.from({ length: 22 }, () => V()), lineP = Array.from({ length: 26 }, () => V());
+line.material.depthTest = false; const rodP = Array.from({ length: 22 }, () => V()), lineP = Array.from({ length: 26 }, () => V());
 const reel = new THREE.Group(); { const m = new THREE.MeshPhongMaterial({ color: '#8d8a80', shininess: 90, specular: '#ddd8c8', fog: false }), k = new THREE.MeshPhongMaterial({ color: '#39342c', fog: false }); const a = new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .05, 20).rotateZ(PI / 2), m), b = new THREE.Mesh(new THREE.CylinderGeometry(.027, .027, .056, 18).rotateZ(PI / 2), k), arm = reel.arm = new THREE.Group(), h = new THREE.Mesh(new THREE.BoxGeometry(.008, .085, .012), m), kn = new THREE.Mesh(new THREE.CylinderGeometry(.01, .012, .03, 10).rotateZ(PI / 2), k); kn.position.set(.018, .04, 0); arm.add(h, kn); arm.position.x = .036; reel.add(a, b, arm); reel.visible = false; scene.add(reel); }
 const float = new THREE.Group(); { const red = new THREE.MeshLambertMaterial({ color: '#b4362c' }), white = new THREE.MeshLambertMaterial({ color: '#f6f0e0' }); float.add(new THREE.Mesh(new THREE.SphereGeometry(.085, 18, 10, 0, 7, 0, PI / 2), red), new THREE.Mesh(new THREE.SphereGeometry(.085, 18, 10, 0, 7, PI / 2, PI / 2), white), new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .22, 8).translate(0, .1, 0), red)); float.visible = false; scene.add(float); }
 const drops = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const k = c.getContext('2d'); k.fillStyle = '#fff'; k.beginPath(); k.arc(16, 16, 13, 0, 7); k.fill(); const dot = new THREE.CanvasTexture(c); const N = 90, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3).fill(-50), v = Array.from({ length: N }, () => V()); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: '#f7f5ea', size: .035, map: dot, transparent: true, opacity: .85, depthWrite: false })); m.frustumCulled = false; scene.add(m); let at = 0; return { m, splash(x, z, k = 1) { for (let i = 0; i < 26 * k; i++) { const a = random() * 7, s = random() * 1.4 * k; p.set([x + cos(a) * .15, .05, z + sin(a) * .15], at * 3); v[at].set(cos(a) * s, 1.2 + random() * 2.4 * k, sin(a) * s); at = (at + 1) % N; } water.ring(x, z, 1.5 * min(1.5, k)); }, step(dt) { for (let i = 0; i < N; i++) if (p[i * 3 + 1] > -1) { v[i].y -= 9 * dt; p[i * 3] += v[i].x * dt; p[i * 3 + 1] += v[i].y * dt; p[i * 3 + 2] += v[i].z * dt; if (p[i * 3 + 1] < 0) p[i * 3 + 1] = -50; } g.attributes.position.needsUpdate = true; } }; })();
@@ -87,18 +89,27 @@ function fishHere(s) { site = s; goal = null; mode = 'ready'; me.v = 0; me.turn 
 let canoeTo = null;
 function ready() { mode = 'ready'; cast = null; bout = null; quiet(); document.body.classList.remove('busy'); buttons('', 'Paddle on'); if ((save.seen.cast | 0) < 3) { hint('Pull down to load the rod, then swipe up toward the rings'); $('swipe').classList.add('on'); } else hint(''); }
 function leave() { mode = 'paddle'; site = null; rises = []; cast = null; canoeTo = null; buttons(); hint(''); $('swipe').classList.remove('on'); document.body.classList.remove('busy'); }
-function rise(old) { const s = site.site, a0 = facing(s); let best = null; for (let i = 0; i < 90; i++) { const a = a0 + (random() - .5) * .74, d = 9 + random() * 16, x = s.x - sin(a) * d, z = s.z - cos(a) * d; best = { x, z, d, a, t: random() * 1.2, life: 26 + random() * 22 }; if (shore(x, z) < -1.4 && !ROCKS.some(r => hypot(r[0] - x, r[1] - z) < r[2] + .8) && !rises.some(r => r !== old && abs(r.a - a) < .17)) return best; } best.x = lerp(s.x, s.tx, .55); best.z = lerp(s.z, s.tz, .55); return best; }
+function rise(old) { const s = site.site, a0 = facing(s); let best = null; for (let i = 0; i < 90; i++) { const a = a0 + (random() - .5) * .74, d = 9 + random() * 13, x = s.x - sin(a) * d, z = s.z - cos(a) * d; best = { x, z, d, a, t: random() * 1.2, life: 26 + random() * 22 }; if (shore(x, z) < -1.4 && !ROCKS.some(r => hypot(r[0] - x, r[1] - z) < r[2] + .8) && !rises.some(r => r !== old && abs(r.a - a) < .17)) return best; } best.x = lerp(s.x, s.tx, .55); best.z = lerp(s.z, s.tz, .55); return best; }
 
-function throwLine(load, speed, ang) {
-  const power = clamp(load * .5 + speed * .55, 0, 1); let d = NEAR + (FAR - NEAR) * power, b = clamp(atan(tan(clamp(ang, -1.2, 1.2)) * tan(camera.fov * PI / 360) * .9), -.6, .6);
-  const a = me.a - b; let x = me.x - sin(a) * d, z = me.z - cos(a) * d; const nearest = () => rises.reduce((q, r) => { const e = hypot(r.x - x, r.z - z); return e < q[0] ? [e, r] : q; }, [99]);
-  let [e, r] = nearest(); if (e < 8) { x = lerp(x, r.x, pace().help); z = lerp(z, r.z, pace().help); [e, r] = nearest(); }
+// The pull sets how far the cast could go. How long and how fast you swipe sets how much of that you get.
+const reach = (load, swipe) => NEAR + (FAR - NEAR) * load * (LAZY + (1 - LAZY) * swipe);
+// The float follows the line your finger draws: carry the swipe on up the screen until it crosses the water at that distance.
+function bearing(from, to, d) {
+  const at = b => { const a = me.a - b; return pt.set(me.x - sin(a) * d, 0, me.z - cos(a) * d).project(camera); }, w = innerWidth, h = innerHeight, m = (to.x - from.x) / max(1, from.y - to.y); let lo = -.62, hi = .62;
+  for (let i = 0; i < 18; i++) { const b = (lo + hi) / 2, p = at(b), px = (p.x + 1) / 2 * w, py = (1 - p.y) / 2 * h; if (px < from.x + m * (from.y - py)) lo = b; else hi = b; } return (lo + hi) / 2;
+}
+function throwLine(load, len, speed, from, to) {
+  const d = reach(load, len * .5 + speed * .5), b = bearing(from, to, d), a = me.a - b; let x = me.x - sin(a) * d, z = me.z - cos(a) * d;
+  const nearest = () => rises.reduce((q, r) => { const e = hypot(r.x - x, r.z - z); return e < q[0] ? [e, r] : q; }, [99]);
+  let [e, r] = nearest(); if (e < 5) { x = lerp(x, r.x, pace().help); z = lerp(z, r.z, pace().help); [e, r] = nearest(); }
   cast = { x, z, d: hypot(x - me.x, z - me.z), t: 0, time: .75 + d * .032 - speed * .25, off: e, rise: r, from: rodP[21].clone(), high: 2 + d * (.2 - speed * .06) }; mode = 'fly'; buttons(); hint(''); $('swipe').classList.remove('on'); document.body.classList.add('busy'); save.seen.cast = (save.seen.cast | 0) + 1; audio.do('cast', .6 + speed * .6);
 }
 function splashdown() {
   audio.do('plop'); drops.splash(cast.x, cast.z, .5); const ft = `${round(cast.d * FT)} feet`;
   if (shore(cast.x, cast.z) > -.4) { call('On the bank', 'Reel in and try again', 2); mode = 'reelin'; cast.t = 0; return; }
-  if (cast.off < 1.9) call('Right on the rise', ft); else if (cast.off < 5) call('Good cast', ft); else call('Wide of the rise', ft);
+  const r = cast.rise, off = r ? hypot(r.x - me.x, r.z - me.z) - cast.d : 0, sideways = r ? wrap(atan2(-(cast.x - me.x), -(cast.z - me.z)) - atan2(-(r.x - me.x), -(r.z - me.z))) * cast.d : 0;
+  const by = abs(off) >= abs(sideways) ? `${max(5, round(abs(off) * FT / 5) * 5)} feet ${off > 0 ? 'short' : 'long'}` : `${max(5, round(abs(sideways) * FT / 5) * 5)} feet ${sideways > 0 ? 'left' : 'right'}`;
+  if (cast.off < 1.9) call('Right on the rise', ft); else call(cast.off < 5 ? 'Good cast' : 'Wide of the rise', `${ft}, about ${by}`);
   const q = cast.off; cast.wait = q < 1.9 ? 1.8 + random() * 2.4 : q < 5 ? 3 + random() * 4 : 6 + random() * 6; cast.none = q > 8 && random() < .5; cast.luck = q < 1.9 ? 1 : q < 5 ? .45 : 0; cast.t = 0; cast.nib = cast.wait * .55; cast.dip = 0; mode = 'wait'; buttons('', 'Reel in');
 }
 function strike() { mode = 'strike'; cast.t = 0; buttons(); audio.do('strike'); drops.splash(cast.x, cast.z, .7); call('Fish on!', 'Tap to set the hook', 0); }
@@ -157,18 +168,23 @@ $('bDawn').onclick = () => { $('fade').classList.add('on'); setTimeout(() => { i
 
 // ---------- touch, mouse and keys ----------
 const hold = { id: null, x: 0, y: 0 }, keys = {}; let pullG = null;
-const H = () => innerHeight, rodLoad = () => pullG ? clamp((pullG.low.y - pullG.y0) / (H() * LOAD), 0, 1) : 0;
+const H = () => innerHeight, full = p => clamp((H() - p.y0) * .8, H() * .18, H() * LOAD), rodLoad = () => pullG ? clamp((pullG.low.y - pullG.y0) / full(pullG), 0, 1) : 0;
 $('game').addEventListener('pointerdown', e => {
   audio.wake(); if (sheet) return; if (mode === 'fight') return pull(); if (mode === 'strike') return hookSet();
   if (mode === 'paddle' && hold.id === null) { hold.id = e.pointerId; hold.x = e.clientX; hold.y = e.clientY; }
-  if (mode === 'ready' && !pullG) { pullG = { id: e.pointerId, y0: e.clientY, low: { x: e.clientX, y: e.clientY }, path: [[e.timeStamp, e.clientX, e.clientY]], v: 0 }; mode = 'load'; }
+  if (mode === 'ready' && !pullG) { pullG = { id: e.pointerId, y0: e.clientY, low: { x: e.clientX, y: e.clientY }, path: [[e.timeStamp, e.clientX, e.clientY]] }; mode = 'load'; }
   try { $('game').setPointerCapture(e.pointerId); } catch { /* pen lifted already */ }
 });
 $('game').addEventListener('pointermove', e => {
   if (e.pointerId === hold.id) { hold.x = e.clientX; hold.y = e.clientY; }
-  if (pullG?.id === e.pointerId) { const p = pullG; p.path.push([e.timeStamp, e.clientX, e.clientY]); if (e.clientY > p.low.y) { p.low = { x: e.clientX, y: e.clientY }; p.v = 0; } const back = p.path.findLast(q => e.timeStamp - q[0] > 45) || p.path[0], dt = max(8, e.timeStamp - back[0]) / 1000; p.v = max(p.v, (back[2] - e.clientY) / H() / dt); if (p.low.y - e.clientY > H() * .34) release(e); }
+  if (pullG?.id === e.pointerId) { const p = pullG; p.path.push([e.timeStamp, e.clientX, e.clientY]); if (e.clientY >= p.low.y) { p.low = { x: e.clientX, y: e.clientY }; p.path = [p.path.at(-1)]; } if (p.low.y - e.clientY > H() * .5) release(e); }
 });
-function release(e) { const p = pullG; pullG = null; const up = p.low.y - e.clientY, dx = e.clientX - p.low.x; if (up < H() * .05 || p.low.y - p.y0 < H() * .03) { ready(); hint('Pull down first, then swipe up toward the rings', 5); $('swipe').classList.add('on'); return; } throwLine(clamp((p.low.y - p.y0) / (H() * LOAD), 0, 1), clamp((p.v - .3) / (FAST - .3), 0, 1), atan2(dx, up)); }
+function release(e) {
+  const p = pullG, load = rodLoad(), up = p.low.y - e.clientY; pullG = null; if (up < H() * .04 || p.low.y - p.y0 < H() * .03) { ready(); hint('Pull down first, then swipe up toward the rings', 5); $('swipe').classList.add('on'); return; }
+  p.path.push([e.timeStamp, e.clientX, e.clientY]); let v = 0;                                                    // best speed held for at least a tenth of a second, so a twitch doesn't count
+  p.path.forEach((q, i) => { const s = p.path.slice(i + 1).find(r => r[0] - q[0] >= 100); if (s) v = max(v, (q[2] - s[2]) / (s[0] - q[0])); }); if (!v) v = up / 100;
+  throwLine(load, clamp(up / (H() * SWEEP), 0, 1), clamp((v * 1000 / H() - .3) / (FAST - .3), 0, 1), p.low, { x: e.clientX, y: e.clientY });
+}
 const up = e => { if (e.pointerId === hold.id) hold.id = null; if (pullG?.id === e.pointerId) { if (e.type === 'pointercancel') { pullG = null; ready(); } else release(e); } };
 for (const t of ['pointerup', 'pointercancel']) $('game').addEventListener(t, up);
 addEventListener('pointerup', () => audio.wake()); addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault());
@@ -229,6 +245,7 @@ function fishing(dt) {
 }
 const pt = V(); const tags = [0, 1].map(() => { const s = document.createElement('span'); $('marks').append(s); return s; });
 function labels() { tags.forEach((s, i) => { const r = rises[i], on = r && (mode === 'ready' || mode === 'load') && !sheet && stand > .8; if (on) { pt.set(r.x, .1, r.z).project(camera); const ft = `${round(hypot(r.x - me.x, r.z - me.z) * FT / 5) * 5} ft`; if (s.textContent !== ft) s.textContent = ft; s.style.transform = `translate(${(pt.x + 1) / 2 * innerWidth}px,${(1 - pt.y) / 2 * innerHeight}px)`; } s.style.opacity = on && pt.z < 1 ? 1 : 0; }); }
+function tagReach() { const s = $('reach'), on = mode === 'load' && rodLoad() > .02; s.classList.toggle('on', on); if (on) { const t = `Up to ${round(reach(rodLoad(), 1) * FT / 5) * 5} ft`; if (s.textContent !== t) s.textContent = t; s.style.transform = `translate(${clamp(pullG.low.x, 130, innerWidth - 130)}px,${pullG.y0}px)`; } }
 let hudT = 0;
 function hud(dt) { if ((hudT -= dt) > 0) return; hudT = .12; $('time').textContent = clock(save.hour); $('day').textContent = `Day ${save.day}`; const s = mode === 'paddle' && goal; $('guide').hidden = !s; if (s) { $('gName').textContent = s.site.name; $('gInfo').textContent = `${round(hypot(s.site.x - me.x, s.site.z - me.z) * 1.0936 / 5) * 5} yards, until ${clock(s.until)}`; $('needle').style.transform = `rotate(${-wrap(aim(s.site.x, s.site.z) - me.a)}rad)`; } }
 let slow = 0, frames = 0;
@@ -238,14 +255,14 @@ function tick(dt) {
   setHour(save.hour); scene.fog.color.copy(U.uLow.value).lerp(U.uMid.value, .3); scene.fog.density = U.uFog.value * .9; hemi.color.copy(U.uAmb.value).lerp(U.uTop.value, .22); sun.color.copy(U.uSunCol.value); sun.position.copy(U.uSunDir.value).multiplyScalar(50); sun.position.y += 12;
   if (canoeTo && live) { const k = ease(1.7, dt); me.x = lerp(me.x, canoeTo.x, k); me.z = lerp(me.z, canoeTo.z, k); me.a += wrap(canoeTo.a - me.a) * k; me.turn *= 1 - k; }
   if (mode === 'title') me.a = aim(me.x - 60, mid(me.x - 60)); if (mode === 'paddle') paddling(dt); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); tackle(dt); movePaddle(); drops.step(dt); labels(); hud(dt);
-  water.u.uCanoe.value.set(me.x, me.z, -sin(me.a), cos(me.a)); audio.tick(dt, shoalAt(me.x), me.v);
+  tagReach(); water.u.uCanoe.value.set(me.x, me.z, -sin(me.a), cos(me.a)); audio.tick(dt, shoalAt(me.x), me.v);
 }
-function render() { water.mirror(renderer, scene, camera, [rod, line, reel, canoe.paddle, drops.m]); renderer.render(scene, camera); }
+function render() { water.mirror(renderer, scene, camera, [rod, line, reel, canoe.paddle, drops.m]); line.visible = false; renderer.setRenderTarget(paint.target); renderer.render(scene, camera); paint.show(renderer); if (rod.visible) { line.visible = true; renderer.autoClear = false; renderer.render(line, camera); renderer.autoClear = true; } }      // the line goes on last, with the finest brush
 let last = 0;
 function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (raw > .25) return; tick(min(.05, raw)); render(); if (++frames > 90) { slow = raw > .024 ? slow + 1 : max(0, slow - .5); if (slow > 45 && ratio > .9) { ratio *= .85; slow = 0; resize(); } } }   // trade a little sharpness for smoothness if the frame rate drops
 
 // ---------- begin ----------
-const steps = [() => scene.add(buildSky()), () => buildLand(scene), () => buildPlants(scene), () => { buildRocks(scene); buildLandmarks(scene); }, () => { water = buildWater(); scene.add(water.mesh); gulls = buildGulls(scene); canoe = buildCanoe(); scene.add(canoe); }, () => { fish3 = buildFish(); scene.add(fish3); }, () => { resize(); freshSpots(); checkSpots(); tick(.016); render(); }];
+const steps = [() => scene.add(buildSky()), () => buildLand(scene), () => buildPlants(scene), () => { buildRocks(scene); buildLandmarks(scene); }, () => { water = buildWater(); paint = buildPaint(); scene.add(water.mesh); gulls = buildGulls(scene); canoe = buildCanoe(); scene.add(canoe); }, () => { fish3 = buildFish(); scene.add(fish3); }, () => { resize(); freshSpots(); checkSpots(); tick(.016); render(); }];
 (async () => {
   save.hour = clamp(save.hour, DAWN, DUSK); try { await Promise.race([Promise.all(['500 20px "Libre Franklin"', '700 20px "Libre Franklin"', '30px "IM Fell Double Pica"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch { /* fallbacks will do */ }
   for (let i = 0; i < steps.length; i++) { steps[i](); $('load').querySelector('i').style.width = (i + 1) / steps.length * 100 + '%'; await new Promise(r => setTimeout(r, 16)); }

@@ -25,6 +25,7 @@ nav { display: flex; gap: 10px; } nav button { min-width: 116px; min-height: 72p
 .loading #top, .title #top, .busy #top { opacity: 0; } .loading #top *, .title #top *, .busy #top * { pointer-events: none !important; }
 
 #marks span { position: fixed; left: 0; top: 0; padding: 3px 12px; margin: -52px 0 0 -34px; border-radius: 20px; background: rgba(43, 41, 33, .72); color: #fdf6e4; font-weight: 700; font-size: 21px; white-space: nowrap; pointer-events: none; }
+#reach { position: fixed; left: 0; top: 0; margin: -84px 0 0 -90px; width: 180px; padding: 8px 0; text-align: center; border-radius: 26px; background: rgba(43, 41, 33, .78); color: #fdf6e4; font-weight: 700; font-size: 25px; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; } #reach.on { opacity: 1; }
 #call { position: fixed; left: 50%; top: 21%; transform: translateX(-50%); width: 88vw; text-align: center; font: 400 clamp(38px, 6vw, 66px)/1.08 var(--display); color: #fffaf0; text-shadow: 0 2px 3px rgba(35, 28, 18, .85), 0 0 26px rgba(35, 28, 18, .75); opacity: 0; transition: opacity .3s; pointer-events: none; }
 #call.on { opacity: 1; } #call small { display: block; font: 600 clamp(21px, 2.4vw, 27px)/1.35 'Libre Franklin', Arial, sans-serif; margin-top: 8px; }
 #acts { position: fixed; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 16px; pointer-events: none; } #acts button { pointer-events: auto; } #acts button:empty { display: none; }

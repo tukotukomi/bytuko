@@ -34,12 +34,14 @@ export function buildSky() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p;}',
     fragmentShader: GLSL + `varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=skyCol(d);
-      vec2 q=d.xz/(max(d.y,0.)+.16);                                       // wet washes of cloud, drawn out toward the horizon
-      float a=fb(q*vec2(.55,1.3)+uTime*.004),b=fb(q*vec2(1.6,3.4)-uTime*.006+a*2.);
-      float w=smoothstep(.46,.78,a*.7+b*.4)*smoothstep(.02,.16,d.y);
-      c=mix(c,uCloud,w*.62);c=mix(c,uTop*.93,smoothstep(.55,.8,b)*w*.35);
+      float e=max(d.y,0.),az=atan(d.x,-d.z);                              // three washes laid one under the other, each with its own wet edge
+      float w1=(fb(vec2(az*2.2,e*3.+uTime*.002))-.5),w2=(fb(vec2(az*5.+4.,e*9.-uTime*.003))-.5);
+      float up=smoothstep(.27,.50,e+w1*.22+w2*.06),lo=smoothstep(.20,.05,e+w1*.10+w2*.05);
+      c=mix(uMid,mix(uTop,uMid,.22),up);c=mix(c,uLow,lo);
+      c=mix(c,uCloud,smoothstep(.02,.16,w1+w2*.35)*smoothstep(.1,.22,e)*(1.-up)*.6);
+      c=mix(c,uTop*.9,smoothstep(.05,.13,w2)*up*.3);
+      float gl=max(dot(d,uSunDir),0.);c+=uSunCol*(pow(gl,8.)*.10+pow(gl,70.)*.12);float w=0.;
       float s=max(dot(d,uSunDir),0.);c+=uSunCol*smoothstep(.99925,.99965,s)*.8*(1.-w*.6);
-      c*=.985+.03*ns(gl_FragCoord.xy*.6);                                  // paper grain
       gl_FragColor=vec4(c,1.);}` }));
   m.frustumCulled = false; m.renderOrder = -10; return m;
 }
@@ -75,8 +77,8 @@ export function buildWater() {
       vec4 m=texture2D(uMap,p/vec2(${(MAPX * 2).toFixed(1)},${(MAPZ * 2).toFixed(1)})+.5);float sd=(m.r-.502)*85.,rough=m.g,deep=m.b*7.5;
       vec2 q=vec2(p.x,p.y-58.*sin(p.x*.0058)-22.*sin(p.x*.0131+1.9));float t=uTime;
       vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;
-      vec2 n=(texture2D(uN,q*vec2(.021,.043)-t*vec2(.013,.002)).xy-.5)*.9+(texture2D(uN,q*vec2(.083,.13)-t*vec2(.05,-.008)).xy-.5)*.75+(texture2D(uN,q*vec2(.3,.41)-t*vec2(.12,.02)).xy-.5)*.6;
-      n*=(.16+rough*.75)*mix(1.,.35,smoothstep(20.,220.,dist));
+      vec2 n=(texture2D(uN,q*vec2(.021,.043)-t*vec2(.013,.002)).xy-.5)*.9+(texture2D(uN,q*vec2(.083,.13)-t*vec2(.05,-.008)).xy-.5)*.75+(texture2D(uN,q*vec2(.3,.41)-t*vec2(.12,.02)).xy-.5)*.3;
+      n*=(.15+rough*.6)*mix(1.,.35,smoothstep(20.,220.,dist));
       float ringl=0.;
       for(int i=0;i<${RINGS};i++){float a=t-uRing[i].z;if(a<0.||a>4.5)continue;vec2 dv=p-uRing[i].xy;float l=length(dv),e=l-a*1.05,w=exp(-abs(e)*2.6)*uRing[i].w*(1.-a/4.5);if(l>7.)continue;float s=sin(e*8.5)*w;n+=dv/(l+.05)*s*.6;ringl+=max(s,0.)*.5;}
       vec3 N=normalize(vec3(n.x,1.,n.y));
@@ -86,7 +88,10 @@ export function buildWater() {
       vec3 body=mix(vec3(.50,.43,.25),vec3(.23,.35,.33),smoothstep(.1,2.2,deep));body=mix(body,vec3(.12,.22,.25),smoothstep(2.,6.5,deep));
       body*=(.62+.38*uAmb)*(.92+.2*fb(q*.09));
       vec3 c=mix(body,refl*.97,F);
-      float sp=pow(max(dot(reflect(-V,N),uSunDir),0.),260.);c+=uSunCol*sp*.75;
+      float sp=pow(max(dot(reflect(-V,N),uSunDir),0.),260.);c+=uSunCol*smoothstep(.25,.6,sp)*.4;
+      float br=fb(vec2(q.x*.10+q.y*.02,q.y*1.15)+vec2(-t*.02,0.)),b2=fb(vec2(q.x*.07+30.,q.y*.8)-vec2(t*.015,0.));      // long flat brush strokes across the water
+      float far=smoothstep(4.,16.,dist)*smoothstep(170.,50.,dist)*(1.-rough);
+      c=mix(c,body*.72+c*.12,smoothstep(.61,.645,br)*far*.62);c=mix(c,mix(uMid,uTop,.35)*.95,smoothstep(.66,.69,b2)*far*.45);
       float fo=fb(q*vec2(.32,1.15)-t*vec2(.55,0.))*.6+fb(q*vec2(1.4,3.1)-t*vec2(1.7,0.))*.45;
       float wh=smoothstep(.72-rough*.28,.92-rough*.22,fo)*smoothstep(.12,.7,rough);
       wh=max(wh,smoothstep(-.9,-.1,sd+sin(t*.9+p.x*.6)*.22+fo*.5-.4)*.22);
