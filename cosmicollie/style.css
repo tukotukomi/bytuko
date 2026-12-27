@@ -137,3 +137,29 @@ li.done { color: #2f9a3e; }
   .two { zoom: .87; width: min(700px, 88vw); } #over { justify-content: center; padding-right: 24px; }
   #title .dock { width: min(440px, 60%); gap: 7px; } #questCard { zoom: .9; }
 }
+
+/* playing together: the room card, the race board, and the others on the energy bar */
+.chip svg { width: 24px; margin-right: 7px; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; } #friends { display: flex; align-items: center; justify-content: center; }
+#title .row { flex-wrap: wrap; justify-content: center; }
+.partying #title { visibility: hidden; opacity: 0; } #party { z-index: 3; background: rgba(18, 10, 50, .45); }
+#party .card { display: flex; flex-direction: column; align-items: center; gap: 10px; } #party .card > div { width: 100%; } #party h2 { margin-bottom: 4px; }
+#party input { width: 100%; min-width: 0; height: 46px; padding: 4px 14px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; font: inherit; font-size: 19px; color: var(--ink); text-align: center; -webkit-user-select: text; user-select: text; touch-action: auto; } #party input:focus { outline: 4px solid var(--blue); }
+#pType { text-transform: uppercase; letter-spacing: .08em; } #pType::placeholder, #pName::placeholder { color: #b7a6bd; }
+.field, #pJoin { display: block; width: 100%; } .field span, #pJoin label { display: block; font-size: 15px; margin-bottom: 4px; } .ways { display: flex; flex-direction: column; align-items: center; gap: 14px; } #pJoin .btn { flex: none; height: 46px; }
+#pNote { color: #c2264d; font-size: 15px; } #pNote:empty, #pSay:empty { display: none; } .fine { font-size: 14px; font-weight: 500; }
+#pQr { width: min(190px, 100%); aspect-ratio: 1; margin: 2px auto 6px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; overflow: hidden; } #pQr svg { display: block; width: 100%; height: 100%; }
+#pCode { font-size: 34px; font-weight: 700; line-height: 1.15; letter-spacing: .06em; -webkit-user-select: text; user-select: text; } .mid { justify-content: center; flex-wrap: wrap; margin-top: 8px; } #party .chip { min-height: 42px; padding: 6px 16px; }
+#pList li, #overR li { align-items: center; gap: 8px; font-size: 17px; } #pList span, #overR span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dot { flex: none; width: 17px; height: 17px; border: 2.5px solid var(--ink); border-radius: 50%; } #overR .first { color: #b06a00; font-weight: 700; } #overR .first b::before { content: '★ '; }
+.pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 7px 0; border: dashed rgba(58, 36, 66, .2); border-width: 2px 0; } .pick p { flex: 1; min-width: 0; line-height: 1.15; } .pick b { display: block; font-size: 19px; } .pick small { font-weight: 500; }
+#party .after { margin-top: 10px; } #party .after .btn { min-width: 0; padding: 9px 26px 11px; font-size: 22px; } #pSay { font-size: 15px; }
+#overR { display: none; } .racing #overR { display: block; } .racing #overQ, .racing #over .power, .racing #growB { display: none; } #overP:empty { display: none; }
+.rival { position: absolute; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border: 2.5px solid var(--ink); border-radius: 50%; transition: left .25s; z-index: 1; }
+@media (min-aspect-ratio: 4/5) and (max-height: 560px) {
+  #party .two { display: grid; width: min(660px, 88vw); } #party #pHome { width: min(600px, 86vw); gap: 7px; padding: 10px 20px 12px; } #pHome .ways { flex-direction: row; justify-content: center; align-items: flex-end; } #pHome .ways form { width: 230px; } #pHome .field { display: flex; align-items: center; justify-content: center; gap: 12px; } #pHome .field input { width: 200px; } #pHome .field span { margin: 0; }
+  #party input, #pJoin .btn { height: 40px; } #pQr { width: min(148px, 42vh); } #pCode { font-size: 28px; } #pList li { padding: 2px 0; font-size: 15.5px; } .mid { margin-top: 4px; } #party .chip { min-height: 36px; padding: 3px 13px; font-size: 15px; } #party .after { margin-top: 6px; } #party .after .btn { font-size: 19px; padding: 5px 22px 7px; } .pick { margin: 4px 0; padding: 4px 0; }
+}
+@media (max-aspect-ratio: 4/5) { #party .card { gap: 8px; } #party .row.mid { flex-wrap: nowrap; } }
+@media (max-aspect-ratio: 4/5) and (max-height: 740px) { #pQr { width: 138px; } #pCode { font-size: 28px; } #pRoom { padding: 10px 18px 12px; } #pRoom h2 { font-size: 19px; } #pList li { padding: 2px 0; font-size: 15.5px; } }
+@media (max-aspect-ratio: 4/5) { #title .row { flex-wrap: nowrap; gap: 8px; } #title .row .chip { padding-left: 13px; padding-right: 13px; white-space: nowrap; } }
+@media (min-aspect-ratio: 4/5) and (max-height: 560px) { #title .acts { gap: 9px; } #title .row { flex-wrap: nowrap; gap: 8px; } #title .row .chip { padding-left: 11px; padding-right: 11px; font-size: 15.5px; white-space: nowrap; } #title .row .chip svg { width: 21px; margin-right: 5px; } #go { min-width: 108px; padding-left: 20px; padding-right: 20px; } }
+@media (min-aspect-ratio: 4/5) and (max-height: 560px) and (max-width: 760px) { #title .dock { width: 60%; } #friends svg { display: none; } }

@@ -59,12 +59,13 @@ INK.onBeforeCompile = s => {
 // ---------- a small builder that merges coloured primitives into one mesh ----------
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _c = new THREE.Color(), _v = new THREE.Vector3();
 class Build {
+  dye = null; low = false;             // dye: swaps some colours for others. low: fewer facets, for things that are never close
   p = []; n = []; c = []; i = [];
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
     _n3.getNormalMatrix(_m);
-    const P = g.attributes.position, N = g.attributes.normal, base = this.p.length / 3, fn = typeof color === 'function';
-    if (!fn) _c.set(color);
+    const P = g.attributes.position, N = g.attributes.normal, base = this.p.length / 3, fn = typeof color === 'function', dye = this.dye;
+    if (!fn) _c.set(dye?.[color] ?? color);
     for (let k = 0; k < P.count; k++) {
       _v.fromBufferAttribute(P, k).applyMatrix4(_m); this.p.push(_v.x, _v.y, _v.z);
       if (fn) _c.set(color(_v.x, _v.y, _v.z));
@@ -75,13 +76,13 @@ class Build {
     else for (let k = 0; k < P.count; k++) this.i.push(base + k);
     return this;
   }
-  ball(rx, ry, rz, x, y, z, c, ax, ay, az) { return this.add(new THREE.SphereGeometry(1, 20, 14), c, x, y, z, ax, ay, az, rx, ry, rz); }
-  hiBall(rx, ry, rz, x, y, z, c, ax, ay, az) { return this.add(new THREE.SphereGeometry(1, 40, 28), c, x, y, z, ax, ay, az, rx, ry, rz); }
+  ball(rx, ry, rz, x, y, z, c, ax, ay, az) { return this.add(this.low ? new THREE.SphereGeometry(1, 9, 6) : new THREE.SphereGeometry(1, 20, 14), c, x, y, z, ax, ay, az, rx, ry, rz); }
+  hiBall(rx, ry, rz, x, y, z, c, ax, ay, az) { return this.add(new THREE.SphereGeometry(1, this.low ? 20 : 40, this.low ? 14 : 28), c, x, y, z, ax, ay, az, rx, ry, rz); }
   cyl(rt, rb, h, x, y, z, c, ax, ay, az) { return this.add(new THREE.CylinderGeometry(rt, rb, h, 20), c, x, y, z, ax, ay, az); }
   rbox(w, h, d, x, y, z, c, r, ax, ay, az) { return this.box(w, h, d, r, x, y, z, c, ax, ay, az); }
-  cap(r, l, x, y, z, c, ax, ay, az) { return this.add(new THREE.CapsuleGeometry(r, l, 5, 12), c, x, y, z, ax, ay, az); }
+  cap(r, l, x, y, z, c, ax, ay, az) { return this.add(new THREE.CapsuleGeometry(r, l, this.low ? 3 : 5, this.low ? 8 : 12), c, x, y, z, ax, ay, az); }
   cone(r, h, x, y, z, c, ax, ay, az) { return this.add(new THREE.ConeGeometry(r, h, 16), c, x, y, z, ax, ay, az); }
-  torus(R, t, arc, x, y, z, c, ax, ay, az, sx, sy, sz) { return this.add(new THREE.TorusGeometry(R, t, 8, 40, arc), c, x, y, z, ax, ay, az, sx, sy, sz); }
+  torus(R, t, arc, x, y, z, c, ax, ay, az, sx, sy, sz) { return this.add(new THREE.TorusGeometry(R, t, this.low ? 5 : 8, this.low ? 20 : 40, arc), c, x, y, z, ax, ay, az, sx, sy, sz); }
   box(w, h, d, r, x, y, z, c, ax, ay, az) { return this.add(new RoundedBoxGeometry(w, h, d, 3, r), c, x, y, z, ax, ay, az); }
   geo() {
     const g = new THREE.BufferGeometry();
@@ -102,30 +103,36 @@ export function inked(geo, mat = SOLID) {
 // ---------- Ollie ----------
 // He stands sideways on the board, so the body is turned and the head looks back over his
 // shoulder at where he's going. His parts come from ollie.js.
-export function buildOllie() {
+// Suits for racing with friends, by seat: what replaces his cream, sand, orange, yellow and teal, and the white of his helmet.
+const SUITS = [null, null,
+  { [OL.SUIT]: 0x8fd2ff, [OL.SUIT_D]: 0x5fa8ec, [OL.ORANGE]: 0x2f7fe0, [OL.YEL]: 0xbfeaff, [OL.TEAL]: 0x2a5fc4, 0xfffaf0: 0x9ad8ff, 0xfff6e4: 0xcfeaff },
+  { [OL.SUIT]: 0xffaccf, [OL.SUIT_D]: 0xf08ab8, [OL.ORANGE]: 0xf0508e, [OL.YEL]: 0xffd6e8, [OL.TEAL]: 0xb84a9a, 0xfffaf0: 0xffb6d4, 0xfff6e4: 0xffdcea },
+  { [OL.SUIT]: 0xa6ea9e, [OL.SUIT_D]: 0x74cc78, [OL.ORANGE]: 0x35ab58, [OL.YEL]: 0xe4ffb8, [OL.TEAL]: 0x1f8a5c, 0xfffaf0: 0xaaf0a4, 0xfff6e4: 0xdcffd4 }];
+export function buildOllie(seat = 1, low = false) {
+  const Suit = class extends Build { dye = SUITS[seat]; low = low; };
   const root = new THREE.Group(), flip = new THREE.Group(), spin = new THREE.Group(), body = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group();
   root.add(flip); flip.add(spin); spin.add(body); body.add(torso); torso.add(head);
   root.scale.setScalar(1.75);
 
-  const b = new Build();                                             // the board: a stubby longboard with the rainbow down it
+  const b = new Suit();                                             // the board: a stubby longboard with the rainbow down it
   b.add(new THREE.SphereGeometry(1, 28, 14), 0xfff6e4, 0, 0.05, 0, 0, 0, 0, 0.21, 0.045, 0.74);
   RAINBOW.forEach((c, i) => b.box(0.032, 0.016, 1.02 - Math.abs(i - 2.5) * 0.11, 0.007, (i - 2.5) * 0.034, 0.092, 0, c));
   b.cone(0.05, 0.14, 0, -0.03, 0.5, 0xff7fb8, Math.PI, 0, 0);
   spin.add(b.mesh());
 
   body.rotation.y = -Math.PI / 2;
-  const legs = [-1, 1].map(s => { const l = new Build(); ollieLeg(l, 0, 0, s * 0.3); const g = l.mesh(); g.position.set(s * 0.16, 0.085, 0); body.add(g); return g; });   // rooted at the feet, which stay on the board
-  const t = new Build(); ollieBody(t, 0.42); torso.add(t.mesh());
+  const legs = [-1, 1].map(s => { const l = new Suit(); ollieLeg(l, 0, 0, s * 0.3); const g = l.mesh(); g.position.set(s * 0.16, 0.085, 0); body.add(g); return g; });   // rooted at the feet, which stay on the board
+  const t = new Suit(); ollieBody(t, 0.42); torso.add(t.mesh());
   // Arms in two pieces, pointing straight out from the shoulder, so the elbows can bend.
   const arms = [-1, 1].map(s => {
     const band = (b, x, c) => b.torus(0.046, 0.013, Math.PI * 2, s * x, 0, 0, c, 0, Math.PI / 2, 0);
-    const u = new Build(), f = new Build(), arm = new THREE.Group(), fore = new THREE.Group();
+    const u = new Suit(), f = new Suit(), arm = new THREE.Group(), fore = new THREE.Group();
     u.cap(0.05, 0.075, s * 0.055, 0, 0, OL.SUIT, 0, 0, Math.PI / 2); band(u, 0.05, OL.PINK); band(u, 0.077, OL.ORANGE);
     f.cap(0.047, 0.07, s * 0.045, 0, 0, OL.SUIT, 0, 0, Math.PI / 2); band(f, 0.035, OL.YEL); band(f, 0.062, OL.TEAL); f.ball(0.056, 0.054, 0.054, s * 0.118, 0, 0, OL.ORANGE).ball(0.02, 0.026, 0.02, s * 0.11, 0.048, -0.012, OL.ORANGE);
     fore.add(f.mesh()); fore.position.x = s * 0.115; arm.add(u.mesh(), fore); arm.position.set(s * 0.14, 0.5, 0); torso.add(arm); arm.fore = fore; return arm;
   });
-  const h = new Build(); ollieHead(h, 0); head.add(h.mesh()); head.position.y = 0.8;
-  const tail = new THREE.Group(), tb = new Build();                   // the daisy antenna, on its spring
+  const h = new Suit(); ollieHead(h, 0); head.add(h.mesh()); head.position.y = 0.8;
+  const tail = new THREE.Group(), tb = new Suit();                   // the daisy antenna, on its spring
   ollieAntenna(tb); tail.add(tb.mesh()); tail.position.set(0.2, 0.17, 0.12); head.add(tail);
 
   return { root, flip, spin, body, torso, head, legs, arms, tail };
