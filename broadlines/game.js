@@ -113,7 +113,7 @@ function draw(s) { const early = save.hour < 8.5 || save.hour > 17, w = KINDS.ma
 const facing = s => atan2(-(s.tx - s.x), -(s.tz - s.z));
 function fishHere(s) { site = s; me.a = wrap(me.a + me.twist); me.twist = 0; if (!s.wild) goal = null; document.body.classList.add('fishing'); mode = 'ready'; me.v = 0; me.turn = 0; canoeTo = { x: s.site.x, z: s.site.z, a: me.a + wrap(facing(s.site) - me.a) }; rises = []; rises.push(rise()); rises.push(rise()); ready(); }
 let canoeTo = null;
-function ready() { mode = 'ready'; cast = null; bout = null; quiet(); const out = bareHook(); document.body.classList.remove('busy'); buttons('', 'Paddle on'); if ((save.seen.cast | 0) < 3) { hint('Pull down, then swipe up toward a ring'); $('swipe').classList.add('on'); } else if (out) hint(out, 6); else if (!save.seen.box) hint('Tap the picture in the corner to open your tackle box', 8); else hint(!save.seen.turn ? 'Drag sideways to turn and fish another side' : save.seen.up ? '' : 'Hold the up arrow to look up at the scenery', 7); }
+function ready() { mode = 'ready'; cast = null; bout = null; quiet(); const out = bareHook(); document.body.classList.remove('busy'); buttons('', 'Paddle on'); if ((save.seen.cast | 0) < 3) { hint('Pull down, then swipe up toward a ring'); $('swipe').classList.add('on'); } else if (out) hint(out, 6); else if (!save.seen.box) hint('Tap the picture in the corner to open your tackle box', 8); else hint(!save.seen.turn ? 'Drag sideways to turn and fish another side' : save.seen.look ? '' : 'Drag the trees or sky down to look up', 7); }
 // Out of that bait? Put on the next one, or a lure.
 function bareHook() { const l = rig(); if (l.tray !== 'bait' || box.left[l.id] > 0) return ''; const n = owned(box.packs).find(q => q.tray === 'bait' && box.left[q.id] > 0) || BY.pumpkin; box.tied = n.id; tieUI(); store(); return `That was the last of the ${l.name.toLowerCase()}. You have ${called(n)} on now.`; }
 // What the fish here are looking at: depth in feet (over the deep of the lake they hang partway down), the hour, and who's home.
@@ -127,13 +127,19 @@ function rise(old) {
   return { x: lerp(s.x, s.tx, .55), z: lerp(s.z, s.tz, .55), d: 9, a: facing(s), t: 0, life: 30, out: 0 };
 }
 // Turning in your seat. The canoe stays where it is.
-let spin = 0, spinBtn = 0, spun = 0;
+let spin = 0, spun = 0;
 // Looking up at the mountains, or down at the water. gaze: the angle now, 0 is the usual view. A cast always brings the view back first.
-let gaze = 0, liftBtn = 0, rising = 0, settle = false;
+let gaze = 0, rising = 0, settle = false;
 const HIGH = .8, LOW = -.3, lookingUp = () => abs(gaze) > .1;
-function tiltBy(d) { settle = false; gaze = clamp(gaze + d, LOW, HIGH); if (!save.seen.up && gaze > .3) { save.seen.up = 1; hint(''); } }
+// A drag moves the view when it starts on the scenery, or anywhere once you're looking around. On the water it casts.
+function scenery(e) {
+  if (lookingUp() && !settle) return true; if (e.clientY > innerHeight * .6) return false;          // low on the screen is always a cast
+  T.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, .5).unproject(camera).sub(camera.position); if (T.y > -.001) return true;
+  const k = -camera.position.y / T.y; return shore(camera.position.x + T.x * k, camera.position.z + T.z * k) > 0;
+}
+function tiltBy(d) { settle = false; gaze = clamp(gaze + d, LOW, HIGH); if (!save.seen.look && gaze > .3) { save.seen.look = 1; hint(''); } }
 function tilting(dt) {
-  let t = liftBtn; if (keys.ArrowUp || keys.KeyW) t = 1; if (keys.ArrowDown || keys.KeyS) t = -1; if (padIn && !padG && padIn.go) t = sign(padIn.go);
+  let t = 0; if (keys.ArrowUp || keys.KeyW) t = 1; if (keys.ArrowDown || keys.KeyS) t = -1; if (padIn && !padG && padIn.go) t = sign(padIn.go);
   if (sheet || mode !== 'ready') t = 0; rising = lerp(rising, t, ease(7, dt)); if (mode === 'ready' && abs(rising) > .01) tiltBy(rising * .8 * dt);
   document.body.classList.toggle('looking', mode === 'ready' && lookingUp() && !settle);
   if (mode === 'photo') return; if (mode !== 'ready' || settle || !t && !pullG && abs(rising) < .05 && !lookingUp()) { gaze *= 1 - ease(5, dt); if (abs(gaze) < .002) { gaze = 0; settle = false; } }
@@ -141,7 +147,7 @@ function tilting(dt) {
 }
 function turnBy(d) { me.a += d; if (canoeTo) canoeTo.a += d; me.twist -= d; if ((spun += abs(d)) > .26) { spun = 0; feel.do('notch', .7); } if (!save.seen.turn && abs(me.twist) > .5) { save.seen.turn = 1; hint(''); } }
 function turning(dt) {
-  let t = spinBtn; if (keys.ArrowLeft || keys.KeyA) t = -1; if (keys.ArrowRight || keys.KeyD) t = 1; if (padIn && !padG) t = padIn.turn || (abs(padIn.cx) > abs(padIn.cy) * 1.5 ? padIn.cx : 0) || t;
+  let t = 0; if (keys.ArrowLeft || keys.KeyA) t = -1; if (keys.ArrowRight || keys.KeyD) t = 1; if (padIn && !padG) t = padIn.turn || (abs(padIn.cx) > abs(padIn.cy) * 1.5 ? padIn.cx : 0) || t;
   if (sheet || mode !== 'ready') t = 0; spin = lerp(spin, t, ease(7, dt)); if (mode === 'ready' && abs(spin) > .01) turnBy(-spin * 1.15 * dt);
 }
 
@@ -245,15 +251,13 @@ for (const b of document.querySelectorAll('.shut')) b.onclick = () => show(null)
 $('bMap').onclick = () => show('map'); $('bBook').onclick = () => show('book'); $('bSet').onclick = () => show('opts');
 $('bRelease').onclick = () => { show(null); mode = 'free'; cast.t = 0; cast.wet = false; cast.go = fish3.position.clone(); audio.do('tap'); };
 $('bMain').onclick = () => { const s = here(); if (mode === 'paddle' && s) fishHere(s); else if (mode === 'ready') { settle = true; rising = 0; } };
-for (const [id, t] of [['tL', -1], ['tR', 1]]) { const b = $(id); b.onpointerdown = e => { spinBtn = t; feel.touch(); try { b.setPointerCapture(e.pointerId); } catch { /* lifted already */ } }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { spinBtn = 0; }; }
-for (const [id, t] of [['tU', 1], ['tD', -1]]) { const b = $(id); b.onpointerdown = e => { liftBtn = t; feel.touch(); try { b.setPointerCapture(e.pointerId); } catch { /* lifted already */ } }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { liftBtn = 0; }; }
 $('bBack').onclick = () => { if (mode === 'ready') leave(); else if (mode === 'wait') { mode = 'reelin'; cast.t = 0; buttons(); quiet(); } };
 // ---------- which stretch of river ----------
 // Each one is its own world, so choosing another remembers it and opens the page again there, already on the water.
 $('tPlace').textContent = `${HERE.name}, ${HERE.state}`;
 function placeSheet() {
   const list = $('places'); list.innerHTML = '';
-  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=13" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
+  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=14" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
 }
 function goTo(id) { try { localStorage.setItem('tl-place', id); sessionStorage.setItem('tl-go', '1'); } catch { /* private window: carried in the address instead */ } store(); $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('place'); let kept = false; try { kept = localStorage.getItem('tl-place') === id; } catch { /* no storage */ } if (!kept) u.searchParams.set('place', id); if (u.href === location.href) location.reload(); else location.replace(u.href); }, 450); }
 $('tGo').onclick = () => { audio.wake(); show('where'); }; $('mGo').onclick = () => { audio.do('tap'); show('where'); };
@@ -306,12 +310,13 @@ $('game').addEventListener('pointerdown', e => {
   audio.wake(); feel.touch(); if (sheet) return; if (mode === 'fight') return pull(); if (mode === 'strike') return hookSet();
   if (mode === 'photo') return lookDown(e);
   if (mode === 'paddle' && hold.id === null) { hold.id = e.pointerId; hold.x = e.clientX; hold.y = e.clientY; }
-  if (mode === 'ready' && !pullG && lookingUp() && !settle) pullG = { id: e.pointerId, turn: true, x0: e.clientX, y0: e.clientY };         // looking around: any drag moves the view
+  if (mode === 'ready' && !pullG && scenery(e)) pullG = { id: e.pointerId, turn: true, x0: e.clientX, y0: e.clientY };         // looking around
   else if (mode === 'ready' && !pullG) { pullG = { id: e.pointerId, x0: e.clientX, y0: e.clientY, low: { x: e.clientX, y: e.clientY }, path: [[e.timeStamp, e.clientX, e.clientY]] }; mode = 'load'; hint(''); $('swipe').classList.remove('on'); }
   try { $('game').setPointerCapture(e.pointerId); } catch { /* pen lifted already */ }
 });
 $('game').addEventListener('pointermove', e => {
   if (mode === 'photo') return lookMove(e);
+  if (e.pointerType === 'mouse') { const c = mode !== 'ready' && !pullG?.turn ? '' : pullG?.turn ? 'grabbing' : !pullG && scenery(e) ? 'grab' : ''; if ($('game').style.cursor !== c) $('game').style.cursor = c; }
   if (e.pointerId === hold.id) { hold.x = e.clientX; hold.y = e.clientY; }
   if (pullG?.id === e.pointerId) { const p = pullG, dx = e.clientX - p.x0;
     if (!p.turn && p.low.y - p.y0 < H() * .03 && abs(dx) > H() * .022 && abs(dx) > 1.5 * abs(e.clientY - p.y0)) { p.turn = true; p.x0 = e.clientX; p.y0 = e.clientY; mode = 'ready'; return; }          // sideways is a look around, down is a cast
@@ -326,9 +331,10 @@ function release(e) {
 }
 const up = e => { if (fingers.size) lookUp(e); if (e.pointerId === hold.id) hold.id = null; if (pullG?.id === e.pointerId) { if (pullG.turn) pullG = null; else if (e.type === 'pointercancel') { pullG = null; ready(); } else release(e); } };
 for (const t of ['pointerup', 'pointercancel']) $('game').addEventListener(t, up);
-addEventListener('pointerup', () => audio.wake()); addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault());
+addEventListener('pointerup', () => audio.wake()); addEventListener('click', e => { if (e.detail || e.target.id === 'go') e.target.closest?.('button')?.blur(); });          // or Space would press the last button again
+ addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault());
 addEventListener('keydown', e => { keys[e.code] = true; if (mode === 'photo' && !sheet && camKey(e)) return; if (e.repeat || e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && mode !== 'fight' && mode !== 'strike') return; audio.wake(); if (e.code === 'Escape' && sheet && !['catch', 'dusk'].includes(sheet)) return show(null); if (sheet) return; if (e.code === 'Space') { e.preventDefault(); if (mode === 'fight') pull(); else if (mode === 'strike') hookSet(); else if (mode === 'paddle' || mode === 'ready') $('bMain').click(); } if (e.code === 'KeyC' && ['paddle', 'ready'].includes(mode)) takeOut(); if (e.code === 'KeyT' && ['paddle', 'ready'].includes(mode)) show('box'); if (e.code === 'KeyM' && ['paddle', 'ready'].includes(mode)) show('map'); });
-addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; hold.id = null; spinBtn = liftBtn = 0; });
+addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; hold.id = null; });
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); store(); });
 
 // ---------- game controller ----------
