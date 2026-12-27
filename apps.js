@@ -44,6 +44,43 @@ window.APPS = [
     ]
   },
   {
+    id: "broad-lines",
+    name: "Broad Lines",
+    tagline: "Bass fishing by canoe.",
+    eyebrow: "Fishing",
+    category: "Game",
+    url: "https://bytuko.fun/broadlines/",
+    domain: "bytuko.fun/broadlines",
+    action: "Play",
+    icon: "broadlines/icon-192.png",
+    image: "media/broadlines.jpg",
+    focus: "48% 50%", // the bass and the lure
+    accent: "#dba63c",
+    facts: ["Free", "Browser + phone", "Fishing + birds"],
+    about: [
+      "Paddle a canoe down the Broad River in South Carolina, find where the fish are holding, and cast for smallmouth, largemouth and striped bass.",
+      "Pick from a tackle box of hand-drawn lures and live bait that grows as you land fish. When the fishing is slow, take out the camera and photograph the river's birds."
+    ]
+  },
+  {
+    id: "cosmic-ollie",
+    name: "Cosmic Ollie",
+    tagline: "Surf a river of starlight.",
+    eyebrow: "Space surfing",
+    category: "Game",
+    url: "https://bytuko.fun/cosmicollie/",
+    domain: "bytuko.fun/cosmicollie",
+    action: "Play",
+    icon: "cosmicollie/icon-192.png",
+    image: "media/cosmicollie.jpg",
+    accent: "#ff8a3d",
+    facts: ["Free", "1–4 players", "Browser + phone", "EN · ES · 中文"],
+    about: [
+      "Surf through five galaxies with Ollie the hippie astronaut. Gather stars and little planets for energy, then ollie off the end of the river and warp to the next one.",
+      "Learn flips, spins and rail grinds along the way, or make a room and race up to three friends down the same river."
+    ]
+  },
+  {
     id: "fractalize-studio",
     name: "Fractalize Studio",
     tagline: "Photos that move to music.",

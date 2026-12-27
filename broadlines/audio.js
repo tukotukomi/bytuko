@@ -56,6 +56,8 @@ export const audio = {
     if (what === 'shutter') { burst(5200, 2600, .028, .7, 1.2); burst(3000, 1500, .04, .6, 1.5, 'bandpass', t + .075); tone(210, 120, .05, .12, 'triangle', t + .07); }
     if (what === 'focus') { tone(2350, 2350, .05, .05, 'sine', t); tone(2350, 2350, .05, .05, 'sine', t + .09); }
     if (what === 'dial') burst(2600, 2100, .018, .3, 4);
+    if (what === 'latch') { burst(2100, 900, .035, .6, 2); tone(260, 170, .05, .16, 'triangle'); burst(1500, 700, .05, .5, 1.6, 'bandpass', t + .13); }
+    if (what === 'tie') { burst(3400, 2600, .03, .35, 4); tone(990, 990, .12, .06, 'triangle', t + .03); }
     if (what === 'bump') tone(120, 60, .2, .3);
   },
 };
