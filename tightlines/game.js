@@ -57,7 +57,7 @@ const drops = (() => { const c = document.createElement('canvas'); c.width = c.h
 
 // ---------- state ----------
 let mode = 'title', sheet = null, now = 0;                       // title, paddle, ready, load, fly, wait, strike, reelin, fight, lift, card, free
-const me = { x: LANDING.x, z: mid(LANDING.x) + 2, a: 0, v: 0, turn: 0, bob: 0 };       // a: heading, 0 looks toward -z
+const me = { x: LANDING.x, z: mid(LANDING.x) + 2, a: 0, v: 0, turn: 0, twist: 0 };       // a: where you're looking, 0 is toward -z. twist: how far the canoe points away from that
 const aim = (x, z) => atan2(-(x - me.x), -(z - me.z));          // heading that faces a point
 let spots = [], goal = null, site = null, cast = null, bout = null, rises = [], stroke = 0, side = 1, rodA = .9, bend = 0, stand = 0;
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -89,12 +89,24 @@ function draw(s) { const early = save.hour < 8.5 || save.hour > 17, w = KINDS.ma
 
 // ---------- fishing ----------
 const facing = s => atan2(-(s.tx - s.x), -(s.tz - s.z));
-function fishHere(s) { site = s; if (!s.wild) goal = null; document.body.classList.add('fishing'); mode = 'ready'; me.v = 0; me.turn = 0; canoeTo = { x: s.site.x, z: s.site.z, a: me.a + wrap(facing(s.site) - me.a) }; rises = []; rises.push(rise()); rises.push(rise()); ready(); }
+function fishHere(s) { site = s; me.a = wrap(me.a + me.twist); me.twist = 0; if (!s.wild) goal = null; document.body.classList.add('fishing'); mode = 'ready'; me.v = 0; me.turn = 0; canoeTo = { x: s.site.x, z: s.site.z, a: me.a + wrap(facing(s.site) - me.a) }; rises = []; rises.push(rise()); rises.push(rise()); ready(); }
 let canoeTo = null;
-function ready() { mode = 'ready'; cast = null; bout = null; quiet(); document.body.classList.remove('busy'); buttons('', 'Paddle on'); if ((save.seen.cast | 0) < 3) { hint('Pull down, then swipe up toward a ring'); $('swipe').classList.add('on'); } else hint(''); }
+function ready() { mode = 'ready'; cast = null; bout = null; quiet(); document.body.classList.remove('busy'); buttons('', 'Paddle on'); if ((save.seen.cast | 0) < 3) { hint('Pull down, then swipe up toward a ring'); $('swipe').classList.add('on'); } else hint(save.seen.turn ? '' : 'Drag sideways to turn and fish another side', 7); }
 function leave() { mode = 'paddle'; site = null; rises = []; cast = null; canoeTo = null; buttons(); hint(''); $('swipe').classList.remove('on'); document.body.classList.remove('busy', 'fishing'); }
 const sideView = () => atan(tan(baseFov * PI / 360) * camera.aspect);      // half the width of the view, as an angle
-function rise(old) { const s = site.site, a0 = facing(s); let best = null; for (let i = 0; i < 90; i++) { const a = a0 + (random() - .5) * 2 * min(.37, sideView() - .1), d = 9 + random() * 13, x = s.x - sin(a) * d, z = s.z - cos(a) * d; best = { x, z, d, a, t: random() * 1.2, life: 26 + random() * 22 }; if (shore(x, z) < -1.4 && !ROCKS.some(r => hypot(r[0] - x, r[1] - z) < r[2] + .8) && !rises.some(r => r !== old && abs(r.a - a) < .17)) return best; } best.x = lerp(s.x, s.tx, .55); best.z = lerp(s.z, s.tz, .55); return best; }
+// Fish rise wherever you're facing: first at a good casting distance, then closer in, and failing that anywhere round the canoe.
+function rise(old) {
+  const s = site.site, a0 = canoeTo ? canoeTo.a : me.a, w = min(.37, sideView() - .1);
+  for (const [n, wide, near] of [[90, w, 9], [60, w, 5], [90, PI, 6]]) for (let i = 0; i < n; i++) { const a = a0 + (random() * 2 - 1) * wide, d = near + random() * (22 - near), x = s.x - sin(a) * d, z = s.z - cos(a) * d; if (shore(x, z) < -1.4 && !ROCKS.some(r => hypot(r[0] - x, r[1] - z) < r[2] + .8) && !rises.some(r => r !== old && abs(wrap(r.a - a)) < .17)) return { x, z, d, a, t: random() * 1.2, life: 26 + random() * 22, out: 0 }; }
+  return { x: lerp(s.x, s.tx, .55), z: lerp(s.z, s.tz, .55), d: 9, a: facing(s), t: 0, life: 30, out: 0 };
+}
+// Turning in your seat. The canoe stays where it is.
+let spin = 0, spinBtn = 0, spun = 0;
+function turnBy(d) { me.a += d; if (canoeTo) canoeTo.a += d; me.twist -= d; if ((spun += abs(d)) > .26) { spun = 0; feel.do('notch', .7); } if (!save.seen.turn && abs(me.twist) > .5) { save.seen.turn = 1; hint(''); } }
+function turning(dt) {
+  let t = spinBtn; if (keys.ArrowLeft || keys.KeyA) t = -1; if (keys.ArrowRight || keys.KeyD) t = 1; if (padIn && !padG) t = padIn.turn || (abs(padIn.cx) > abs(padIn.cy) * 1.5 ? padIn.cx : 0) || t;
+  if (sheet || mode !== 'ready') t = 0; spin = lerp(spin, t, ease(7, dt)); if (mode === 'ready' && abs(spin) > .01) turnBy(-spin * 1.15 * dt);
+}
 
 // The pull sets how far the cast could go. How long and how fast you swipe sets how much of that you get.
 const reach = (load, swipe) => NEAR + (FAR - NEAR) * load * (LAZY + (1 - LAZY) * swipe);
@@ -146,7 +158,7 @@ let charted = false;
 function mapSheet() {
   if (!charted) { drawChart($('chart').firstElementChild); charted = true; }
   const pins = $('pins'), list = $('spots'); pins.innerHTML = list.innerHTML = '';
-  const b = document.createElement('div'); b.className = 'boat'; const [bx, by] = place(me.x, me.z); b.style.cssText = `left:${bx}%;top:${by}%;transform:rotate(${-me.a}rad)`; pins.append(b);
+  const b = document.createElement('div'); b.className = 'boat'; const [bx, by] = place(me.x, me.z); b.style.cssText = `left:${bx}%;top:${by}%;transform:rotate(${-me.a - me.twist}rad)`; pins.append(b);
   if (!spots.length) list.textContent = 'The river has gone quiet for the evening.';
   spots.slice().sort((a, b) => a.site.x - b.site.x).forEach((s, i) => {
     const [x, y] = place(s.site.x, s.site.z), p = document.createElement('button'); p.className = 'pin' + (s === goal ? ' on' : ''); p.style.cssText = `left:${x}%;top:${y}%;--p:${clamp((s.until - save.hour) / s.len, 0, 1) * 100}%`; p.innerHTML = `<b>${i + 1}</b>`; p.setAttribute('aria-label', s.site.name);
@@ -155,7 +167,7 @@ function mapSheet() {
     p.onclick = () => { audio.do('tap'); goal = s === site ? null : s; mapSheet(); }; pins.append(p); list.append(d);
   });
 }
-function travel(s) { $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { save.hour = min(save.hour + hypot(s.site.x - me.x, s.site.z - me.z) / 2600, s.until - .5 > save.hour ? s.until - .5 : save.hour); if (site) leave(); me.x = s.site.x; me.z = s.site.z; me.a = facing(s.site); me.v = 0; show(null); fishHere(s); snapCam = true; setTimeout(() => $('fade').classList.remove('on'), 250); }, 600); }
+function travel(s) { $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { save.hour = min(save.hour + hypot(s.site.x - me.x, s.site.z - me.z) / 2600, s.until - .5 > save.hour ? s.until - .5 : save.hour); if (site) leave(); me.twist = 0; me.x = s.site.x; me.z = s.site.z; me.a = facing(s.site); me.v = 0; show(null); fishHere(s); snapCam = true; setTimeout(() => $('fade').classList.remove('on'), 250); }, 600); }
 function bookSheet() {
   $('plates').innerHTML = ''; for (const k of KINDS) { const d = document.createElement('div'), pl = document.createElement('div'), b = save.best[k], n = save.count[k] || 0; plateOf(k, pl, !!n); d.append(pl); d.insertAdjacentHTML('beforeend', n ? `<p class="best">Best: ${lbs(b.lb)}, ${inches(b.len)}</p><p>Caught ${n}. ${FISH[k].note}</p>` : `<p class="best">Not caught yet</p><p>${FISH[k].note}</p>`); $('plates').append(d); }
   $('logT').hidden = !save.log.length; $('log').innerHTML = save.log.slice(0, 16).map(e => `<li>Day ${e.day}, ${clock(e.hour)}: ${FISH[e.kind].name}, ${lbs(e.lb)}, ${e.at}</li>`).join('');
@@ -167,6 +179,7 @@ for (const b of document.querySelectorAll('.shut')) b.onclick = () => show(null)
 $('bMap').onclick = () => show('map'); $('bBook').onclick = () => show('book'); $('bSet').onclick = () => show('opts');
 $('bRelease').onclick = () => { show(null); mode = 'free'; cast.t = 0; cast.wet = false; cast.go = fish3.position.clone(); audio.do('tap'); };
 $('bMain').onclick = () => { const s = here(); if (mode === 'paddle' && s) fishHere(s); };
+for (const [id, t] of [['tL', -1], ['tR', 1]]) { const b = $(id); b.onpointerdown = e => { spinBtn = t; feel.touch(); try { b.setPointerCapture(e.pointerId); } catch { /* lifted already */ } }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { spinBtn = 0; }; }
 $('bBack').onclick = () => { if (mode === 'ready') leave(); else if (mode === 'wait') { mode = 'reelin'; cast.t = 0; buttons(); quiet(); } };
 $('go').onclick = () => { document.body.classList.remove('title'); mode = 'paddle'; if (!save.seen.go) { save.seen.go = 1; hint('Touch and hold the water to paddle that way', 7); setTimeout(() => { if (mode === 'paddle' && !sheet) hint('Tap Chart to see where the fish are, or look for rings and jumping fish', 8); }, 8500); } };
 function dusk() { const n = save.today.length, top = save.today.reduce((a, b) => !a || b.lb > a.lb ? b : a, null); $('dT').textContent = `Sundown, day ${save.day}`; $('dP').textContent = n ? `${n} fish today. The best was a ${lbs(top.lb)} ${FISH[top.kind].name.toLowerCase()} from ${top.at}.` : 'No fish today. The river will be there in the morning.'; show('dusk'); }
@@ -178,12 +191,15 @@ const H = () => innerHeight, full = p => clamp((H() - p.y0) * .8, H() * .18, H()
 $('game').addEventListener('pointerdown', e => {
   audio.wake(); feel.touch(); if (sheet) return; if (mode === 'fight') return pull(); if (mode === 'strike') return hookSet();
   if (mode === 'paddle' && hold.id === null) { hold.id = e.pointerId; hold.x = e.clientX; hold.y = e.clientY; }
-  if (mode === 'ready' && !pullG) { pullG = { id: e.pointerId, y0: e.clientY, low: { x: e.clientX, y: e.clientY }, path: [[e.timeStamp, e.clientX, e.clientY]] }; mode = 'load'; hint(''); $('swipe').classList.remove('on'); }
+  if (mode === 'ready' && !pullG) { pullG = { id: e.pointerId, x0: e.clientX, y0: e.clientY, low: { x: e.clientX, y: e.clientY }, path: [[e.timeStamp, e.clientX, e.clientY]] }; mode = 'load'; hint(''); $('swipe').classList.remove('on'); }
   try { $('game').setPointerCapture(e.pointerId); } catch { /* pen lifted already */ }
 });
 $('game').addEventListener('pointermove', e => {
   if (e.pointerId === hold.id) { hold.x = e.clientX; hold.y = e.clientY; }
-  if (pullG?.id === e.pointerId) { const p = pullG; p.path.push([e.timeStamp, e.clientX, e.clientY]); if (e.clientY >= p.low.y) { p.low = { x: e.clientX, y: e.clientY }; p.path = [p.path.at(-1)]; } if (p.low.y - e.clientY > H() * .5) release(e); }
+  if (pullG?.id === e.pointerId) { const p = pullG, dx = e.clientX - p.x0;
+    if (!p.turn && p.low.y - p.y0 < H() * .03 && abs(dx) > H() * .022 && abs(dx) > 1.5 * abs(e.clientY - p.y0)) { p.turn = true; p.x0 = e.clientX; mode = 'ready'; return; }          // sideways is a look around, down is a cast
+    if (p.turn) { p.x0 = e.clientX; turnBy(dx / innerWidth * sideView() * 2.4); return; }
+    p.path.push([e.timeStamp, e.clientX, e.clientY]); if (e.clientY >= p.low.y) { p.low = { x: e.clientX, y: e.clientY }; p.path = [p.path.at(-1)]; } if (p.low.y - e.clientY > H() * .5) release(e); }
 });
 function release(e) {
   const p = pullG, load = rodLoad(), up = p.low.y - e.clientY; pullG = null; if (up < H() * .04 || p.low.y - p.y0 < H() * .03) { ready(); hint('Pull down first, then swipe up toward a ring', 5); $('swipe').classList.add('on'); return; }
@@ -191,11 +207,11 @@ function release(e) {
   p.path.forEach((q, i) => { const s = p.path.slice(i + 1).find(r => r[0] - q[0] >= 100); if (s) v = max(v, (q[2] - s[2]) / (s[0] - q[0])); }); if (!v) v = up / 100;
   throwLine(load, clamp(up / (H() * SWEEP), 0, 1), clamp((v * 1000 / H() - .3) / (FAST - .3), 0, 1), p.low, { x: e.clientX, y: e.clientY });
 }
-const up = e => { if (e.pointerId === hold.id) hold.id = null; if (pullG?.id === e.pointerId) { if (e.type === 'pointercancel') { pullG = null; ready(); } else release(e); } };
+const up = e => { if (e.pointerId === hold.id) hold.id = null; if (pullG?.id === e.pointerId) { if (pullG.turn) pullG = null; else if (e.type === 'pointercancel') { pullG = null; ready(); } else release(e); } };
 for (const t of ['pointerup', 'pointercancel']) $('game').addEventListener(t, up);
 addEventListener('pointerup', () => audio.wake()); addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault());
 addEventListener('keydown', e => { keys[e.code] = true; if (e.repeat || e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && mode !== 'fight' && mode !== 'strike') return; audio.wake(); if (e.code === 'Escape' && sheet && !['catch', 'dusk'].includes(sheet)) return show(null); if (sheet) return; if (e.code === 'Space') { e.preventDefault(); if (mode === 'fight') pull(); else if (mode === 'strike') hookSet(); else if (mode === 'paddle') $('bMain').click(); } if (e.code === 'KeyM' && ['paddle', 'ready'].includes(mode)) show('map'); });
-addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; hold.id = null; });
+addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; hold.id = null; spinBtn = 0; });
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); store(); });
 
 // ---------- game controller ----------
@@ -223,7 +239,8 @@ function paddling(dt) {
   if (keys.ArrowLeft || keys.KeyA) turn = -1; if (keys.ArrowRight || keys.KeyD) turn = 1; if (keys.ArrowUp || keys.KeyW) go = 1; else if ((keys.ArrowDown || keys.KeyS)) go = -.35; else if (turn && hold.id === null) go = max(go, .25);
   if (padIn) { if (padIn.x || padIn.turn) turn = padIn.turn || padIn.x; if (padIn.y || padIn.go) go = padIn.go || max(-.35, -padIn.y); else if (turn && padIn.x) go = max(go, .25); }
   if (sheet) turn = go = 0; me.turn = lerp(me.turn, turn, ease(2.6, dt)); me.v = lerp(me.v, go * TOP_SPEED, ease(go ? .75 : .5, dt)); me.a = wrap(me.a - me.turn * dt * .72);
-  let x = me.x - sin(me.a) * me.v * dt, z = me.z - cos(me.a) * me.v * dt; const s = shore(x, z);
+  if (me.twist) { const d = wrap(me.twist) * ease(3.2, dt); me.a = wrap(me.a + d); me.twist = abs(me.twist) < .004 ? 0 : wrap(me.twist) - d; }      // face the bow again
+  const way = me.a + me.twist; let x = me.x - sin(way) * me.v * dt, z = me.z - cos(way) * me.v * dt; const s = shore(x, z);
   if (s > -2.2) { const gx = shore(x + 1, z) - shore(x - 1, z), gz = shore(x, z + 1) - shore(x, z - 1), l = hypot(gx, gz) || 1, k = s + 2.2; x -= gx / l * k; z -= gz / l * k; if (me.v > 2.5) { audio.do('bump'); feel.do('bump'); } me.v *= 1 - min(1, dt * 4); }
   for (const [rx, rz, rs] of ROCKS) { const dx = x - rx, dz = z - rz, r = rs * 1.15 + .75; if (abs(dx) < r && abs(dz) < r) { const l = hypot(dx, dz) || 1; if (l < r) { x = rx + dx / l * r; z = rz + dz / l * r; if (me.v > 2.5) { audio.do('bump'); feel.do('bump'); } me.v *= 1 - min(1, dt * 3); } } }
   if (abs(x) > END) { x = sign(x) * END; if (me.v > .5 && now > (paddling.said || 0)) { call('Too shallow past here', 'Turn back toward the landing', 3); paddling.said = now + 6; } }
@@ -237,7 +254,7 @@ function movePaddle() { const p = canoe.paddle; p.visible = stand < .4; const t 
 let snapCam = true; const eye = V(), look = V(), R = V(), F = V(), T = V(), tip = V();
 function seeing(dt) {
   const s = ['title', 'paddle'].includes(mode) ? 0 : 1; stand = snapCam ? s : lerp(stand, s, ease(2.4, dt)); const b = sin(now * 1.1) * .012 + sin(now * .7) * .01;
-  canoe.position.set(me.x, b, me.z); canoe.rotation.set(sin(now * .8) * .006 - me.v * .0015, me.a, sin(now * 1.3) * .012 + me.turn * .035);
+  canoe.position.set(me.x, b, me.z); canoe.rotation.set(sin(now * .8) * .006 - me.v * .0015, me.a + me.twist, sin(now * 1.3) * .012 + me.turn * .035);
   const back = lerp(1.5, .25, stand), hgt = lerp(1.0, 1.72, stand), ti = mode === 'title'; F.set(-sin(me.a), 0, -cos(me.a)); eye.set(me.x, hgt + b * 1.4 + (ti ? .25 : 0), me.z).addScaledVector(F, -back);
   look.copy(eye).addScaledVector(F, 10); look.y = eye.y - lerp(.75, 1.75, stand); if (ti) { look.addScaledVector(R.set(F.z, 0, -F.x), 1.4 * cos(now * .05) + 1.6); look.y += .9; }
   focus = lerp(focus, mode === 'fight' ? 1 : 0, ease(1.8, dt)); if (cast) { look.lerp(T.set(cast.x, .6, cast.z), .3 * focus); }      // lean in on a hooked fish
@@ -283,7 +300,7 @@ function holdUp(dt) {
   if (random() < dt * (wild ? 34 : 5 * exp(-c.show * .1))) drops.drip(fish3.localToWorld(F.set(.1 + random() * .4, -.1, 0)), wild ? 3 : 1); if (wild && !c.kicked) feel.do('surge', 1); c.kicked = wild > 0;
 }
 function fishing(dt) {
-  for (let i = 0; i < rises.length; i++) { const r = rises[i]; if ((r.t -= dt) < 0) { r.t = 1.1 + random() * .7; water.ring(r.x + (random() - .5) * .5, r.z + (random() - .5) * .5, 1.5); } if (mode === 'ready' && (r.life -= dt) < 0) rises[i] = rise(r); }
+  for (let i = 0; i < rises.length; i++) { const r = rises[i]; if ((r.t -= dt) < 0) { r.t = 1.1 + random() * .7; water.ring(r.x + (random() - .5) * .5, r.z + (random() - .5) * .5, 1.5); } if (mode === 'ready') { r.out = abs(wrap(atan2(-(r.x - me.x), -(r.z - me.z)) - me.a)) > sideView() - .04 ? r.out + dt : 0; if ((r.life -= dt) < 0 || r.out > .9) rises[i] = rise(r); } }
   if (!cast) return; const c = cast; c.t += dt;
   if (mode === 'fly') { const k = min(1, c.t / c.time); if (!c.a) c.a = [c.x, c.z]; const [x, z] = c.a; c.x = lerp(c.from.x, x, k); c.z = lerp(c.from.z, z, k); c.y = lerp(c.from.y, 0, k) + sin(k * PI) * c.high; if (k >= 1) { c.x = x; c.z = z; c.y = 0; splashdown(); } }
   else if (mode === 'wait') { c.y = sin(now * 2.2) * .02 - (c.dip = max(0, c.dip - dt * .35)); if (c.t > c.nib && !c.none) { c.nib += .5 + random() * .9; c.dip = .07; water.ring(c.x, c.z, .7); audio.do('nibble'); feel.do('nibble'); } if (c.t > c.wait) { if (c.none) { call('No takers there', 'Reel in and cast at the rings', 3); mode = 'reelin'; c.t = -.6; buttons(); } else strike(); } }
@@ -315,8 +332,8 @@ function tick(dt) {
   if (live) { save.hour = min(20, save.hour + dt * HOURS_PER_SEC); checkSpots(); if (save.hour >= DUSK && ['paddle', 'ready'].includes(mode)) dusk(); }
   setHour(save.hour); scene.fog.color.copy(U.uLow.value).lerp(U.uMid.value, .3); scene.fog.density = U.uFog.value * .9; hemi.color.copy(U.uAmb.value).lerp(U.uTop.value, .22); sun.color.copy(U.uSunCol.value); sun.position.copy(U.uSunDir.value).multiplyScalar(50); sun.position.y += 12;
   if (canoeTo && live) { const k = ease(1.7, dt); me.x = lerp(me.x, canoeTo.x, k); me.z = lerp(me.z, canoeTo.z, k); me.a += wrap(canoeTo.a - me.a) * k; me.turn *= 1 - k; }
-  if (mode === 'title') me.a = aim(me.x - 60, mid(me.x - 60)); if (mode === 'paddle') paddling(dt); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); if (mode === 'card') holdUp(dt); life(dt); tackle(dt); movePaddle(); drops.step(dt); labels(); hud(dt);
-  water.u.uCanoe.value.set(me.x, me.z, -sin(me.a), cos(me.a)); audio.tick(dt, shoalAt(me.x), me.v);
+  if (mode === 'title') me.a = aim(me.x - 60, mid(me.x - 60)); if (mode === 'paddle') paddling(dt); turning(dt); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); if (mode === 'card') holdUp(dt); life(dt); tackle(dt); movePaddle(); drops.step(dt); labels(); hud(dt);
+  water.u.uCanoe.value.set(me.x, me.z, -sin(me.a + me.twist), cos(me.a + me.twist)); audio.tick(dt, shoalAt(me.x), me.v);
 }
 function render() { water.mirror(renderer, scene, camera, [rod, line, arc, reel, canoe.paddle, drops.m]); const lined = line.visible; line.visible = false; renderer.setRenderTarget(inked.target); renderer.render(scene, camera); inked.show(renderer); if (lined) { line.visible = true; renderer.autoClear = false; renderer.render(line, camera); renderer.autoClear = true; } }      // the line goes on last, with the finest brush
 let last = 0;

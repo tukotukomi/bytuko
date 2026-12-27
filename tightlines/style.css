@@ -41,6 +41,7 @@ nav { display: flex; gap: 10px; } nav button { min-width: 116px; min-height: 72p
 .fishing #acts { left: calc(20px + env(safe-area-inset-left)); right: auto; bottom: calc(20px + env(safe-area-inset-bottom)); } .fishing #acts .btn { min-height: 62px; padding: 8px 26px; font-size: 22px; }
 .fishing #hint { bottom: auto; top: calc(16px + env(safe-area-inset-top)); padding: 11px 24px; font-size: 22px; }
 .fishing #call { top: calc(14px + env(safe-area-inset-top)); width: 70vw; font-size: clamp(30px, 4vw, 46px); } .fishing #call small { font-size: clamp(18px, 2vw, 23px); margin-top: 3px; }
+#turn { position: fixed; right: calc(20px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); display: none; gap: 10px; } .fishing:not(.busy) #turn { display: flex; } #turn .btn { min-height: 66px; width: 72px; padding: 0; display: grid; place-items: center; touch-action: none; } #turn svg { width: 38px; height: 38px; pointer-events: none; } #turn path { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .picked { outline: 5px solid var(--gold); outline-offset: 3px; }
 
 /* reeling: a tall brass-edged rule the fish runs up and down */
