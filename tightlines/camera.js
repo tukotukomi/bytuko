@@ -3,19 +3,22 @@ import * as THREE from 'three';
 import { BIRDS, DOING } from './birds.js';
 const { abs, min, max, hypot, log2, round, sqrt, tan, PI } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-export const STOPS = [2.8, 4, 5.6, 8, 11, 16], EVS = [-2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2], FILMS = ['Color', 'Warm', 'Mono'], WIDE = 28, LONG = 600, ISO = 125;
+export const STOPS = [2.8, 4, 5.6, 8, 11, 16], SHUTS = [30, 60, 125, 250, 500, 1000, 2000, 4000], FILMS = ['Color', 'Warm', 'Mono'], WIDE = 28, LONG = 600, ISO = 125;
 export const fovOf = mm => 2 * Math.atan(12 / mm) * 180 / PI;                 // a 35 mm frame is 24 mm tall
-// the lens as it stands. mm: focal length. stop, ev: places in the lists above. focus: metres
-export const lens = { mm: 70, stop: 2, ev: 4, film: 0, focus: 30, lock: null };
+// the lens as it stands. mm: focal length. stop, shut: places in the lists above. focus: metres
+export const lens = { mm: 70, stop: 2, shut: 4, film: 0, focus: 30, lock: null };
 const light = h => 10.2 + 4.4 * smooth(6, 9.5, h) * smooth(20, 16.8, h);        // brightness of the day, in stops
-export const shutter = h => { const t = STOPS[lens.stop] ** 2 / 2 ** (light(h) + log2(ISO / 100)) * 2 ** EVS[lens.ev]; return clamp(t, 1 / 4000, 1 / 4); };
-export const shutterText = t => t > .28 ? '¼' : `1/${[4, 5, 6, 8, 10, 13, 15, 20, 25, 30, 40, 50, 60, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000].reduce((a, b) => abs(1 / t - b) < abs(1 / t - a) ? b : a)}`;
+// how many stops too bright (+) or too dark (-) the picture comes out: aperture and shutter speed together, against the light of the day
+export const meter = h => over(lens.shut, h);
+// the shutter speed that suits this aperture and this light
+export const balance = h => { let k = 0; for (let i = 1; i < SHUTS.length; i++) if (abs(over(i, h)) < abs(over(k, h))) k = i; return k; };
+const over = (i, h) => light(h) + log2(ISO / 100) - log2(SHUTS[i] * STOPS[lens.stop] ** 2);
 // how wide a point at d metres smears, as a share of the frame's height. Real optics.
 export const smear = d => lens.mm ** 2 / STOPS[lens.stop] * abs(1 / (d * 1000) - 1 / (lens.focus * 1000)) / 24;
 
-// the picture area: 3:2 across, 4:5 when the screen stands up
+// the picture area: always 3:2 across, however the screen is held
 export function frame() {
-  const W = innerWidth, H = innerHeight, tall = W < H, small = min(W, H) < 560, w = tall ? min(W - 24, (H - (small ? 340 : 440)) * .8) : min(W - (small ? 230 : 300), (H - (small ? 84 : 210)) * 1.5), h = tall ? w / .8 : w / 1.5;
+  const W = innerWidth, H = innerHeight, tall = W < H, small = min(W, H) < 560, w = tall ? W - 24 : min(W - (small ? 230 : 300), (H - (small ? 84 : 210)) * 1.5), h = w / 1.5;
   return { x: (W - w) / 2, y: (H - h) / 2 - (tall ? H * .035 : small ? 26 : 22), w, h };
 }
 
@@ -41,7 +44,8 @@ export function measure(renderer, scene, camera, birds, flock) {
   return null;
 }
 // m: from measure. px: the finished picture at the same size as the measurement. blur: smear from movement, as a share of the frame
-export function judge(m, px, blur, camera) {
+// shook: true when the camera moved more than the bird did
+export function judge(m, px, blur, camera, shook) {
   const o = BIRDS[m.b.kind], A = m.alone, fill = max(A.x1 - A.x0, A.y1 - A.y0), cx = (A.x0 + A.x1) / 2 - .5, cy = (A.y0 + A.y1) / 2 - .5;
   let sum = 0, hot = 0, n = 0; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const i = (y * m.w + x) * 4, j = ((m.h - 1 - y) * m.w + x) * 4; if (m.map[j] < 216 || m.map[j + 1] > 39 || m.map[j + 2] < 216) continue; const L = (px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11) / 255; sum += L; n++; if (L > .965) hot++; } const lum = n ? sum / n : .4; hot /= max(1, n);
   const soft = smear(m.d), sharp = 1 - smooth(.0025, .016, soft), still = 1 - smooth(.004, .035, blur), view = m.view ** .85 * (.25 + .75 * sharp) * (.25 + .75 * still);
@@ -52,9 +56,9 @@ export function judge(m, px, blur, camera) {
   const score = round(100 * (.36 * view + .32 * framing + .15 * exposure + .17 * moment) * (.45 + .55 * smooth(.08, .45, min(view, framing, .25 + exposure)))), stars = score >= 86 ? 5 : score >= 71 ? 4 : score >= 54 ? 3 : score >= 36 ? 2 : 1;
   const parts = { view, framing, exposure, moment }, weak = ['view', 'framing', 'exposure'].reduce((a, b) => parts[b] < parts[a] ? b : a), worst = parts[weak] < .74 ? weak : 'moment'; let tip;
   if (stars === 5) tip = doing ? `Caught it ${doing}. That one belongs on the wall.` : 'Sharp, clear and well framed.';
-  else if (worst === 'view') tip = m.view < .75 ? 'Something is in the way. Wait for it to move, or try from another spot.' : sharp < still ? 'A little out of focus. Put the brackets on the bird, or use a higher f-number.' : 'It moved during the shot. Use a lower f-number for a faster shutter.';
+  else if (worst === 'view') tip = m.view < .75 ? 'Something is in the way. Wait for it to move, or try from another spot.' : sharp < still ? 'A little out of focus. Hold the brackets on the bird until they turn gold.' : shook ? 'The camera shook. Zoomed in this far, it needs a faster shutter speed.' : 'The bird moved during the shot. Use a faster shutter speed to freeze it.';
   else if (worst === 'framing') tip = m.inside < .92 ? 'Part of the bird is outside the frame.' : size < .6 ? 'Zoom in, or paddle closer.' : fill > .9 ? 'A touch too close. Give it some room.' : place < room ? 'Put it in the middle, or on one of the thin lines.' : 'Leave space on the side the bird is looking toward.';
-  else if (worst === 'exposure') tip = off > 0 || hot > .15 ? 'The bird is too bright. Turn the exposure down a step or two.' : 'The bird is too dark. Turn the exposure up a step or two.';
+  else if (worst === 'exposure') tip = off > 0 || hot > .15 ? 'The bird is too bright. Use a faster shutter speed or a higher f-number.' : 'The bird is too dark. Use a slower shutter speed or a lower f-number.';
   else tip = doing ? 'So close to perfect. Fill a little more of the frame.' : 'Lovely and clear. Wait for it to sing, stretch or fly for a better score.';
   return { kind: m.b.kind, score, stars, tip, doing, parts, debug: { fill, lum, off, hot, soft, blur, seen: m.view, inside: m.inside, near } };
 }
