@@ -62,3 +62,12 @@ export const ROCKS = [];
 { const r = rng(41);
   for (const o of SHOALS) for (let i = 0; i < 150; i++) { const x = o.x + (r() + r() - 1) * o.w * 1.25, v = (r() * 2 - 1) * half(x), z = mid(x) + v, s = .35 + r() ** 2.6 * 1.9; if (abs(v - channel(x)) > 5 + s && shore(x, z) < -1 && !SITES.some(q => hypot(q.x - x, q.z - z) < 6)) ROCKS.push([x, z, s]); }
   for (let i = 0; i < 700 && ROCKS.length < 620; i++) { const x = (r() * 2 - 1) * (END + 60), z = mid(x) + (r() < .5 ? -1 : 1) * (half(x) + r() * 12 - 7), d = shore(x, z); if (abs(d) < 2.2) ROCKS.push([x, z, .3 + r() ** 2 * 1.1]); } }
+
+// Small spots that aren't on the chart, tucked along both banks. Anyone paddling by can find them. Same shape as SITES.
+export const WILD = [];
+{ const open = (q, a, d) => { const x = q.x - sin(a) * d, z = q.z - cos(a) * d; return shore(x, z) < -1.4 && !ROCKS.some(r => hypot(r[0] - x, r[1] - z) < r[2] + .8); };
+  const add = (x, z, tx, tz) => { if (shore(x, z) > -4 || ROCKS.some(r => hypot(r[0] - x, r[1] - z) < r[2] + 2) || SITES.some(q => hypot(q.x - x, q.z - z) < 38) || WILD.some(q => hypot(q.x - x, q.z - z) < 26)) return;
+    const q = { x, z, tx, tz }, a = Math.atan2(-(tx - x), -(tz - z)); let n = 0; for (let i = 0; i < 9; i++) for (let d = 9; d < 22; d += 1.6) n += open(q, a + (i / 8 - .5) * .74, d); if (n < 30) return;    // room to cast
+    const rocky = shoalAt(x) > .25, deep = -height(tx, tz) > 3; WILD.push({ ...q, id: 'w' + WILD.length, name: rocky ? 'a rocky run' : z < mid(x) - half(x) - 8 ? 'the creek' : deep ? 'a deep bank' : 'a quiet bank', like: rocky ? { smallmouth: 7, striper: 1 } : deep ? { largemouth: 3, smallmouth: 3, striper: 2 } : { largemouth: 6, smallmouth: 3 } }); };
+  for (let i = 0; i < 64; i++) { const x = -725 + i * 23, side = i % 2 ? 1 : -1, way = i % 4 < 2 ? 1 : -1; let v = half(x) + 16; while (v > 0 && shore(x, mid(x) + side * v) > -11) v -= .5; const z = mid(x) + side * v; for (const w of [way, -way]) add(x, z, x + w * 13, mid(x + w * 13) + side * (v + 6)); }
+  add(88, mid(92) - 106, 74, mid(70) - 78); add(128, mid(140) - 140, 158, mid(158) - 147); add(222, mid(222) - 143, 200, mid(200) - 154); }

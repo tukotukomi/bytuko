@@ -21,27 +21,34 @@ export function setHour(h) {
   U.uSunDir.value.set(Math.cos(az), e, -Math.sin(az)).normalize();
 }
 
+// The house look: light snaps to three flat tones.
+const RAMP = new THREE.DataTexture(new Uint8Array([112, 184, 255]), 3, 1, THREE.RedFormat); RAMP.minFilter = RAMP.magFilter = THREE.NearestFilter; RAMP.needsUpdate = true;
+export const toon = ({ shininess, specular, ...o }) => new THREE.MeshToonMaterial({ gradientMap: RAMP, ...o });
+
 export const GLSL = `
 uniform vec3 uTop,uMid,uLow,uSunCol,uSunDir,uAmb,uCloud; uniform float uFog,uTime;
 float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return ns(p)*.52+ns(p*2.07+3.1)*.28+ns(p*4.3+9.)*.2;}
 vec3 skyCol(vec3 d){float e=max(d.y,0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.2,e));c=mix(c,uTop,smoothstep(.12,.6,e));float s=max(dot(d,uSunDir),0.);return c+uSunCol*(pow(s,6.)*.12+pow(s,60.)*.16);}
-vec3 fogged(vec3 c,vec3 w){vec3 v=w-cameraPosition;float l=length(v);vec3 d=v/l;d.y=.015;return mix(c,skyCol(normalize(d)),1.-exp(-pow(l*uFog,1.5)));}
+vec3 fogged(vec3 c,vec3 w){vec3 v=w-cameraPosition;float l=length(v);vec3 d=v/l;d.y=.015;
+  float a=1.-exp(-max(l-18.,0.)*.007);vec3 air=mix(uTop,uMid,.6);              // far things turn cooler and paler, but keep their shape
+  c=mix(c,c*.6+air*.42,a*.62);
+  return mix(c,mix(skyCol(normalize(d)),air,.4),1.-exp(-pow(l*uFog*.8,1.7)));}
 `;
 
 export function buildSky() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p;}',
     fragmentShader: GLSL + `varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=skyCol(d);
-      float e=max(d.y,0.),az=atan(d.x,-d.z);                              // three washes laid one under the other, each with its own wet edge
-      float w1=(fb(vec2(az*2.2,e*3.+uTime*.002))-.5),w2=(fb(vec2(az*5.+4.,e*9.-uTime*.003))-.5);
-      float up=smoothstep(.27,.50,e+w1*.22+w2*.06),lo=smoothstep(.20,.05,e+w1*.10+w2*.05);
-      c=mix(uMid,mix(uTop,uMid,.22),up);c=mix(c,uLow,lo);
-      c=mix(c,uCloud,smoothstep(.02,.16,w1+w2*.35)*smoothstep(.1,.22,e)*(1.-up)*.6);
-      c=mix(c,uTop*.9,smoothstep(.05,.13,w2)*up*.3);
-      float gl=max(dot(d,uSunDir),0.);c+=uSunCol*(pow(gl,8.)*.10+pow(gl,70.)*.12);float w=0.;
-      float s=max(dot(d,uSunDir),0.);c+=uSunCol*smoothstep(.99925,.99965,s)*.8*(1.-w*.6);
+      float e=max(d.y,0.),az=atan(d.x,-d.z);                              // clean bands of colour with long flat clouds between them
+      float wv=sin(az*5.)*.014+sin(az*11.+2.)*.007;
+      c=mix(uLow,uMid,smoothstep(.02,.17,e+wv));c=mix(c,uTop,smoothstep(.2,.56,e+wv));
+      vec2 q=vec2(az*3.2+uTime*.004,e*15.);float a=fb(q)+fb(q*vec2(2.7,1.6)+5.)*.32,m=smoothstep(.03,.12,e)*smoothstep(.75,.4,e);
+      float w=smoothstep(.80,.815,a)*m,under=smoothstep(.80,.815,fb(q+vec2(.05,.30))+fb((q+vec2(.05,.30))*vec2(2.7,1.6)+5.)*.32);
+      c=mix(c,mix(mix(uMid,uTop,.42),uCloud,under),w*.85);                    // lit on top, lavender beneath
+      float gl=max(dot(d,uSunDir),0.);c+=uSunCol*(smoothstep(.955,.96,gl)*.05+smoothstep(.985,.988,gl)*.07);
+      float s=max(dot(d,uSunDir),0.);c+=uSunCol*smoothstep(.9988,.9990,s)*.8*(1.-w*.7);
       gl_FragColor=vec4(c,1.);}` }));
   m.frustumCulled = false; m.renderOrder = -10; return m;
 }
@@ -73,30 +80,33 @@ export function buildWater() {
     fragmentShader: GLSL + `uniform sampler2D uRefl,uMap,uN;uniform vec4 uRing[${RINGS}];uniform vec4 uCanoe;varying vec3 vW;varying vec4 vR;
       void main(){vec2 p=vW.xz;
       vec2 k=p-uCanoe.xy;k=vec2(k.x*uCanoe.w+k.y*uCanoe.z,-k.x*uCanoe.z+k.y*uCanoe.w);   // no water inside the canoe: k.x across, k.y along
-      float al=abs(k.y)/2.55;if(al<1.&&abs(k.x)<.43*pow(1.-pow(al,2.3),.8))discard;
+      float al=abs(k.y)/2.55;if(al<1.&&abs(k.x)<.473*pow(1.-pow(al,2.3),.8))discard;
       vec4 m=texture2D(uMap,p/vec2(${(MAPX * 2).toFixed(1)},${(MAPZ * 2).toFixed(1)})+.5);float sd=(m.r-.502)*85.,rough=m.g,deep=m.b*7.5;
       vec2 q=vec2(p.x,p.y-58.*sin(p.x*.0058)-22.*sin(p.x*.0131+1.9));float t=uTime;
       vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;
-      vec2 n=(texture2D(uN,q*vec2(.021,.043)-t*vec2(.013,.002)).xy-.5)*.9+(texture2D(uN,q*vec2(.083,.13)-t*vec2(.05,-.008)).xy-.5)*.75+(texture2D(uN,q*vec2(.3,.41)-t*vec2(.12,.02)).xy-.5)*.3;
-      n*=(.15+rough*.6)*mix(1.,.35,smoothstep(20.,220.,dist));
+      vec2 n=(texture2D(uN,q*vec2(.021,.043)-t*vec2(.013,.002)).xy-.5)*.9+(texture2D(uN,q*vec2(.083,.13)-t*vec2(.05,-.008)).xy-.5)*.75+(texture2D(uN,q*vec2(.3,.41)-t*vec2(.12,.02)).xy-.5)*.12;
+      n*=(.11+rough*.4)*mix(1.,.35,smoothstep(20.,220.,dist));
       float ringl=0.;
-      for(int i=0;i<${RINGS};i++){float a=t-uRing[i].z;if(a<0.||a>4.5)continue;vec2 dv=p-uRing[i].xy;float l=length(dv),e=l-a*1.05,w=exp(-abs(e)*2.6)*uRing[i].w*(1.-a/4.5);if(l>7.)continue;float s=sin(e*8.5)*w;n+=dv/(l+.05)*s*.6;ringl+=max(s,0.)*.5;}
+      for(int i=0;i<${RINGS};i++){float a=t-uRing[i].z;if(a<0.||a>4.5)continue;vec2 dv=p-uRing[i].xy;float l=length(dv),e=l-a*1.05,w=exp(-abs(e)*2.6)*uRing[i].w*(1.-a/4.5);if(l>7.)continue;float s=sin(e*8.5)*w;n+=dv/(l+.05)*s*.25;float th=mix(.60,.30,smoothstep(4.,15.,dist))*max(uRing[i].w*(1.-a/4.5),1.);ringl=max(ringl,smoothstep(th,th+.06,s));}
       vec3 N=normalize(vec3(n.x,1.,n.y));
       vec2 uv=vR.xy/vR.w+vec2(n.x,-abs(n.y)*1.3+n.y*.3)*mix(.32,.13,smoothstep(3.,60.,dist));
       vec3 refl=texture2D(uRefl,clamp(uv,.002,.998)).rgb;
       float F=.05+.95*pow(1.-max(dot(V,N),0.),3.6);F=clamp(F,0.,.93);
-      vec3 body=mix(vec3(.50,.43,.25),vec3(.23,.35,.33),smoothstep(.1,2.2,deep));body=mix(body,vec3(.12,.22,.25),smoothstep(2.,6.5,deep));
-      body*=(.62+.38*uAmb)*(.92+.2*fb(q*.09));
+      float dp=deep+(fb(q*.11)-.5)*1.3;vec3 body=mix(vec3(.62,.56,.36),vec3(.36,.56,.52),smoothstep(.75,.85,dp));body=mix(body,vec3(.25,.47,.50),smoothstep(2.4,2.55,dp));body=mix(body,vec3(.19,.38,.45),smoothstep(4.4,4.6,dp));   // depth in flat steps, like the chart
+      body*=(.62+.38*uAmb);
       vec3 c=mix(body,refl*.97,F);
-      float sp=pow(max(dot(reflect(-V,N),uSunDir),0.),260.);c+=uSunCol*smoothstep(.25,.6,sp)*.4;
+      c*=mix(.84,1.,smoothstep(2.,34.,dist));                                 // you look down into dark water near the canoe, and across pale water far off
+      float hx=abs(k.x)-.473*pow(max(1.-pow(min(al,1.),2.3),0.),.8),hz=max(abs(k.y)-2.55,0.);c*=1.-.42*exp(-(max(hx,0.)+hz)*4.2);   // the canoe's own shade
+      float sp=pow(max(dot(reflect(-V,N),uSunDir),0.),260.);c+=uSunCol*smoothstep(.40,.46,sp)*.38;
       float br=fb(vec2(q.x*.10+q.y*.02,q.y*1.15)+vec2(-t*.02,0.)),b2=fb(vec2(q.x*.07+30.,q.y*.8)-vec2(t*.015,0.));      // long flat brush strokes across the water
-      float far=smoothstep(4.,16.,dist)*smoothstep(170.,50.,dist)*(1.-rough);
-      c=mix(c,body*.72+c*.12,smoothstep(.61,.645,br)*far*.62);c=mix(c,mix(uMid,uTop,.35)*.95,smoothstep(.66,.69,b2)*far*.45);
+      float gap=smoothstep(.50,.52,fb(q*vec2(.13,.21)+7.));                    // strokes lift off the paper, they don't run bank to bank
+      float far=gap*smoothstep(4.,16.,dist)*smoothstep(170.,50.,dist)*(1.-rough);
+      c=mix(c,body*.72+c*.12,smoothstep(.61,.618,br)*far*.4);c=mix(c,mix(uMid,vec3(1.),.45),smoothstep(.655,.663,b2)*far*.6);
       float fo=fb(q*vec2(.32,1.15)-t*vec2(.55,0.))*.6+fb(q*vec2(1.4,3.1)-t*vec2(1.7,0.))*.45;
-      float wh=smoothstep(.72-rough*.28,.92-rough*.22,fo)*smoothstep(.12,.7,rough);
-      wh=max(wh,smoothstep(-.9,-.1,sd+sin(t*.9+p.x*.6)*.22+fo*.5-.4)*.22);
+      float wh=step(.78-rough*.24,fo)*smoothstep(.12,.5,rough);
+      wh=max(wh,smoothstep(-.62,-.56,sd+sin(t*.9+p.x*.6)*.2+fo*.4-.3)*.6);
       wh+=ringl;
-      c=mix(c,mix(uAmb,vec3(1.),.35)*1.02,clamp(wh,0.,1.)*.72);
+      c=mix(c,mix(uAmb,vec3(1.),.35)*1.02,clamp(wh,0.,1.)*.78);
       gl_FragColor=vec4(fogged(c,vW),1.);}` }));
   mesh.frustumCulled = false;
   // the mirror: the scene drawn again from below the surface

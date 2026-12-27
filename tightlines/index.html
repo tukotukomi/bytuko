@@ -4,31 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tight Lines</title>
-<meta name="claude:search" content="Tight Lines, a painterly bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Painted like a watercolour print, with a fish journal of engraved plates.">
+<meta name="claude:search" content="Tight Lines, a bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Drawn with flat colour and ink outlines in the palette of a coastal watercolour, with a fish journal of engraved plates.">
 <meta name="description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta name="theme-color" content="#53574a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tight Lines">
-<link rel="icon" href="icon-192.png?v=2" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="icon" href="icon-192.png?v=5" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=5">
+<link rel="manifest" href="manifest.webmanifest?v=5">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tight Lines">
 <meta property="og:description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta property="og:url" content="https://bytuko.fun/tightlines/">
-<meta property="og:image" content="https://bytuko.fun/tightlines/share.jpg?v=2">
+<meta property="og:image" content="https://bytuko.fun/tightlines/share.jpg?v=5">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=5">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "./river.js": "./river.js?v=2", "./water.js": "./water.js?v=2", "./scenery.js": "./scenery.js?v=2", "./fish.js": "./fish.js?v=2", "./chart.js": "./chart.js?v=2", "./audio.js": "./audio.js?v=2", "./paint.js": "./paint.js?v=2"
+  "./river.js": "./river.js?v=5", "./water.js": "./water.js?v=5", "./scenery.js": "./scenery.js?v=5", "./fish.js": "./fish.js?v=5", "./chart.js": "./chart.js?v=5", "./audio.js": "./audio.js?v=5", "./ink.js": "./ink.js?v=5", "./feel.js": "./feel.js?v=5"
 } }
 </script>
 </head>
@@ -50,7 +50,7 @@
 
 <section id="fight" hidden aria-label="Reeling">
   <div id="rail"><i id="zone"></i><canvas id="rider" width="280" height="124"></canvas></div>
-  <div class="tally paper"><h2 id="fName"></h2><p>Good pulls</p><div id="pulls"></div><p>Line</p><div id="line"></div></div>
+  <div class="tally paper"><h2 id="fName"></h2><p>Good pulls</p><div id="pulls"></div><p>Line left</p><div id="line"></div></div>
 </section>
 
 <section id="title">
@@ -58,8 +58,7 @@
 </section>
 
 <section id="catch" class="over" hidden><div class="mat"><div class="sheet">
-  <div class="plate" id="cPlate"></div>
-  <p class="size"><b id="cLb"></b><b id="cLen"></b></p><p id="cNote"></p>
+  <div><h2 id="cName"></h2><p class="size"><b id="cLb"></b><b id="cLen"></b></p><p id="cNote"></p></div>
   <button id="bRelease" class="btn">Release it</button>
 </div></div></section>
 
@@ -77,19 +76,20 @@
 <section id="opts" class="over" hidden><div class="mat"><div class="sheet">
   <header><h2>Options</h2><button class="shut btn quiet">Close</button></header>
   <h3>How hard the fish fight</h3><div class="pick" id="pace"></div><p id="paceNote"></p>
-  <h3>Sound</h3><div class="pick"><button id="tMusic"></button><button id="tSound"></button></div>
+  <h3>Sound and feel</h3><div class="pick"><button id="tMusic"></button><button id="tSound"></button><button id="tFeel"></button></div><p class="fine">Vibration works on phones that have it and on game controllers. iPads have no vibration motor, but a controller paired with one can rumble if the browser allows it.</p>
   <h3>How to fish</h3><ul>
     <li>Touch and hold the water to paddle that way. On a computer, use the arrow keys.</li>
-    <li>Gulls circle where fish are feeding. The chart shows how long each spot will last.</li>
-    <li>To cast, pull down, then swipe up toward the rings. The pull sets how far you can reach. A short, slow swipe drops it closer, and a long, quick one uses all of it. The float follows the line your finger draws.</li>
+    <li>Gulls circle over the best spots, and the chart shows how long each one will last. Rings and jumping fish mark small spots all along the river. They aren't on the chart, and the fish run smaller.</li>
+    <li>To cast, pull down, then swipe up toward the rings. The pull sets how far you can reach, and a line on the water shows it. A short, slow swipe drops it closer, and a long, quick one uses all of it. The float follows the line your finger draws.</li>
     <li>When the float goes under, tap to set the hook.</li>
-    <li>To reel, tap when the fish is inside the marked range. On a computer, the space bar works too.</li></ul>
+    <li>To reel, tap when the fish is inside the marked range. On a computer, the space bar works too.</li>
+    <li>With a game controller, paddle with the left stick, pull a stick down and flick it up to cast, and press A to set the hook and reel. B goes back and Y opens the chart.</li></ul>
 </div></div></section>
 
 <section id="dusk" class="over" hidden><div class="mat"><div class="sheet"><h2 id="dT"></h2><p id="dP"></p><button id="bDawn" class="btn">Start the next day</button></div></div></section>
 
 <div id="fade"></div>
 <div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=5"></script>
 </body>
 </html>
