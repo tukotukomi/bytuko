@@ -8,16 +8,26 @@ import { WORLDS } from './worlds.js';
 
 export const RAINBOW = [0xff8a3d, 0xffc93c, 0xc6dc45, 0x55cc6a, 0x45a9f5, 0x9b6bff];
 export let W = WORLDS[0];             // the galaxy you are in
-export const setWorld = i => { W = WORLDS[i]; };
+export const setWorld = i => { W = WORLDS[i]; HALF = W.half || 10; };
 
 // ---------- the slope ----------
 // The river is described in its own coordinates: d metres along it and u metres across.
 // It bends through space, so the world position is (curve(d) + u, height(u, d), -d).
-export const HALF = 10, START = -70;
+export const START = -70;
+export let HALF = 10;                 // from the middle to the edge; each galaxy can have its own
 export let LEN = 1500;                // grows as the galaxy is upgraded
 export const setLength = n => { LEN = n; };
 export const curve = d => W.curve(d), curveSlope = d => W.curveSlope(d);
+// The half-pipe's wall: how high it is and how steep, u metres from the middle, and the same measured
+// along the surface (L metres from the middle, always positive).
+export const wall = u => { const x = W.pipe ? Math.min(Math.abs(u), HALF) - W.pipe.flat : 0; return x > 0 ? W.pipe.R - Math.sqrt(W.pipe.R ** 2 - x * x) : 0; };
+export const wallTilt = u => { const x = W.pipe ? Math.min(Math.abs(u), HALF) - W.pipe.flat : 0; return x > 0 ? Math.asin(x / W.pipe.R) * Math.sign(u) : 0; };
+export const pipeSpan = () => W.pipe.flat + W.pipe.R * Math.asin((HALF - W.pipe.flat) / W.pipe.R);
+export const surfU = L => L <= W.pipe.flat ? L : W.pipe.flat + W.pipe.R * Math.sin((L - W.pipe.flat) / W.pipe.R);
+// A jump off the lip goes a little way out and comes back in over the wall. x: 0 at the lip, 1 back level with it.
+export const LIP = 0.5, pipeU = x => HALF - LIP + 0.8 * Math.sin(Math.PI * x) - x - 2 * x * x;
 export function height(u, d) {
+  if (W.pipe) { const e = Math.max(0, (d - (LEN - 34)) / 34); return -0.26 * d + W.swell(u, d) + wall(u) + e * e * 15; }
   const t = Math.min(1.2, Math.abs(u) / HALF), end = Math.max(0, (d - (LEN - 34)) / 34);
   return -0.26 * d + W.swell(u, d) + W.side * t ** 4 + end * end * 15;
 }
@@ -216,11 +226,28 @@ const IO = [
     for (const [x, y, z, r, c] of [[0, 1.8, 0, 0.2, 0xffe27a], [0.24, 2.02, 0.05, 0.16, 0xffb52e], [-0.18, 2.1, 0, 0.13, 0xff8a3d], [0.05, 2.3, 0, 0.1, 0xffe27a]]) b.ball(r, r, r, x, y, z, c);
   }
 ];
+const FROST = [
+  b => {                                                            // a snowball moon in earmuffs
+    b.add(new THREE.SphereGeometry(1, 34, 26), (x, y, z) => { const s = y + x * 0.3 + Math.sin(x * 6 + z * 4) * 0.07; return s > 0.25 ? 0xffffff : s > -0.45 ? 0xe8f4ff : 0xbfd8f4; });
+    b.torus(1.06, 0.075, Math.PI, 0, 0.02, 0, 0xff7fb8); for (const s of [-1, 1]) b.ball(0.2, 0.32, 0.32, s * 1.06, 0, 0, 0xff9ac4).ball(0.1, 0.2, 0.2, s * 1.2, 0, 0, 0xffc4dc);
+  },
+  b => {                                                            // a penguin: dark coat, white front, small beak and flippers
+    b.add(new THREE.SphereGeometry(1, 44, 34), (x, y, z) => z > 0.1 && (Math.hypot(Math.abs(x) - 0.3, (y - 0.24) * 0.95) < 0.42 || Math.hypot(x * 0.95, (y + 0.36) * 0.95) < 0.66) ? 0xfdfaf2 : 0x33518f);
+    b.cone(0.13, 0.34, 0, 0.02, 1.1, 0xffa23a, Math.PI / 2, 0, 0);
+    for (const s of [-1, 1]) b.ball(0.13, 0.5, 0.28, s * 1.08, -0.12, 0, 0x2a4480, 0, 0, s * 0.5).ball(0.3, 0.12, 0.36, s * 0.4, -0.98, 0.3, 0xffa23a); b.cap(0.05, 0.2, 0.03, 1.1, 0, 0x33518f, 0, 0, -0.4).cap(0.05, 0.14, -0.07, 1.07, 0, 0x33518f, 0, 0, 0.5);
+  },
+  b => {                                                            // the big one: a polar bear world in a scarf
+    b.add(new THREE.SphereGeometry(1, 36, 28), (x, y) => y > -0.5 + Math.sin(x * 7) * 0.05 ? 0xfffdf6 : 0xd3e6f8);
+    for (const s of [-1, 1]) b.ball(0.27, 0.27, 0.16, s * 0.66, 0.84, 0.05, 0xfffdf6).ball(0.15, 0.15, 0.08, s * 0.68, 0.86, 0.19, 0xffb3cc).ball(0.32, 0.24, 0.34, s * 0.85, -0.68, 0.45, 0xfffdf6).ball(0.13, 0.08, 0.05, s * 0.92, -0.7, 0.79, 0xffb3cc);
+    b.ball(0.33, 0.24, 0.2, 0, -0.02, 0.95, 0xffffff).ball(0.11, 0.08, 0.08, 0, 0.09, 1.13, 0x2a1636);
+    b.add(new THREE.TorusGeometry(0.93, 0.13, 10, 48), (x, y, z) => Math.floor((Math.atan2(z, x) / Math.PI + 1) * 9) % 2 ? 0x45c8b8 : 0xfff1c9, 0, -0.47, 0, Math.PI / 2, 0, 0).box(0.26, 0.56, 0.1, 0.05, 0.42, -0.8, 0.86, 0x45c8b8, -0.4, 0.3, 0.12);
+  }
+];
 // A volcano: wide feet, a pinched top and a hollow crater. About 1.7 tall.
 function volcano(n = 18) {
   const g = new THREE.LatheGeometry([[1.75, 0], [1.3, 0.35], [0.92, 0.85], [0.66, 1.4], [0.6, 1.62], [0.5, 1.7], [0.4, 1.6], [0.28, 1.45], [0.01, 1.42]].map(p => new THREE.Vector2(...p)), n); return g;
 }
-const planetGeo = [PLANETS, REEF, IO].map(set => set.map(f => ['happy', 'sleepy'].map(mood => { const b = new Build(); f(b); face(b, 0.93, 1, mood, 0.12); return b.geo(); })));
+const planetGeo = [PLANETS, REEF, IO, FROST].map(set => set.map(f => ['happy', 'sleepy'].map(mood => { const b = new Build(); f(b); face(b, 0.93, 1, mood, 0.12); return b.geo(); })));
 const geoOf = kind => planetGeo[WORLDS.indexOf(W)][kind];
 export function buildPlanet(kind) {
   const both = geoOf(kind), m = inked(both[0]);
@@ -280,6 +307,18 @@ export const lavaGeo = (() => {                                      // Io's roc
   b.add(g, (x, y, z) => { const k = crack(x, y, z, 1.15); return k < 0.13 ? 0xffe27a : k < 0.25 ? 0xff7a2e : y > 0.3 ? 0x94607e : 0x74466a; });
   return b.geo();
 })();
+export const burrGeo = (() => {                                      // the ice's answer to a rock: a prickly ball of deep blue crystal
+  const b = new Build(), N = 22; b.add(new THREE.IcosahedronGeometry(0.76, 1), (x, y) => y > 0.2 ? 0x4a6fd0 : 0x34509e);
+  for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996, l = i % 3 ? 0.62 : 0.82, g = new THREE.CylinderGeometry(0.015, 0.2, l, 5); g.translate(0, 0.6 + l / 2, 0); g.applyQuaternion(_q.setFromUnitVectors(_p.set(0, 1, 0), _s.set(Math.cos(a) * r, y, Math.sin(a) * r))); b.add(g, (px, py, pz) => Math.hypot(px, py, pz) > 0.98 ? 0xd8f6ff : 0x5f86e0); }
+  return b.geo();
+})();
+export const frostGeo = [0, 1, 2].map(k => {                          // beside the ice: crystal spires, a frozen arch, a snowman
+  const b = new Build(), base = r => b.add(new THREE.SphereGeometry(1, 14, 9), (x, y) => y > -0.2 ? 0xffffff : y > -0.5 ? 0xa9d6ee : 0x5a7fbf, 0, -0.35, 0, 0, 0, 0, r, 0.75, r);
+  if (k === 0) { base(1.9); for (const [x, z, h, rz, rx, c] of [[0, 0, 4.2, 0.04, 0, 0x8fdcf4], [0.7, 0.1, 2.9, -0.3, 0, 0xa9b8ff], [-0.66, 0.15, 3.2, 0.3, 0, 0x7fd0f0], [0.1, 0.7, 2, -0.1, 0.4, 0xc3b4ff], [0.3, -0.6, 2.5, -0.2, -0.32, 0x9ae6f0]]) b.add(new THREE.CylinderGeometry(0.03, 0.44, h * 0.35, 6), (px, y) => y > h * 0.8 ? 0xffffff : 0xdff8ff, x - Math.sin(rz) * h * 0.79, h * 0.79, z + Math.sin(rx) * h * 0.79, rx, 0, rz).add(new THREE.CylinderGeometry(0.44, 0.36, h * 0.65, 6), c, x - Math.sin(rz) * h * 0.3, h * 0.3, z + Math.sin(rx) * h * 0.3, rx, 0, rz); }
+  else if (k === 1) { base(2.1); b.add(new THREE.TorusGeometry(1.35, 0.42, 7, 16, Math.PI), (x, y) => y > 1.45 ? 0xffffff : y > 0.8 ? 0xb5e8f8 : 0x86c4ea, 0, 0.1, 0); for (let i = 0; i < 5; i++) b.cone(0.11, 0.4 + (i % 2) * 0.25, -0.75 + i * 0.37, 1.2 - Math.abs(i - 2) * 0.16 - (i % 2) * 0.1, 0, 0xdff8ff, Math.PI, 0, 0); }
+  else { base(1.5); b.ball(0.85, 0.8, 0.85, 0, 0.75, 0, 0xffffff).ball(0.62, 0.58, 0.62, 0, 1.85, 0, 0xffffff).ball(0.46, 0.44, 0.46, 0, 2.7, 0, 0xffffff).cone(0.09, 0.42, 0, 2.7, 0.6, 0xff8a3d, Math.PI / 2, 0, 0).torus(0.44, 0.13, Math.PI * 2, 0, 2.32, 0, 0xff7fb8, Math.PI / 2, 0, 0).cyl(0.33, 0.36, 0.42, 0, 3.28, 0, 0x5a4a9e).cyl(0.56, 0.56, 0.08, 0, 3.08, 0, 0x5a4a9e); for (const s of [-1, 1]) b.ball(0.055, 0.07, 0.04, s * 0.16, 2.82, 0.42, 0x2a1636).cap(0.05, 0.9, s * 0.95, 2.1, 0, 0x7a5236, 0, 0, s * -1); for (const y of [1.6, 1.95]) b.ball(0.07, 0.07, 0.05, 0, y, 0.6, 0x2a1636); }
+  return b.geo();
+});
 export const ventGeo = (() => {                                      // a geyser asleep in the river, puffing a little
   const b = new Build(); b.add(volcano(22), (x, y) => y > 0.86 ? 0xfff6d8 : y > 0.7 ? 0xffd04a : y > 0.32 ? 0xc77a8a : 0xa85f7a, 0, -0.1, 0, 0, 0, 0, 1.05, 0.66, 1.05);
   return face(b, 1.12, 0.8, 'happy', 0.42).geo();
@@ -359,11 +398,16 @@ export function buildHole() {
     b.add(new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0xffd24a, 0, 2.6, 0.2, -0.12, 0, 0, 4.1, 3.4, 4.1).cyl(4.9, 4.9, 0.4, 0, 2.6, 0.1, 0xffb52e, -0.12, 0, 0).box(0.9, 0.7, 7, 0.3, 0, 5.2, 0.2, 0xffb52e, -0.12, 0, 0);
     b.cyl(0.95, 0.95, 0.7, 0, 4.1, -3.8, 0x6a4060, Math.PI / 2 - 0.2, 0, 0).ball(0.75, 0.75, 0.3, 0, 4.15, -4.15, 0xfffbe0);
     b.cap(0.16, 6.4, 5.6, 2.2, -2.4, 0x9c6a4a, -0.35, 0, -0.35).add(new THREE.CapsuleGeometry(0.85, 0.8, 6, 16), (x, y) => y > 6.1 ? 0xd98a4a : 0xfff6ea, 6.85, 5.6, -3.6, -0.35, 0, -0.35).ball(0.9, 0.9, 0.9, 4.6, -0.6, -1.6, 0x2a1748);
+  } else if (W.ice) {                                                // wrapped up warm, with a mug of cocoa
+    b.torus(4.75, 0.3, Math.PI, 0, 0.4, 0.2, 0xfff1c9); for (const s of [-1, 1]) b.ball(0.9, 1.6, 1.6, s * 4.75, 0.3, 0.1, 0xff7fb8).ball(0.5, 1.1, 1.1, s * 5.35, 0.3, 0.1, 0xffb3d1);
+    b.add(new THREE.TorusGeometry(3.95, 0.85, 12, 60), (x, y, z) => Math.floor((Math.atan2(z, x) / Math.PI + 1) * 8) % 2 ? 0x45c8b8 : 0xfff1c9, 0, -2.9, 0, Math.PI / 2, 0, 0).box(1.5, 3.4, 0.5, 0.2, 2, -4.6, -3.5, 0x45c8b8, 0.15, 0, 0.12).box(1.5, 0.5, 0.52, 0.15, 2.12, -5.6, -3.65, 0xfff1c9, 0.15, 0, 0.12);
+    b.cyl(1.1, 0.9, 1.9, -5.2, -1.2, -2.4, 0xff8a3d).cyl(0.92, 0.92, 0.12, -5.2, -0.24, -2.4, 0x7a4632).torus(0.55, 0.17, Math.PI * 2, -6.4, -1.2, -2.4, 0xff8a3d).box(0.5, 0.35, 0.5, 0.1, -5.4, -0.1, -2.6, 0xffffff, 0.2, 0.4, 0).box(0.45, 0.35, 0.45, 0.1, -4.8, -0.1, -2.2, 0xffffff, 0, 0.9, 0.2);
   } else b.cone(2.3, 4.2, 1.2, 5.6, 0.6, 0x5aa9ff, 0.1, 0, -0.45).torus(2.05, 0.42, Math.PI * 2, 0.25, 3.95, 0.35, 0xfff4e6, Math.PI / 2, 0.25, 0).ball(0.7, 0.7, 0.7, 2.2, 7.4, 0.8, 0xfff4e6);
   g.add(b.mesh());
   const ring = new Build();
   if (W.reef) ring.add(new THREE.TorusGeometry(4.7, 1.15, 14, 60), (x, y, z) => Math.floor((Math.atan2(z, x) / Math.PI + 1) * 6) % 2 ? 0xfff4e6 : 0xff7f6a, 0, -2.7, 0, Math.PI / 2, 0, 0);
   else if (W.io) for (const [R, th, a, c] of [[6.3, 0.62, 0xffd04a, 0xff6a2b], [7.6, 0.4, 0x6a4060, 0xff6a2b]]) ring.add(new THREE.TorusGeometry(R, th, 10, 60), (x, y, z) => Math.sin(Math.atan2(z, x) * 9 + R) > 0.2 ? a : c, 0, 0, 0, Math.PI / 2, 0, 0, 1, 1, 0.6);
+  else if (W.ice) for (const [R, th, a, c] of [[6.9, 0.5, 0xdff8ff, 0x8fdcf4], [8.1, 0.32, 0xb7a4ff, 0xffffff]]) ring.add(new THREE.TorusGeometry(R, th, 6, 40), (x, y, z) => Math.sin(Math.atan2(z, x) * 11 + R) > 0 ? a : c, 0, 0, 0, Math.PI / 2, 0, 0, 1, 1, 0.6);
   else [[6.2, 0.55, 0xff8a3d], [7.4, 0.42, 0xff5fa2], [8.4, 0.26, 0x9b6bff]].forEach(([R, t, c]) => ring.torus(R, t, Math.PI * 1.75, 0, 0, 0, c, Math.PI / 2, 0, R, 1, 1, 0.5));
   g.ring = ring.mesh(); g.ring.rotation.x = 0.22; g.add(g.ring);
   return g;
@@ -371,11 +415,11 @@ export function buildHole() {
 
 // ---------- the starlight river ----------
 export function buildSlope() {
-  const g = new THREE.Group(), STEP = 1.5, rows = Math.round((LEN - START) / STEP), cols = 18;
+  const g = new THREE.Group(), STEP = 1.5, rows = Math.round((LEN - START) / STEP), US = W.pipe ? [...Array(33)].map((_, i) => { const L = (i / 16 - 1) * pipeSpan(); return [Math.sign(L) * surfU(Math.abs(L)), L]; }) : [...Array(19)].map((_, i) => [(i / 18 * 2 - 1) * HALF, (i / 18 * 2 - 1) * HALF]), cols = US.length - 1, EDGE = US[cols][1];
   const pos = [], uv = [], idx = [];
   for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
-    const d = START + r * STEP, u = (c / cols * 2 - 1) * HALF;
-    place(_v, u, d); pos.push(_v.x, _v.y, _v.z); uv.push(u, d);
+    const d = START + r * STEP, [u, L] = US[c];
+    place(_v, u, d); pos.push(_v.x, _v.y, _v.z); uv.push(L, d);
     if (r < rows && c < cols) { const a = r * (cols + 1) + c, e = a + cols + 1; idx.push(a, a + 1, e, a + 1, e + 1, e); }
   }
   const geo = new THREE.BufferGeometry();
@@ -384,13 +428,13 @@ export function buildSlope() {
   geo.setIndex(idx);
   const R = W.river, v3 = a => ({ value: new THREE.Vector3(...a) });
   const mat = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { t: { value: 0 }, fog: { value: new THREE.Color(W.fog) }, glow: { value: 0 }, ca: v3(R.a), cb: v3(R.b), ce: v3(R.edge), cl: v3(R.line), cw: v3(R.swell), web: { value: R.web }, hot: { value: R.hot || 0 } },
+    side: THREE.DoubleSide, uniforms: { t: { value: 0 }, fog: { value: new THREE.Color(W.fog) }, glow: { value: 0 }, ca: v3(R.a), cb: v3(R.b), ce: v3(R.edge), cl: v3(R.line), cw: v3(R.swell), web: { value: R.web }, hot: { value: R.hot || 0 }, ice: { value: R.ice || 0 } },
     vertexShader: 'varying vec2 q;varying float z;void main(){q=uv;vec4 p=modelViewMatrix*vec4(position,1.);z=-p.z;gl_Position=projectionMatrix*p;}',
     fragmentShader: `
-      uniform float t,glow,web,hot;uniform vec3 fog,ca,cb,ce,cl,cw;varying vec2 q;varying float z;
+      uniform float t,glow,web,hot,ice;uniform vec3 fog,ca,cb,ce,cl,cw;varying vec2 q;varying float z;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
       void main(){
-        float e=abs(q.x)/${HALF.toFixed(1)};
+        float e=abs(q.x)/${EDGE.toFixed(2)};
         vec3 c=mix(ca,cb,smoothstep(-.4,.9,sin(q.y*.045)));
         c=mix(c,ce,smoothstep(.45+web*.17,1.,e)*.75);
         // slow swells, drawn as flat bands like painted water
@@ -404,6 +448,11 @@ export function buildSlope() {
         // lava: dark plates drifting on something much brighter
         if(hot>0.){vec2 p=vec2(q.x*.5,q.y*.3-t*.35);float a=sin(p.x*1.7+sin(p.y*1.25)*1.5+p.y*.2),b=sin(p.y*1.75+sin(p.x*1.9+1.)*1.4),m=min(abs(a),abs(b));float far=1.-smoothstep(60.,170.,z),pu=.85+.15*sin(t*1.7+q.y*.15);
           c=mix(c,vec3(.34,.035,.025),smoothstep(.24,.12,m)*.8*far);c=mix(c,cl*pu,smoothstep(.115,.08,m)*far);c=mix(c,vec3(1.,.62,.13),smoothstep(.045,.02,m)*far*.9);}
+        // ice: big clear plates, frost climbing the walls, and long rusty cracks with a pale edge
+        if(ice>0.){vec2 p=vec2(q.x*.15,q.y*.085);float a=sin(p.x*2.1+sin(p.y*1.7)*1.6+p.y*.8),b=sin(p.y*1.9+sin(p.x*1.7+1.)*1.8),m=min(abs(a),abs(b)*1.2),far=1.-smoothstep(70.,190.,z);
+          c*=1.+.13*sign(a)*sign(b);float fr=sin(q.x*.9+sin(q.y*.3)*2.)*.5+sin(q.y*.5+q.x*.3)*.5;c=mix(c,vec3(.66,.93,1.),smoothstep(.0,.06,e-.56-fr*.07)*.6);
+          c=mix(c,vec3(.8,.95,1.),smoothstep(.085,.06,m)*.6*far);c=mix(c,vec3(.42,.13,.13),smoothstep(.036,.022,m)*.85*far);
+          c+=vec3(.16,.2,.22)*smoothstep(.93,.95,sin(q.x*.42+q.y*.2+sin(q.y*.05)*3.))*far;c*=1.-.1*smoothstep(.44,.75,e)+.2*smoothstep(.86,1.,e);}
         // stars caught in the current
         vec2 g=q*vec2(.9,.55),i=floor(g),o=fract(g)-.5;float r=h(i);
         vec2 k=(vec2(h(i+7.),h(i+13.))-.5)*.7;
@@ -462,6 +511,11 @@ export const galaxyTex = WORLDS.map(w => canvasTex(512, 512, (x) => {           
 }));
 export const bubbleTex = canvasTex(64, 64, x => { x.lineWidth = 5; x.strokeStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(32, 32, 26, 0, 7); x.stroke(); x.fillStyle = 'rgba(255,255,255,.16)'; x.fill(); x.lineWidth = 6; x.lineCap = 'round'; x.strokeStyle = '#fff'; x.beginPath(); x.arc(32, 32, 16, 3.5, 4.6); x.stroke(); });
 export const beamTex = canvasTex(64, 128, (x, w, h) => { for (let X = 0; X < w; X++) { const e = Math.sin((X + 0.5) / w * Math.PI) ** 1.6, g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(0.6, `rgba(255,150,60,${0.4 * e})`); g.addColorStop(1, `rgba(255,225,140,${0.95 * e})`); x.fillStyle = g; x.fillRect(X, 0, 1, h); } });
+// The ground of a moon, a great ball that rolls away under you.
+function rolling(map) {
+  const mat = new THREE.ShaderMaterial({ depthWrite: false, uniforms: { map: { value: map }, haze: { value: new THREE.Color(W.fog) } }, vertexShader: 'varying vec2 q;varying float k;void main(){q=uv;vec3 n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);k=abs(dot(n,normalize(p.xyz)));gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D map;uniform vec3 haze;varying vec2 q;varying float k;void main(){vec3 c=texture2D(map,q).rgb;c=mix(haze,c*.82,smoothstep(.0,.24,k)*.85);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(700, 96, 64).rotateZ(Math.PI / 2), mat); m.position.y = -709; m.renderOrder = -8; m.frustumCulled = false; return m;
+}
 export function buildSky() {
   const tex = canvasTex(2048, 1024, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -475,7 +529,7 @@ export function buildSky() {
   sky.add(new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })));
   sky.children[0].renderOrder = -10;
   for (const [n, size, o] of [[900, 1.6, 0.75], [160, 3.2, 1]]) {                // crisp little stars
-    const p = []; for (let i = 0; i < n; i++) { _v.randomDirection(); if (W.io) _v.y = Math.abs(_v.y); _v.multiplyScalar(850); p.push(_v.x, _v.y, _v.z); }
+    const p = []; for (let i = 0; i < n; i++) { _v.randomDirection(); if (W.io || W.ice) _v.y = Math.abs(_v.y); _v.multiplyScalar(850); p.push(_v.x, _v.y, _v.z); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     sky.add(new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex, color: 0xfff1d6, size: 2.2 * size * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: o, fog: false, depthWrite: false })));
   }
@@ -488,8 +542,7 @@ export function buildSky() {
       x.globalAlpha = 1;
     });
     map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;
-    const land = new THREE.ShaderMaterial({ depthWrite: false, uniforms: { map: { value: map }, haze: { value: new THREE.Color(W.fog) } }, vertexShader: 'varying vec2 q;varying float k;void main(){q=uv;vec3 n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);k=abs(dot(n,normalize(p.xyz)));gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D map;uniform vec3 haze;varying vec2 q;varying float k;void main(){vec3 c=texture2D(map,q).rgb;c=mix(haze,c*.82,smoothstep(.0,.24,k)*.85);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
-    sky.land = new THREE.Mesh(new THREE.SphereGeometry(700, 96, 64).rotateZ(Math.PI / 2), land); sky.land.position.y = -709; sky.land.renderOrder = -8; sky.land.frustumCulled = false; sky.ground = new THREE.Group(); sky.ground.add(sky.land); sky.add(sky.ground);
+    sky.ground = new THREE.Group(); sky.ground.add(sky.land = rolling(map)); sky.add(sky.ground);
     const jup = canvasTex(1024, 512, (x, w, h) => {
       const C = ['#b98a74', '#e9cfa6', '#c98a5e', '#fff0d2', '#d9a070', '#f3dcb4', '#a8624a', '#f7e6c4', '#cf9468', '#ead0a4', '#b07a66'];
       C.forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let X = 0; X <= w; X += 8) x.lineTo(X, h * i / C.length + Math.sin(X / w * Math.PI * 2 * (3 + i % 4) + i * 2) * 7 + Math.sin(X / w * Math.PI * 2 * (9 + i) + i) * 3); x.lineTo(w, h); x.fill(); });
@@ -504,6 +557,25 @@ export function buildSky() {
       e.add(new THREE.Mesh(veilGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })));
       m.position.set(x, y, z); m.scale.setScalar(s); e.position.set(x, y + s * 1.5, z); e.size = s * 0.95; e.scale.setScalar(e.size); sky.ground.add(m, e); sky.peaks.push(e);
     }
+  }
+  if (W.ice) {                                                      // a frozen ocean below, water jets on its horizon, and aurora overhead
+    const map = canvasTex(2048, 1024, (x, w, h) => {
+      x.fillStyle = '#a9d8ea'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 120; i++) { x.globalAlpha = 0.35; x.fillStyle = ['#d8f2fb', '#86c2e0', '#c4e6f4', '#f2fbff'][i % 4]; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, 40 + Math.random() * 130, 20 + Math.random() * 60, Math.random() * 3, 0, 7); x.fill(); }
+      for (let i = 0; i < 70; i++) { const X = Math.random() * w, Y = Math.random() * h, a = Math.random() * 6.3, l = 200 + Math.random() * 500, b = (Math.random() - 0.5) * 260; for (const o of [-w, 0, w]) for (const [W2, c, al] of [[9, '#eefaff', 0.8], [3.4, i % 3 ? '#a8584e' : '#3f7fae', 0.85]]) { x.globalAlpha = al; x.lineWidth = W2 * (i % 5 ? 0.7 : 1.5); x.strokeStyle = c; x.beginPath(); x.moveTo(X + o, Y); x.quadraticCurveTo(X + o + Math.cos(a) * l / 2 - Math.sin(a) * b, Y + Math.sin(a) * l / 2 + Math.cos(a) * b, X + o + Math.cos(a) * l, Y + Math.sin(a) * l); x.stroke(); } }
+      x.globalAlpha = 1;
+    });
+    map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4; sky.ground = new THREE.Group(); sky.add(sky.ground); sky.ground.add(sky.land = rolling(map));
+    const mat = new THREE.MeshToonMaterial({ gradientMap: RAMP, vertexColors: true, fog: false, color: 0xb4cce6 }); sky.peaks = [];
+    for (const [x, z, s, jet] of [[210, -590, 26, 0xeafaff], [-150, -660, 34, 0], [430, -500, 38, 0], [-400, -520, 30, 0xeafaff], [60, -700, 22, 0], [40, 640, 40, 0]]) {
+      const y = -Math.hypot(x, z) * 0.172, m = new THREE.Mesh(frostGeo[0], mat); m.position.set(x, y, z); m.scale.setScalar(s); m.rotation.y = x; sky.ground.add(m);
+      if (!jet) continue; const e = new THREE.Mesh(plumeGeo, new THREE.MeshBasicMaterial({ color: jet, transparent: true, opacity: 0.75, fog: false })); e.add(new THREE.Mesh(veilGeo, new THREE.MeshBasicMaterial({ color: jet, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })));
+      e.position.set(x + 62, y, z); e.size = 44; e.scale.setScalar(44); sky.ground.add(e); sky.peaks.push(e);
+    }
+    sky.aurora = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
+      vertexShader: 'uniform float t;varying vec2 q;void main(){q=uv;vec3 p=position;float a=uv.x*14.;p.z+=sin(a+t*.25)*46.+sin(a*2.3-t*.17)*20.;p.y+=sin(a*.7+t*.2)*20.;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
+      fragmentShader: 'uniform float t;varying vec2 q;void main(){float r=.62+.38*sin(q.x*95.+sin(q.x*22.+t*.5)*4.+t*.6);float a=smoothstep(0.,.34,q.y)*pow(1.-q.y,1.3)*1.5*r*smoothstep(0.,.12,q.x)*smoothstep(1.,.88,q.x);vec3 c=mix(vec3(.12,.9,.42),vec3(.55,.2,.95),smoothstep(.2,.68,q.y+.12*sin(q.x*9.+t*.3)));gl_FragColor=vec4(c*a*.62,1.);}' });
+    for (const [x, y, z, w, h, ry] of [[-210, 130, -690, 900, 260, 0.28], [280, 170, -740, 820, 240, -0.3], [40, 300, -780, 1000, 240, 0.05]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 90, 1), sky.aurora); m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = -7; m.frustumCulled = false; sky.add(m); }
   }
   // Toy planets far away, for scale. No fog on them, or they'd vanish.
   if (W.whale) { sky.whale = buildWhale(); sky.whale.scale.setScalar(2.6); sky.add(sky.whale); }

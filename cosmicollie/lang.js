@@ -1,6 +1,8 @@
 // All the words in the game, in English, Spanish and Simplified Chinese.
 const T = {
   en: {
+    galaxy4: 'Frostlight Drift', ice: 'Ride up the icy walls and fly off the top!', got1_4: 'Penguin planets ready!', got2_4: 'Polar bear planets ready!', up2_4: 'Next: longer slope, penguin planets', up3_4: 'Next: longer slope, more energy', up4_4: 'Next: longer slope, polar bear planets', up5_4: 'Next: longest slope, more planets',
+    'trick-left-360': 'Left 360', 'trick-right-360': 'Right 360', 'spin-hint': 'New trick! In the air, swipe left or right twice for an easy 360!', 'spin-keys': 'New trick! In the air, press left or right twice for an easy 360!', 'q_trick-left-360': 'Do {n} left 360s', 'q_trick-right-360': 'Do {n} right 360s',
     galaxy3: 'Embers of Io', lava: 'Ride the geysers and watch for falling lava!', got1_3: 'Pizza moons ready!', got2_3: 'Volcano planets ready!', up2_3: 'Next: longer slope, pizza moons', up3_3: 'Next: longer slope, more energy', up4_3: 'Next: longer slope, volcano planets', up5_3: 'Next: longest slope, more planets',
     'trick-front-flip': 'Front flip', 'trick-back-flip': 'Back flip', 'flip-hint': 'In the air, swipe up twice to front flip or down twice to back flip!', 'flip-keys': 'In the air, press up twice to front flip or down twice to back flip!', 'q_trick-front-flip': 'Do {n} front flips', 'q_trick-back-flip': 'Do {n} back flips', 'wipeout': 'Wipeout!',
     'trick-ollie-full': 'Full ollie!', 'trick-ollie-hint': 'Double tap to ollie. Hold the second tap to go higher!', 'trick-ollie-keys': 'Space to ollie. Hold it to go higher!', 'q_trick-ollie': 'Do {n} ollies',
@@ -14,6 +16,8 @@ const T = {
     q_yellow: 'Collect {n} gold pickups', q_pink: 'Collect {n} pink pickups', q_blue: 'Collect {n} blue pickups', q_planet: 'Collect {n} planets', q_big: 'Collect {n} giant planets', q_spin: 'Do {n} full spins', q_clean: 'Finish a run without a bump', q_chain: 'Collect {n} of one color in a row', q_warp: 'Reach the next galaxy', q_far: 'Warp {n} ly in total'
   },
   es: {
+    galaxy4: 'Deriva de Escarcha', ice: '¡Sube por las paredes de hielo y sal volando!', got1_4: '¡Planetas pingüino listos!', got2_4: '¡Planetas oso polar listos!', up2_4: 'Próximo: más larga, planetas pingüino', up3_4: 'Próximo: más larga, más energía', up4_4: 'Próximo: más larga, planetas oso polar', up5_4: 'Próximo: la más larga, más planetas',
+    'trick-left-360': '360 a la izquierda', 'trick-right-360': '360 a la derecha', 'spin-hint': '¡Truco nuevo! En el aire, desliza dos veces a un lado para hacer un 360 fácil.', 'spin-keys': '¡Truco nuevo! En el aire, pulsa dos veces izquierda o derecha para hacer un 360 fácil.', 'q_trick-left-360': 'Haz {n} 360 a la izquierda', 'q_trick-right-360': 'Haz {n} 360 a la derecha',
     galaxy3: 'Brasas de Ío', lava: '¡Súbete a los géiseres y cuidado con la lava que cae!', got1_3: '¡Lunas pizza listas!', got2_3: '¡Planetas volcán listos!', up2_3: 'Próximo: más larga, lunas pizza', up3_3: 'Próximo: más larga, más energía', up4_3: 'Próximo: más larga, planetas volcán', up5_3: 'Próximo: la más larga, más planetas',
     'trick-front-flip': 'Mortal adelante', 'trick-back-flip': 'Mortal atrás', 'flip-hint': 'En el aire, desliza dos veces hacia arriba o hacia abajo para dar un mortal.', 'flip-keys': 'En el aire, pulsa dos veces arriba o abajo para dar un mortal.', 'q_trick-front-flip': 'Haz {n} mortales adelante', 'q_trick-back-flip': 'Haz {n} mortales atrás', 'wipeout': '¡Qué golpe!',
     'trick-ollie-full': '¡Ollie total!', 'trick-ollie-hint': 'Toca dos veces para saltar. ¡Mantén el segundo toque para llegar más alto!', 'trick-ollie-keys': 'Espacio para saltar. ¡Mantenlo para llegar más alto!', 'q_trick-ollie': 'Haz {n} ollies',
@@ -27,6 +31,8 @@ const T = {
     q_yellow: 'Recoge {n} objetos dorados', q_pink: 'Recoge {n} objetos rosas', q_blue: 'Recoge {n} objetos azules', q_planet: 'Recoge {n} planetas', q_big: 'Recoge {n} planetas gigantes', q_spin: 'Haz {n} giros completos', q_clean: 'Termina sin chocar', q_chain: 'Recoge {n} seguidas del mismo color', q_warp: 'Llega a la próxima galaxia', q_far: 'Salta {n} al en total'
   },
   zh: {
+    galaxy4: '霜光星流', ice: '冲上冰壁，从顶端飞出去！', got1_4: '可以收集企鹅行星了！', got2_4: '可以收集北极熊行星了！', up2_4: '下一级：更长，出现企鹅行星', up3_4: '下一级：更长，更多能量', up4_4: '下一级：更长，出现北极熊行星', up5_4: '下一级：最长，更多行星',
+    'trick-left-360': '左转 360', 'trick-right-360': '右转 360', 'spin-hint': '新招式！在空中向左或向右滑两下，轻松转体 360！', 'spin-keys': '新招式！在空中按两下左键或右键，轻松转体 360！', 'q_trick-left-360': '完成 {n} 次左转 360', 'q_trick-right-360': '完成 {n} 次右转 360',
     galaxy3: '伊奥熔岩', lava: '乘着间歇泉飞起来，小心掉落的熔岩！', got1_3: '可以收集披萨卫星了！', got2_3: '可以收集火山行星了！', up2_3: '下一级：更长，出现披萨卫星', up3_3: '下一级：更长，更多能量', up4_3: '下一级：更长，出现火山行星', up5_3: '下一级：最长，更多行星',
     'trick-front-flip': '前空翻', 'trick-back-flip': '后空翻', 'flip-hint': '在空中向上滑两下做前空翻，向下滑两下做后空翻！', 'flip-keys': '在空中按两下上键做前空翻，按两下下键做后空翻！', 'q_trick-front-flip': '完成 {n} 次前空翻', 'q_trick-back-flip': '完成 {n} 次后空翻', 'wipeout': '摔倒啦！',
     'trick-ollie-full': '满力豚跳！', 'trick-ollie-hint': '双击做豚跳，第二下按住不放可以跳得更高！', 'trick-ollie-keys': '按空格键做豚跳，按住可以跳得更高！', 'q_trick-ollie': '完成 {n} 次豚跳',

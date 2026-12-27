@@ -16,8 +16,12 @@ const LEAD2 = [[0, 81, 3], [3, 79, 3], [6, 77, 4], [10, 74, 6], [16, 76, 3], [19
 const CH3 = [[38, 57, 60, 65, 69], [46, 57, 62, 65, 69], [36, 55, 60, 64, 69], [45, 55, 60, 64, 67], [38, 57, 60, 65, 72], [43, 58, 62, 65, 69], [46, 58, 62, 65, 69], [36, 58, 60, 64, 67]];
 const BASS3 = [0, -1, 0, 12, -1, 0, -1, 7, 0, -1, 0, 12, -1, 7, 10, -1];
 const LEAD3 = [[0, 74, 2], [2, 77, 2], [4, 81, 6], [10, 79, 2], [12, 77, 4], [16, 79, 2], [18, 77, 2], [20, 74, 8], [30, 72, 2], [32, 76, 3], [35, 79, 3], [38, 84, 6], [44, 81, 4], [48, 79, 3], [51, 76, 3], [54, 72, 8], [64, 81, 2], [66, 84, 2], [68, 86, 6], [74, 84, 2], [76, 81, 4], [80, 82, 3], [83, 79, 3], [86, 74, 6], [92, 77, 4], [96, 77, 2], [98, 79, 2], [100, 81, 6], [106, 82, 2], [108, 81, 4], [112, 79, 6], [118, 76, 4], [122, 72, 2], [124, 74, 4]];
+// The ice's song: bright bells over a half-time beat, eight bars in G: Em9, Cmaj7, G6, Dadd9, Am9, Em7, Cmaj9, Dsus4 to D
+const CH4 = [[40, 59, 62, 66, 67], [36, 59, 64, 67, 71], [43, 59, 62, 64, 71], [38, 57, 62, 64, 69], [45, 60, 64, 67, 71], [40, 59, 62, 67, 71], [36, 59, 62, 64, 67], [38, 57, 62, 66, 69]];
+const BASS4 = [0, -1, -1, -1, 0, -1, 12, -1, -1, -1, 0, -1, 7, -1, 12, -1];
+const LEAD4 = [[0, 83, 6], [6, 79, 2], [8, 78, 4], [12, 74, 4], [16, 76, 10], [28, 74, 2], [30, 76, 2], [32, 79, 6], [38, 83, 2], [40, 81, 4], [44, 79, 4], [48, 78, 6], [54, 76, 2], [56, 74, 8], [64, 76, 4], [68, 79, 4], [72, 84, 6], [78, 83, 2], [80, 83, 6], [86, 79, 10], [96, 76, 4], [100, 79, 4], [104, 83, 4], [108, 86, 4], [112, 84, 3], [115, 83, 3], [118, 81, 10]];
 const mapped = l => new Map(l.map(n => [n[0], n]));
-const SONGS = [{ bpm: 104, CH: CH1, BASS: BASS1, lead: mapped(LEAD1), key: 0 }, { bpm: 92, CH: CH2, BASS: BASS2, lead: mapped(LEAD2), key: 3, reef: true }, { bpm: 112, CH: CH3, BASS: BASS3, lead: mapped(LEAD3), key: 3, fire: true }];   // key: how far its bells sit above D
+const SONGS = [{ bpm: 104, CH: CH1, BASS: BASS1, lead: mapped(LEAD1), key: 0 }, { bpm: 92, CH: CH2, BASS: BASS2, lead: mapped(LEAD2), key: 3, reef: true }, { bpm: 112, CH: CH3, BASS: BASS3, lead: mapped(LEAD3), key: 3, fire: true }, { bpm: 126, CH: CH4, BASS: BASS4, lead: mapped(LEAD4), key: 5, frost: true }];   // key: how far its bells sit above D
 let song = SONGS[0], CH = CH1, S16 = 60 / 104 / 4, echo = null;
 
 function tone(type, f, t, len, vol, out, { a = 0.005, to, cut } = {}) {
@@ -40,7 +44,7 @@ function build() {
   windG = hum('bandpass', 700, 0.6); carveG = hum('bandpass', 2600, 0.8); humG = hum('lowpass', 95, 1);
 }
 function sixteenth(n, t) {
-  if (song.reef) return reef(n, t); if (song.fire) return fire(n, t);
+  if (song.reef) return reef(n, t); if (song.fire) return fire(n, t); if (song.frost) return frost(n, t);
   const BASS = song.BASS, leadAt = song.lead;
   const i = n % 16, bar = (n >> 4) % 8, c = CH[bar], sw = i % 2 ? S16 * 0.14 : 0; t += sw;
   if (i === 0 || i === 7 || i === 10) tone('sine', 135, t, 0.24, i ? 0.5 : 0.7, band, { to: 42 });
@@ -80,6 +84,19 @@ function fire(n, t) {
   if (level > 1) { const l = song.lead.get(n % 128); if (l) { const f = hz(l[1]), len = S16 * l[2] * 1.2; tone('triangle', f, t, len, 0.13, band, { a: 0.03 }); tone('sine', f * 2, t, len, 0.03, band, { a: 0.04 }); tone('sawtooth', f / 2, t, len, 0.05, band, { a: 0.05, cut: 1100 }); } }
   if (level > 2 && (i === 0 || i === 6)) c.slice(2).forEach((p, k) => tone('sawtooth', hz(p + 12), t + k * 0.008, 0.2, 0.026, band, { a: 0.012, cut: 1900 }));
 }
+// A big slow beat with quick brushed hats, a soft round bass, glassy bells and a whistled tune.
+const glass = (p, t, len, v) => { tone('sine', hz(p), t, len, v, band); tone('sine', hz(p) * 2.76, t, len * 0.4, v * 0.28, band); tone('sine', hz(p) * 5.4, t, len * 0.14, v * 0.12, band); };
+function frost(n, t) {
+  const i = n % 16, bar = (n >> 4) % 8, c = CH[bar]; if (i % 2) t += S16 * 0.16;
+  if (i === 0 || i === 6 || (i === 10 && bar % 2)) tone('sine', 128, t, 0.3, i ? 0.44 : 0.68, band, { to: 40 });
+  if (i === 8) { hit(t, 0.24, 0.26, 'bandpass', 1900); hit(t, 0.12, 0.1, 'highpass', 5000); tone('triangle', 200, t, 0.12, 0.17, band, { to: 135 }); }
+  if (i % 2 === 0 || level > 0) hit(t, i % 8 === 4 ? 0.12 : 0.035, i % 2 ? 0.024 : 0.055, 'highpass', 8500);
+  const b = song.BASS[i]; if (b >= 0) { tone('triangle', hz(c[0] + b), t, 0.3, 0.3, band, { cut: 700 }); tone('sine', hz(c[0] + b), t, 0.34, 0.2, band); }
+  if (i === 0) for (const p of c.slice(1)) for (const k of [-6, 6]) tone('sawtooth', hz(p) * 2 ** (k / 1200), t, S16 * 17, 0.022, band, { a: 0.5, cut: 1500 });
+  if (level > 0) { const o = [3, 1, 2, 0, 3, 2, 1, 2][(n + (bar & 1)) % 8]; if (i % 2 === 0 || i % 8 === 3) glass(c[1 + o] + 24, t, 0.4, 0.065); }
+  if (level > 1) { const l = song.lead.get(n % 128); if (l) { const len = S16 * l[2] * 1.25; tone('sine', hz(l[1]), t, len, 0.14, band, { a: 0.03 }); tone('triangle', hz(l[1]), t, len, 0.045, band, { a: 0.03 }); glass(l[1] + 12, t, len * 0.6, 0.03); } }
+  if (level > 2 && (i === 4 || i === 12)) c.slice(2).forEach((p, k) => glass(p + 12, t + k * 0.02, 0.35, 0.045));
+}
 function tick() { if (!on || paused || ac.state !== 'running') return; if (at < ac.currentTime - 0.1) at = ac.currentTime + 0.05; while (at < ac.currentTime + 0.14) { sixteenth(stepN++, at); at += S16; } }
 const ok = () => ac && ac.state === 'running';
 const bell = (p, t, v, len = 0.5) => { tone('sine', hz(p), t, len, v, fx); tone('sine', hz(p) * 3.01, t, len * 0.35, v * 0.22, fx); };
@@ -115,6 +132,8 @@ export const music = {
     else if (k === 'wind') { tone('triangle', hz(c[x] + 12), t, 0.2, 0.13, fx); if (x === 4) c.slice(1).forEach((p, i) => bell(p + 12, t + i * 0.03, 0.1)); }
     else if (k === 'geyser') { hit(t, 0.7, 0.34, 'bandpass', 1500, fx); hit(t, 0.35, 0.2, 'highpass', 4200, fx); tone('sine', 150, t, 0.5, 0.32, fx, { to: 620 }); c.slice(2).forEach((p, i) => bell(p + 12, t + 0.08 + i * 0.05, 0.08)); }
     else if (k === 'rumble') { hit(t, 0.9, 0.26, 'lowpass', 190, fx); tone('sine', 52, t, 0.8, 0.22, fx, { a: 0.2, to: 74 }); }
+    else if (k === 'lip') { hit(t, 0.35, 0.24, 'bandpass', 3400, fx); tone('triangle', 240, t, 0.5 + x * 0.3, 0.17, fx, { to: 620 + 420 * x }); c.slice(2).forEach((p, i) => bell(p + 24, t + 0.06 + i * 0.05, 0.05 + 0.03 * x)); }
+    else if (k === 'spin') { hit(t, 0.4, 0.2, 'bandpass', 2300, fx); tone('sine', 420, t, 0.4, 0.13, fx, { to: 860 }); }
     else if (k === 'thud') { tone('sine', 105, t, 0.26, 0.34, fx, { to: 38 }); hit(t, 0.16, 0.16, 'lowpass', 700, fx); }
     else if (k === 'boing') { tone('sine', 170, t, 0.42, 0.4, fx, { to: 760 }); tone('sine', 340, t + 0.05, 0.3, 0.14, fx, { to: 1250 }); c.slice(2).forEach((p, i) => bell(p + 12, t + 0.06 + i * 0.05, 0.08)); }
     else if (k === 'flow') { hit(t, 0.8, 0.13, 'bandpass', 1500, fx); c.slice(1).forEach((p, i) => tone('sine', hz(p + 12), t + i * 0.06, 0.35, 0.09, fx)); }

@@ -63,5 +63,27 @@ export const WORLDS = [
     clouds: ['#ff7a3c', '#c0407a', '#ffb347', '#7a3cff', '#ff5a5a'],
     far: [[0, 20, 250, 150, -690], [0, 11, 60, 250, -740]], farTint: 0xd8d4ee,
     ramp: 0xffc24a, next: { core: ['rgba(240,250,255,1)', 'rgba(140,200,255,.8)', 'rgba(120,110,255,.3)'], dots: ['#bfe6ff', '#c9b8ff', '#9affea', '#ffffff'] }
+  },
+  {
+    // A frozen ocean under aurora light. The river is twice as wide, and its banks curl up into a half-pipe:
+    // flat for `flat` metres either side of the middle, then part of a circle of radius `R` up to the lip.
+    name: 'galaxy4', goal: 480, need: [0, 68, 190], ice: true, hint: 'ice', grav: 14, air: 1.2, half: 20, pipe: { flat: 10, R: 10.75 },
+    levels: [
+      { len: 1200, kind: 0, gap: 1.1 },
+      { len: 1350, kind: 1, gap: 1.05, cost: [60, 60, 60] },
+      { len: 1500, kind: 1, gap: 0.98, cost: [110, 100, 120] },
+      { len: 1700, kind: 2, gap: 0.94, cost: [180, 190, 170] },
+      { len: 1900, kind: 2, gap: 0.87, cost: [280, 280, 280] }
+    ],
+    curve: d => 18 * sin(d * 0.007) + 9 * sin(d * 0.015 + 3) - 9 * sin(3),
+    curveSlope: d => 0.126 * cos(d * 0.007) + 0.135 * cos(d * 0.015 + 3),
+    swell: (u, d) => 1.5 * sin(d * 0.034) + 0.35 * sin(d * 0.09 + u * 0.1), side: 0,
+    fog: 0x4f93b8, light: [0xe4f6ff, 0x5a78b8, 0xfff2e4],
+    river: { a: [0.05, 0.22, 0.44], b: [0.09, 0.36, 0.56], edge: [0.62, 0.84, 0.95], line: [0.85, 0.97, 1], swell: [0.03, 0.06, 0.07], web: 0, ice: 1 },
+    rail: [0xffffff, 0x8fe3ff, 0xffffff, 0xb7a4ff, 0xffffff, 0x7ff0d0], wake: [1, 1, 1],
+    sky: [[0, '#070a26'], [0.28, '#0f2350'], [0.42, '#1f5682'], [0.5, '#8accdc'], [0.55, '#4f93b8'], [1, '#173a63']],
+    clouds: ['#4fe0b0', '#7a6bff', '#4fb0ff', '#b46bff', '#3fd6c6'],
+    far: [[2, 40, 330, 175, -660], [0, 20, -120, 285, -720], [1, 34, -400, 120, -600]], farTint: 0xc4d4f0,
+    ramp: 0xb9a6ff, next: { core: ['rgba(255,244,214,1)', 'rgba(255,150,190,.85)', 'rgba(255,170,70,.3)'], dots: ['#ffb3d1', '#ffd98a', '#ffe9f4', '#ffffff'] }
   }
 ];
