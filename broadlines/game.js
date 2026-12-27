@@ -34,7 +34,7 @@ const TOP_SPEED = 6.6;
 const SMALL = .5;                                                // unmarked spots hold fish from the smaller half of the range
 
 // ---------- saved progress ----------
-const START = { day: 1, hour: DAWN, best: {}, count: {}, log: [], today: [], pace: 'easy', music: true, sound: true, feel: true, birds: {}, shots: 0, seen: {}, box: {} }, save = structuredClone(START);
+const START = { day: 1, hour: DAWN, best: {}, count: {}, log: [], today: [], pace: 'easy', musicVol: .6, soundVol: .8, feel: true, birds: {}, shots: 0, seen: {}, box: {} }, save = structuredClone(START);
 try { Object.assign(save, JSON.parse(localStorage.getItem('tl-save'))); } catch { /* first visit */ }
 if (!PACE[save.pace]) save.pace = 'easy';
 // The tackle box. tied: what's on the line. packs: upgrades added. left: bait still in the bucket. taken: what each one has caught.
@@ -47,7 +47,9 @@ let onStore = null;                                               // signed in, 
 const keep = () => { try { localStorage.setItem('tl-photos', JSON.stringify(album)); } catch { /* full: the picture stays until the page closes */ } onStore?.(); };
 const store = () => { try { localStorage.setItem('tl-save', JSON.stringify(save)); } catch { /* private window */ } onStore?.(); };
 const pace = () => PACE[save.pace];
-audio.on.music = save.music; audio.on.sound = save.sound; feel.on = save.feel;
+// Older saves only had music and sound on or off: off becomes a slider at zero.
+function levels() { for (const k of ['music', 'sound']) { if (save[k] === false) save[k + 'Vol'] = 0; delete save[k]; const v = save[k + 'Vol']; audio.level[k] = save[k + 'Vol'] = typeof v === 'number' && v >= 0 && v <= 1 ? v : START[k + 'Vol']; } audio.apply(); feel.on = save.feel; }
+levels();
 
 // ---------- scene ----------
 THREE.ColorManagement.enabled = false;                          // colours are mixed by eye, like the prints
@@ -221,9 +223,13 @@ function bookSheet() {
   $('plates').innerHTML = ''; for (const k of KINDS) { const d = document.createElement('div'), pl = document.createElement('div'), b = save.best[k], n = save.count[k] || 0; plateOf(k, pl, !!n); d.append(pl); d.insertAdjacentHTML('beforeend', n ? `<p class="best">Best: ${lbs(b.lb)}, ${inches(b.len)}</p><p>Caught ${n}. ${FISH[k].note}</p>` : `<p class="best">Not caught yet</p><p>${FISH[k].note}</p>`); $('plates').append(d); }
   $('logT').hidden = $('log').hidden = !save.log.length; $('log').innerHTML = save.log.slice(0, 16).map(e => `<li>Day ${e.day}, ${clock(e.hour)}: ${FISH[e.kind].name}, ${lbs(e.lb)}, ${e.at}${BY[e.on] ? `, on ${called(BY[e.on])}` : ''}</li>`).join('');
 }
-function optSheet() { $('pace').innerHTML = ''; for (const k in PACE) { const b = document.createElement('button'); b.textContent = PACE[k].name; b.className = k === save.pace ? 'on' : ''; b.onclick = () => { save.pace = k; store(); audio.do('tap'); optSheet(); }; $('pace').append(b); } $('paceNote').textContent = pace().note; for (const [id, k, n] of [['tMusic', 'music', 'Music'], ['tSound', 'sound', 'River and reel'], ['tFeel', 'feel', 'Vibration']]) { $(id).textContent = `${n}: ${save[k] ? 'on' : 'off'}`; $(id).className = save[k] ? 'on' : ''; } }
+function optSheet() { $('pace').innerHTML = ''; for (const k in PACE) { const b = document.createElement('button'); b.textContent = PACE[k].name; b.className = k === save.pace ? 'on' : ''; b.onclick = () => { save.pace = k; store(); audio.do('tap'); optSheet(); }; $('pace').append(b); } $('paceNote').textContent = pace().note; $('tFeel').textContent = `Vibration: ${save.feel ? 'on' : 'off'}`; $('tFeel').className = save.feel ? 'on' : ''; for (const k of ['music', 'sound']) slide(k); }
 $('tFeel').onclick = () => { save.feel = feel.on = !save.feel; feel.do('good'); store(); optSheet(); };
-for (const [id, k] of [['tMusic', 'music'], ['tSound', 'sound']]) $(id).onclick = () => { save[k] = audio.on[k] = !save[k]; audio.apply(); store(); optSheet(); };
+function slide(k, to, done) {                                      // one volume slider: show it, or move it to a new level
+  if (to !== undefined) { save[k + 'Vol'] = audio.level[k] = clamp(round(to * 20) / 20, 0, 1); audio.apply(); if (done) { store(); if (k === 'sound') setTimeout(() => audio.sing('cheer', 0, .5), 160); } }
+  const v = round(save[k + 'Vol'] * 100), r = $(k + 'Vol'); r.value = v; r.style.setProperty('--at', v / 100); r.setAttribute('aria-valuetext', v ? `${v} percent` : 'Off'); $(k + 'At').textContent = v ? `${v}%` : 'Off';
+}
+for (const k of ['music', 'sound']) { const r = $(k + 'Vol'); r.oninput = () => slide(k, r.value / 100); r.onchange = () => slide(k, r.value / 100, true); $(k + 'Less').onclick = () => slide(k, save[k + 'Vol'] - .1, true); $(k + 'More').onclick = () => slide(k, save[k + 'Vol'] + .1, true); }
 for (const b of document.querySelectorAll('.shut')) b.onclick = () => show(null);
 $('bMap').onclick = () => show('map'); $('bBook').onclick = () => show('book'); $('bSet').onclick = () => show('opts');
 $('bRelease').onclick = () => { show(null); mode = 'free'; cast.t = 0; cast.wet = false; cast.go = fish3.position.clone(); audio.do('tap'); };
@@ -242,7 +248,7 @@ const total = s => Object.values(s.count || {}).reduce((a, b) => a + b, 0), open
 function adopt(d) {                                              // carry on from the account's progress, without starting the game over
   const s = open(d), b = { tied: 'worm', packs: [], left: {}, taken: {}, ...s.box }; if (mode === 'ready') leave(); if (mode === 'photo') putAway();
   for (const k in save) if (k !== 'box') delete save[k]; for (const k in box) delete box[k]; Object.assign(save, structuredClone(START), s); save.box = Object.assign(box, b); if (!PACE[save.pace]) save.pace = 'easy'; if (!BY[box.tied]) box.tied = 'worm'; try { album = JSON.parse(d.photos) || {}; } catch { album = {}; }
-  audio.on.music = save.music; audio.on.sound = save.sound; audio.apply(); feel.on = save.feel; tieUI(); if (!site) { goal = null; freshSpots(); checkSpots(); } keep(); store();
+  levels(); tieUI(); if (!site) { goal = null; freshSpots(); checkSpots(); } keep(); store();
 }
 // Is everything in b also in a? Then a can be kept without asking.
 const ahead = (a, b) => a.day >= b.day && KINDS.every(k => (a.count[k] || 0) >= (b.count[k] || 0) && (a.best[k]?.lb || 0) >= (b.best[k]?.lb || 0)) && Object.keys(b.birds).every(k => (a.birds[k]?.score || 0) >= b.birds[k].score) && (b.box?.packs || []).every(k => a.box?.packs?.includes(k));
@@ -366,7 +372,7 @@ function snap() {
   const fl = $('blink'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); lastShot = { pic, r }; setTimeout(() => { if (mode === 'photo' && !sheet) print(pic, r); }, DEBUG ? 0 : 420); return r;
 }
 const small = pic => { const c = document.createElement('canvas'), k = 560 / max(pic.width, pic.height); c.width = round(pic.width * k); c.height = round(pic.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height); let url, q = .8; do url = c.toDataURL('image/jpeg', q); while (url.length > PIC && (q -= .1) > .15); return url; };
-// Twelve pictures and the save have to fit in one online document, so older, bigger ones are made smaller once.
+// Thirteen pictures and the save have to fit in one online document, so older, bigger ones are made smaller once.
 const PIC = 64000, slim = async () => { let n = 0; for (const k in album) if (album[k].length > PIC) { const im = new Image(); im.src = album[k]; try { await im.decode(); album[k] = small(im); n++; } catch { /* leave it */ } } if (n) keep(); };
 const starRow = n => `<span class="stars" role="img" aria-label="${n} of 5 stars">${[1, 2, 3, 4, 5].map(i => `<svg viewBox="0 0 24 24" class="${i <= n ? 'on' : ''}"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>`).join('')}</span>`;
 function print(pic, r) {
@@ -382,7 +388,7 @@ for (const [id, d] of [['zIn', 1], ['zOut', -1]]) { const b = $(id); b.onpointer
 { const t = $('zTrack'), set = e => { const r = t.getBoundingClientRect(); zoomTo = clamp(WIDE * (LONG / WIDE) ** (1 - (e.clientY - r.top) / r.height), WIDE, LONG); }; let on = false; t.onpointerdown = e => { on = true; set(e); try { t.setPointerCapture(e.pointerId); } catch { /* lifted already */ } }; t.onpointermove = e => { if (on) set(e); }; t.onpointerup = t.onpointercancel = () => { on = false; }; }
 addEventListener('resize', () => { if (mode === 'photo') viewfinder(true); });
 const world = { ring: (x, z, w) => water.ring(x, z, w), splash: (x, z, k) => { drops.splash(x, z, k); if (hypot(x - me.x, z - me.z) < 45) audio.do('plop'); },
-  call(b) { const d = hypot(b.x - me.x, b.z - me.z); if (d > 75 || mode === 'title' || sheet) return; const a = wrap(atan2(-(b.x - me.x), -(b.z - me.z)) - me.a); audio.sing(b.act?.name === 'drum' ? 'drum' : BIRDS[b.kind].call, -sin(a), clamp(1 - d / 75, 0, 1) ** 1.5 * (mode === 'photo' ? 1 : .6)); if (mode === 'photo') { callers = callers.filter(c => c.b !== b); callers.unshift({ b, t: 3 }); } } };
+  call(b) { const d = hypot(b.x - me.x, b.z - me.z); if (d > 75 || mode === 'title' || sheet) return; const a = wrap(atan2(-(b.x - me.x), -(b.z - me.z)) - me.a); audio.sing(b.act?.name === 'drum' ? 'drum' : BIRDS[b.kind].call, -sin(a), clamp(1 - d / 75, 0, 1) ** 1.5 * (mode === 'photo' ? 1 : .8)); if (mode === 'photo') { callers = callers.filter(c => c.b !== b); callers.unshift({ b, t: 3 }); } } };
 
 // ---------- every frame ----------
 const off = s => hypot(s.site.x - me.x, s.site.z - me.z), quietNow = w => !spots.some(s => s.site === w.site);
