@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tight Lines</title>
+<meta name="claude:search" content="Tight Lines, a realistic bass fishing game. Paddle a canoe down the Broad River, read a nautical chart for spots that expire, pull down and swipe up to cast, then tap in time to reel in smallmouth bass, largemouth bass and stripers. Painted like a watercolour print, with a fish journal of engraved plates.">
+<meta name="description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
+<meta name="theme-color" content="#53574a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tight Lines">
+<link rel="icon" href="icon-192.png?v=1" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<link rel="manifest" href="manifest.webmanifest?v=1">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tight Lines">
+<meta property="og:description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
+<meta property="og:url" content="https://bytuko.fun/tightlines/">
+<meta property="og:image" content="https://bytuko.fun/tightlines/share.jpg?v=1">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+<!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "./river.js": "./river.js?v=1", "./water.js": "./water.js?v=1", "./scenery.js": "./scenery.js?v=1", "./fish.js": "./fish.js?v=1", "./chart.js": "./chart.js?v=1", "./audio.js": "./audio.js?v=1"
+} }
+</script>
+</head>
+<body class="loading">
+<canvas id="game"></canvas>
+
+<div id="top">
+  <div id="clock" class="paper"><b id="time"></b><span id="day"></span></div>
+  <div id="guide" class="paper" hidden><svg id="needle" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l10 31-10-7-10 7z"/></svg><p><b id="gName"></b><span id="gInfo"></span></p></div>
+  <nav><button id="bMap" class="paper">Chart</button><button id="bBook" class="paper">Journal</button><button id="bSet" class="paper">Options</button></nav>
+</div>
+
+<div id="marks" aria-hidden="true"></div>
+<div id="call" role="status" aria-live="polite"></div>
+<div id="hint" class="paper"></div>
+<svg id="swipe" viewBox="0 0 120 300" aria-hidden="true"><path class="d" d="M60 60v170M36 206l24 26 24-26"/><path class="u" d="M60 232V24M34 52l26-28 26 28"/></svg>
+<div id="acts"><button id="bMain" class="btn"></button><button id="bBack" class="btn quiet"></button></div>
+
+<section id="fight" hidden aria-label="Reeling">
+  <div id="rail"><i id="zone"></i><canvas id="rider" width="280" height="124"></canvas></div>
+  <div class="tally paper"><h2 id="fName"></h2><p>Good pulls</p><div id="pulls"></div><p>Line</p><div id="line"></div></div>
+</section>
+
+<section id="title">
+  <div class="mat"><div class="sheet"><h1>Tight Lines</h1><p>The Broad River, South Carolina</p><button id="go" class="btn">Go fishing</button><img src="fun-by-tuko.svg" alt="fun by tuko" width="180" height="100"></div></div>
+</section>
+
+<section id="catch" class="over" hidden><div class="mat"><div class="sheet">
+  <div class="plate" id="cPlate"></div>
+  <p class="size"><b id="cLb"></b><b id="cLen"></b></p><p id="cNote"></p>
+  <button id="bRelease" class="btn">Release it</button>
+</div></div></section>
+
+<section id="map" class="over" hidden><div class="mat"><div class="sheet">
+  <header><h2>Where the fish are holding</h2><button class="shut btn quiet">Close</button></header>
+  <div id="chart"><canvas></canvas><div id="pins"></div></div>
+  <div id="spots"></div>
+</div></div></section>
+
+<section id="book" class="over" hidden><div class="mat"><div class="sheet">
+  <header><h2>Fish journal</h2><button class="shut btn quiet">Close</button></header>
+  <div id="plates"></div><h3 id="logT">Latest catches</h3><ol id="log"></ol>
+</div></div></section>
+
+<section id="opts" class="over" hidden><div class="mat"><div class="sheet">
+  <header><h2>Options</h2><button class="shut btn quiet">Close</button></header>
+  <h3>How hard the fish fight</h3><div class="pick" id="pace"></div><p id="paceNote"></p>
+  <h3>Sound</h3><div class="pick"><button id="tMusic"></button><button id="tSound"></button></div>
+  <h3>How to fish</h3><ul>
+    <li>Touch and hold the water to paddle that way. On a computer, use the arrow keys.</li>
+    <li>Gulls circle where fish are feeding. The chart shows how long each spot will last.</li>
+    <li>To cast, pull down to load the rod, then swipe up toward the rings. A longer pull and a faster swipe go farther.</li>
+    <li>When the float goes under, tap to set the hook.</li>
+    <li>To reel, tap when the fish is inside the marked range. On a computer, the space bar works too.</li></ul>
+</div></div></section>
+
+<section id="dusk" class="over" hidden><div class="mat"><div class="sheet"><h2 id="dT"></h2><p id="dP"></p><button id="bDawn" class="btn">Start the next day</button></div></div></section>
+
+<div id="fade"></div>
+<div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
+<script type="module" src="game.js?v=1"></script>
+</body>
+</html>
