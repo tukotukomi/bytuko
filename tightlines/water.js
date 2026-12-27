@@ -73,21 +73,24 @@ function normalTile(N = 256) {
 
 const RINGS = 14;
 export function buildWater() {
-  const target = new THREE.WebGLRenderTarget(512, 512, { samples: 0 }), rings = Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -99, 0)); let ri = 0;
+  const target = new THREE.WebGLRenderTarget(512, 512, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), rings = Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -99, 0)); let ri = 0;
   const u = { ...U, uRefl: { value: target.texture }, uM: { value: new THREE.Matrix4() }, uMap: { value: riverTexture() }, uN: { value: normalTile() }, uRing: { value: rings }, uCanoe: { value: new THREE.Vector4() } };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(MAPX * 2, MAPZ * 2, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u,
     vertexShader: 'uniform mat4 uM;varying vec3 vW;varying vec4 vR;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vR=uM*w;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: GLSL + `uniform sampler2D uRefl,uMap,uN;uniform vec4 uRing[${RINGS}];uniform vec4 uCanoe;varying vec3 vW;varying vec4 vR;
+      // edges as crisp as the pixels allow. Once a stroke is thinner than a pixel it fades to its average instead of breaking into dashes
+      float cut(float e,float s,float v){float w=max(fwidth(v)*.75,s);return smoothstep(e-w,e+w,v);}
+      float thin(vec2 g,vec2 f){vec2 r=g*f;return 1.-smoothstep(.35,1.1,max(r.x,r.y));}
       void main(){vec2 p=vW.xz;
       vec2 k=p-uCanoe.xy;k=vec2(k.x*uCanoe.w+k.y*uCanoe.z,-k.x*uCanoe.z+k.y*uCanoe.w);   // no water inside the canoe: k.x across, k.y along
       float al=abs(k.y)/2.55;if(al<1.&&abs(k.x)<.473*pow(1.-pow(al,2.3),.8))discard;
       vec4 m=texture2D(uMap,p/vec2(${(MAPX * 2).toFixed(1)},${(MAPZ * 2).toFixed(1)})+.5);float sd=(m.r-.502)*85.,rough=m.g,deep=m.b*7.5;
-      vec2 q=vec2(p.x,p.y-58.*sin(p.x*.0058)-22.*sin(p.x*.0131+1.9));float t=uTime;
+      vec2 q=vec2(p.x,p.y-58.*sin(p.x*.0058)-22.*sin(p.x*.0131+1.9));float t=uTime;vec2 g=fwidth(q);      // g: how much river one pixel covers
       vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;
       vec2 n=(texture2D(uN,q*vec2(.021,.043)-t*vec2(.013,.002)).xy-.5)*.9+(texture2D(uN,q*vec2(.083,.13)-t*vec2(.05,-.008)).xy-.5)*.75+(texture2D(uN,q*vec2(.3,.41)-t*vec2(.12,.02)).xy-.5)*.12;
       n*=(.11+rough*.4)*mix(1.,.35,smoothstep(20.,220.,dist));
-      float ringl=0.;
-      for(int i=0;i<${RINGS};i++){float a=t-uRing[i].z;if(a<0.||a>4.5)continue;vec2 dv=p-uRing[i].xy;float l=length(dv),e=l-a*1.05,w=exp(-abs(e)*2.6)*uRing[i].w*(1.-a/4.5);if(l>7.)continue;float s=sin(e*8.5)*w;n+=dv/(l+.05)*s*.25;float th=mix(.60,.30,smoothstep(4.,15.,dist))*max(uRing[i].w*(1.-a/4.5),1.);ringl=max(ringl,smoothstep(th,th+.06,s));}
+      float ringl=0.,near=min(dist,length(dFdx(p))*1640.);                // near: how close it looks, through a long lens too
+      for(int i=0;i<${RINGS};i++){float a=t-uRing[i].z;if(a<0.||a>4.5)continue;vec2 dv=p-uRing[i].xy;float l=length(dv),e=l-a*1.05,w=exp(-abs(e)*2.6)*uRing[i].w*(1.-a/4.5);if(l>7.)continue;float s=sin(e*8.5)*w;n+=dv/(l+.05)*s*.25;float soft=.03+min(g.y*3.2,.22);float th=mix(.60,.30,smoothstep(4.,15.,near))*max(uRing[i].w*(1.-a/4.5),1.);ringl=max(ringl,smoothstep(th+.03-soft,th+.03+soft,s));}
       vec3 N=normalize(vec3(n.x,1.,n.y));
       vec2 uv=vR.xy/vR.w+vec2(n.x,-abs(n.y)*1.3+n.y*.3)*mix(.32,.13,smoothstep(3.,60.,dist));
       vec3 refl=texture2D(uRefl,clamp(uv,.002,.998)).rgb;
@@ -97,14 +100,14 @@ export function buildWater() {
       vec3 c=mix(body,refl*.97,F);
       c*=mix(.84,1.,smoothstep(2.,34.,dist));                                 // you look down into dark water near the canoe, and across pale water far off
       float hx=abs(k.x)-.473*pow(max(1.-pow(min(al,1.),2.3),0.),.8),hz=max(abs(k.y)-2.55,0.);c*=1.-.42*exp(-(max(hx,0.)+hz)*4.2);   // the canoe's own shade
-      float sp=pow(max(dot(reflect(-V,N),uSunDir),0.),260.);c+=uSunCol*smoothstep(.40,.46,sp)*.38;
+      float sp=pow(max(dot(reflect(-V,N),uSunDir),0.),260.);c+=uSunCol*cut(.43,.03,sp)*thin(g,vec2(.6,.9))*.38;
       float br=fb(vec2(q.x*.10+q.y*.02,q.y*1.15)+vec2(-t*.02,0.)),b2=fb(vec2(q.x*.07+30.,q.y*.8)-vec2(t*.015,0.));      // long flat brush strokes across the water
-      float gap=smoothstep(.50,.52,fb(q*vec2(.13,.21)+7.));                    // strokes lift off the paper, they don't run bank to bank
+      float gap=smoothstep(.49,.53,fb(q*vec2(.13,.21)+7.));                    // strokes lift off the paper, they don't run bank to bank
       float far=gap*smoothstep(4.,16.,dist)*smoothstep(170.,50.,dist)*(1.-rough);
-      c=mix(c,body*.72+c*.12,smoothstep(.61,.618,br)*far*.4);c=mix(c,mix(uMid,vec3(1.),.45),smoothstep(.655,.663,b2)*far*.6);
+      c=mix(c,body*.72+c*.12,cut(.614,.004,br)*thin(g,vec2(.2,2.4))*far*.4);c=mix(c,mix(uMid,vec3(1.),.45),cut(.659,.004,b2)*thin(g,vec2(.2,1.7))*far*.6);
       float fo=fb(q*vec2(.32,1.15)-t*vec2(.55,0.))*.6+fb(q*vec2(1.4,3.1)-t*vec2(1.7,0.))*.45;
-      float wh=step(.78-rough*.24,fo)*smoothstep(.12,.5,rough);
-      wh=max(wh,smoothstep(-.62,-.56,sd+sin(t*.9+p.x*.6)*.2+fo*.4-.3)*.6);
+      float wh=cut(.78-rough*.24,.012,fo)*mix(.3,1.,thin(g,vec2(1.4,3.1)))*smoothstep(.12,.5,rough);
+      wh=max(wh,cut(-.59,.03,sd+sin(t*.9+p.x*.6)*.2+fo*.4-.3)*.6);
       wh+=ringl;
       c=mix(c,mix(uAmb,vec3(1.),.35)*1.02,clamp(wh,0.,1.)*.78);
       gl_FragColor=vec4(fogged(c,vW),1.);}` }));
@@ -113,7 +116,7 @@ export function buildWater() {
   const cam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4(), p = V(), look = V(), Y = V(0, 1, 0);
   return { mesh, u,
     ring(x, z, w = 1) { rings[ri].set(x, z, U.uTime.value, w); ri = (ri + 1) % RINGS; },
-    size(w, h) { target.setSize(w >> 1, h >> 1); },
+    size(w, h) { target.setSize(Math.round(w * .6), Math.round(h * .6)); },
     mirror(renderer, scene, camera, hide) {
       camera.updateMatrixWorld(); p.setFromMatrixPosition(camera.matrixWorld); look.set(0, 0, -1).applyQuaternion(camera.quaternion).add(p); look.y *= -1;
       cam.position.set(p.x, -p.y, p.z); cam.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(Y); cam.lookAt(look); cam.near = camera.near; cam.far = camera.far; cam.updateMatrixWorld(); cam.projectionMatrix.copy(camera.projectionMatrix);

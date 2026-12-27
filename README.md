@@ -14,4 +14,4 @@ Safari doesn't keep running the old copy.
 - `media/`: screenshots, clips and icons.
 - `.claude/static-server.ps1`: local preview server.
 - `cosmicollie/`: the game Cosmic Ollie, at bytuko.fun/cosmicollie (`ollie.js` is Ollie himself, copied into Farm Hop and Hearth & Highlands). `cosmicslope/` only forwards to it.
-- `tightlines/`: the fishing game Tight Lines, at bytuko.fun/tightlines. `river.js` is the river and its fishing spots, `fish.js` the fish, `ink.js` the outlines, `feel.js` vibration and game controllers, and the tuning numbers are at the top of `game.js`. Add `?debug` for test helpers.
+- `tightlines/`: the fishing game Tight Lines, at bytuko.fun/tightlines. `river.js` is the river and its fishing spots, `fish.js` the fish, `ink.js` the outlines, `feel.js` vibration and game controllers, `birds.js` the birds, `camera.js` the lens and how pictures are scored, and the tuning numbers are at the top of `game.js`. Add `?debug` for test helpers.

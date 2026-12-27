@@ -15,6 +15,20 @@ export function buildInk(camera) {
       c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,uK.y),0.);
       vec3 ink=mix(uInk,c*.55+uInk*.25,smoothstep(25.,170.,d));               // far ink is thinned with the colour of the air
       gl_FragColor=vec4(mix(c,ink,e*uK.x),1.);}` })); quad.frustumCulled = false; scene.add(quad);
-  return { size(w, h) { target.setSize(w, h); const k = h * .00125 * LOOK.width; u.uPx.value.set(k / w, k / h); }, target,
+  // through the camera: the same ink, then real depth of field, exposure, film and a little fall-off in the corners
+  const lens = { ...u, uFocus: { value: 30 }, uBlur: { value: 0 }, uGain: { value: 1 }, uFilm: { value: 0 }, uAsp: { value: 1 }, uTaps: { value: 16 }, uFrame: { value: new THREE.Vector4(.5, .5, .5, .5) } };
+  const glass = new THREE.ShaderMaterial({ uniforms: lens, depthTest: false, depthWrite: false, vertexShader: quad.material.vertexShader, fragmentShader: quad.material.fragmentShader
+    .replace('varying vec2 vU;', 'uniform float uFocus,uBlur,uGain,uFilm,uAsp,uTaps;uniform vec4 uFrame;varying vec2 vU;')
+    .replace('mix(1.,.55,smoothstep(12.,110.,d))', 'mix(1.,.7,smoothstep(20.,160.,d))')
+    .replace(/gl_FragColor=.*$/m, `vec3 o=mix(c,ink,e*uK.x*.9);
+      float R=min(uBlur*abs(1./d-1./uFocus),.028);                       // how far this point smears
+      vec2 v=(vU-uFrame.xy)/uFrame.zw;if(max(abs(v.x),abs(v.y))>1.02)R=0.;      // no need to blur what the mask covers
+      vec3 s=vec3(0.);float w=0.,reach=max(R,min(uBlur*.25/uFocus,.012));if(reach>.0009&&max(abs(v.x),abs(v.y))<1.02){for(int i=0;i<40;i++){if(float(i)>=uTaps)break;float f=(float(i)+.5)/uTaps,a=float(i)*2.39996,r=sqrt(f)*reach;vec2 q=vU+vec2(cos(a)/uAsp,sin(a))*r;float D=1./W(q),C=min(uBlur*abs(1./D-1./uFocus),.028);
+        float k=D>d*.985?smoothstep(r*.55,r,max(C,min(R,C+.0006)))+.0001:smoothstep(r*.7,r,C)+.0001;vec3 t=texture2D(uT,q).rgb;k*=1.+2.2*pow(max(t.r,max(t.g,t.b)),6.);s+=t*k;w+=k;}
+        s=mix(vec3(dot(s,vec3(.3,.59,.11))),s,uK.y)/w;o=mix(o,s,smoothstep(.0008,.0026,R));}
+      o=o*uGain;o=mix(o,1.-exp(-o*1.35)*.9,smoothstep(.86,1.6,max(o.r,max(o.g,o.b)))*.5);      // highlights roll off before they burn out
+      float g=dot(o,vec3(.3,.59,.11));if(uFilm>1.5)o=vec3(smoothstep(-.04,1.03,g))*vec3(1.01,1.,.975);else if(uFilm>.5)o=mix(vec3(g),o,.9)*vec3(1.09,1.,.86)+vec3(.025,.012,.0);
+      o*=1.-.26*smoothstep(.75,1.75,dot(v,v));gl_FragColor=vec4(o,1.);}`) }), plain = quad.material;
+  return { lens(on, o) { quad.material = on ? glass : plain; if (on) { lens.uFocus.value = o.focus; lens.uBlur.value = o.blur; lens.uGain.value = o.gain; lens.uFilm.value = o.film; lens.uTaps.value = o.taps; lens.uAsp.value = target.width / target.height; lens.uFrame.value.set(...o.frame); } }, size(w, h) { target.setSize(w, h); const k = h * .00125 * LOOK.width; u.uPx.value.set(k / w, k / h); }, target,
     show(renderer) { u.uNF.value.set(camera.near, camera.far); renderer.setRenderTarget(null); renderer.render(scene, cam); } };
 }

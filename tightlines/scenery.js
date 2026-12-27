@@ -85,7 +85,6 @@ export function buildPlants(scene) {
   for (let i = 0; i < 3500; i++) { const x = 60 + r() * 185, z = mid(x) - 60 - r() * 130, s = shore(x, z); if (s < -3.5 || s > 9) continue; if (s < .4) { if (r() < .5) put(x, z, .7 + r() * .9, 9, 1.1, 1, max(-.25, height(x, z))); } else if (s < 4) put(x, z, 2 + r() * 2.5, 7 + (r() < .5), 1.3); else put(x, z, 9 + r() * 7, r() < .5 ? 5 : 1, .85); }
   for (const [x, z, s] of ROCKS) if (shoalAt(x) > .3 && r() < .5) for (let k = 0; k < 3; k++) { const a = r() * 7; put(x + cos(a) * s * .9, z + sin(a) * s * .9, .95 + r() * .5, 10, .85, 1.08, -.06); }
   for (const [x, v] of [[-7, 9], [21, 12], [27, 7]]) put(x, mid(x) + half(x) + v, 10 + r() * 3, 6, .8, 1.05);
-  for (const [x, v, side] of [[-216, 1, 1], [-430, 0, -1], [118, 0, 1], [410, 0, -1], [600, 0, 1], [-30, 0, -1]]) { let z = mid(x) + v; while (shore(x, z) < -.5) z += side * .5; put(x, z, 1.35, 11, .8, 1, -.15); }
 
   const mat = plantMaterial(atlas()), quad = new THREE.PlaneGeometry(1, 1, 1, 3).translate(0, .5, 0);
   lots.forEach((lot, i) => {
