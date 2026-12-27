@@ -3,7 +3,7 @@
 const { sin, cos } = Math;
 export const WORLDS = [
   {
-    name: 'galaxy', goal: 400, need: [0, 60, 170],                    // energy to warp, and energy before each size of planet can be collected
+    name: 'galaxy', goal: 400, need: [0, 60, 170],                    // energy to warp (each galaxy asks for more than the last, and lies 2.5 light years further for every point of it), and energy before each size of planet can be collected
     // What each level of the slope offers, and what it costs in gold, pink and blue pickups. Each galaxy takes about 40% more runs to max than the one before.
     levels: [
       { len: 800, kind: 0, gap: 1.12 },
@@ -45,7 +45,7 @@ export const WORLDS = [
   },
   {
     // Io: a moon that never stops erupting, with Jupiter filling its sky. Its gravity is low, so jumps are long.
-    name: 'galaxy3', goal: 500, need: [0, 70, 200], io: true, hint: 'lava', grav: 13, spring: 10, air: 1.35,
+    name: 'galaxy3', goal: 510, need: [0, 70, 200], io: true, hint: 'lava', grav: 13, spring: 10, air: 1.35,
     levels: [
       { len: 1000, kind: 0, gap: 1.1 },
       { len: 1150, kind: 1, gap: 1.05, cost: [80, 80, 80] },
@@ -67,7 +67,7 @@ export const WORLDS = [
   {
     // A frozen ocean under aurora light. The river is twice as wide, and its banks curl up into a half-pipe:
     // flat for `flat` metres either side of the middle, then part of a circle of radius `R` up to the lip.
-    name: 'galaxy4', goal: 480, need: [0, 68, 190], ice: true, hint: 'ice', grav: 14, air: 1.2, half: 20, pipe: { flat: 10, R: 10.75 },
+    name: 'galaxy4', goal: 580, need: [0, 68, 190], ice: true, hint: 'ice', grav: 14, air: 1.2, half: 20, pipe: { flat: 10, R: 10.75 },
     levels: [
       { len: 1200, kind: 0, gap: 1.1 },
       { len: 1350, kind: 1, gap: 1.05, cost: [110, 110, 110] },
@@ -88,7 +88,7 @@ export const WORLDS = [
   },
   {
     // Heavy metal: a river of riveted steel through a storm, lit like a stage. Rails to grind on, some of them high up.
-    name: 'galaxy5', goal: 660, need: [0, 85, 245], metal: true, hint: 'metal', grav: 15, air: 1.1, half: 12,
+    name: 'galaxy5', goal: 680, need: [0, 85, 245], metal: true, hint: 'metal', grav: 15, air: 1.1, half: 12,
     levels: [
       { len: 1300, kind: 0, gap: 1.08 },
       { len: 1450, kind: 1, gap: 1.03, cost: [150, 150, 150] },
