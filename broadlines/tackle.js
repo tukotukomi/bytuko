@@ -82,8 +82,10 @@ function fits(l, at) {
 }
 export const match = (l, at) => { const f = fits(l, at); return clamp((.32 * f.depth + .28 * f.light + .4 * f.fish) * (.55 + .45 * f.depth), 0, 1); };
 export const GOOD = .87;
-export function verdict(l, at) {
-  const m = match(l, at), f = fits(l, at); if (m >= GOOD) return 'A good choice here';
+// What to point out: everything that really suits the water, and always the best three on hand, however hard the spot is.
+export const picks = (list, at) => { const by = list.map(l => [l, match(l, at)]).sort((a, b) => b[1] - a[1]); return new Set(by.filter(([, m], i) => m >= GOOD || i < 3).map(([l]) => l)); };
+export function verdict(l, at, pick) {
+  const m = match(l, at), f = fits(l, at); if (m >= GOOD) return 'A good choice here'; if (pick) return 'One of the best you have for this spot';
   if (f.depth < .7) return at.depth > l.water[1] ? 'Better in shallower water' : 'Better in deeper water';
   if (f.fish < .6) return 'Better for other fish than these'; if (f.light < .7) return dim(at.hour) ? 'Better once the sun is high' : l.run === 'top' ? 'Better early and late' : 'Better in low light'; return 'It will catch fish here';
 }
