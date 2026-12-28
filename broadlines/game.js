@@ -196,9 +196,9 @@ function landed() {
 }
 
 // ---------- sheets ----------
-function show(id) { if (!id && acct?.state.conflict && !asked) id = askSave(); if (sheet) $(sheet).hidden = true; sheet = id; if (id) $(id).hidden = false; if (id === 'map') mapSheet(); if (id === 'where') placeSheet(); if (id === 'book') bookSheet(); if (id === 'opts') { optSheet(); acctUI(); } if (id === 'box') boxSheet('whole'); picked = null; }
+function show(id) { if (!id && acct?.state.conflict && !asked) id = askSave(); if (sheet) $(sheet).hidden = true; sheet = id; if (id) $(id).hidden = false; if (id === 'map') mapSheet(true); if (id === 'where') placeSheet(); if (id === 'book') bookSheet(); if (id === 'opts') { optSheet(); acctUI(); } if (id === 'box') boxSheet('whole'); picked = null; }
 let charted = false;
-function mapSheet() {
+function mapSheet(opened) {
   if (!charted) { drawChart($('chart').firstElementChild); charted = true; }
   const pins = $('pins'), list = $('spots'); pins.innerHTML = list.innerHTML = '';
   const b = document.createElement('div'); b.className = 'boat'; const [bx, by] = place(me.x, me.z); b.style.cssText = `left:${bx}%;top:${by}%;transform:rotate(${-me.a - me.twist}rad)`; pins.append(b);
@@ -209,6 +209,7 @@ function mapSheet() {
     d.lastChild.onclick = () => { audio.do('tap'); s === site ? show(null) : travel(s); };
     p.onclick = () => { audio.do('tap'); goal = s === site ? null : s; mapSheet(); }; pins.append(p); list.append(d);
   });
+  const c = $('chart'); if (opened) c.scrollLeft = c.scrollWidth * bx / 100 - c.clientWidth / 2;          // on a phone the chart slides: start at the canoe
 }
 function travel(s) { $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { save.hour = min(save.hour + hypot(s.site.x - me.x, s.site.z - me.z) / 2600, s.until - .5 > save.hour ? s.until - .5 : save.hour); if (site) leave(); me.twist = 0; me.x = s.site.x; me.z = s.site.z; me.a = facing(s.site); me.v = 0; show(null); fishHere(s); snapCam = true; setTimeout(() => $('fade').classList.remove('on'), 250); }, 600); }
 // The tackle box: the whole box first, then whichever tray you take out of it.
@@ -257,7 +258,7 @@ $('bBack').onclick = () => { if (mode === 'ready') leave(); else if (mode === 'w
 $('tPlace').textContent = `${HERE.name}, ${HERE.state}`;
 function placeSheet() {
   const list = $('places'); list.innerHTML = '';
-  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=14" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
+  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=15" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
 }
 function goTo(id) { try { localStorage.setItem('tl-place', id); sessionStorage.setItem('tl-go', '1'); } catch { /* private window: carried in the address instead */ } store(); $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('place'); let kept = false; try { kept = localStorage.getItem('tl-place') === id; } catch { /* no storage */ } if (!kept) u.searchParams.set('place', id); if (u.href === location.href) location.reload(); else location.replace(u.href); }, 450); }
 $('tGo').onclick = () => { audio.wake(); show('where'); }; $('mGo').onclick = () => { audio.do('tap'); show('where'); };

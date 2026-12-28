@@ -1,6 +1,7 @@
 /* Broad Lines: framed prints on a wall. Sage mats with a burgundy liner, cream paper, sepia ink. */
 :root { --ink: #2b2921; --soft: #5d5849; --paper: #f4eddc; --paper2: #e9dfc8; --sage: #6b6f5d; --sage2: #83866f; --wine: #6a2527; --gold: #dba63c; --teal: #a9cbc3; --plum: #8e4a72; --display: 'IM Fell Double Pica', 'Iowan Old Style', Georgia, serif; }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }          /* or an iPhone on its side enlarges the text by itself */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #83866f; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; font: 500 21px/1.4 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif; color: var(--ink); }
 body { position: fixed; inset: 0; }
 #game { display: block; width: 100%; height: 100%; }
@@ -84,7 +85,7 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 /* the tackle box */
 #bTie { position: fixed; display: none; right: calc(20px + env(safe-area-inset-right)); bottom: calc(100px + env(safe-area-inset-bottom)); width: 236px; min-height: 0; height: 104px; padding: 4px 8px; } .fishing:not(.busy) #bTie { display: block; } #bTie img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; } #bTie b:not(:empty) { background: var(--paper); padding: 0 5px; border-radius: 4px; } #bTie b { position: absolute; left: 8px; bottom: 7px; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .gift #bTie::after, .gift #bBox::after { content: ''; position: absolute; right: -9px; top: -9px; width: 28px; height: 28px; border-radius: 50%; background: var(--gold); border: 4px solid var(--ink); } #bBox { position: relative; }
-#box .mat { width: 1290px; background: #33505a; box-shadow: 0 18px 60px rgba(20, 16, 8, .55), inset 0 0 0 2px #22383f; } #box .sheet { width: 100%; box-shadow: 0 0 0 6px #1f5a48, 0 0 0 8px #123c31; } #box header { margin-bottom: 12px; }
+#box .mat { width: 1290px; background: #33505a; box-shadow: 0 18px 60px rgba(20, 16, 8, .55), inset 0 0 0 2px #22383f; } #box .sheet { width: 100%; box-shadow: 0 0 0 6px #1f5a48, 0 0 0 8px #123c31; } #box header { margin-bottom: 0; padding-bottom: 12px; }
 #trays { gap: 10px; margin-bottom: 16px; } #trays button { position: relative; min-width: 128px; min-height: 66px; padding: 4px 10px; font-size: 21px; } #trays button.on { background: #1f5a48; border-color: #1f5a48; }
 #trays .suits::after { right: -6px !important; top: -8px !important; } #trays .suits::after, .cell.suits::after { content: ''; position: absolute; right: 8px; top: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--gold); border: 3px solid var(--ink); }
 #whole { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 30px; align-items: center; } #pic { position: relative; } #pic svg { display: block; width: 100%; height: auto; }
@@ -100,7 +101,7 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 .over { position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); background: rgba(38, 36, 28, .45); }
 .mat { max-width: 100%; max-height: 100%; min-height: 0; display: flex; padding: 24px; background: var(--sage); box-shadow: 0 18px 60px rgba(20, 16, 8, .55), inset 0 0 0 2px #54584a; border-radius: 3px; }
 .sheet { min-width: 0; overflow: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 26px 32px; background: var(--paper); box-shadow: 0 0 0 6px var(--wine), 0 0 0 8px #3d1c1d; border-radius: 12px; }
-.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; } .shut { min-height: 64px; padding: 8px 30px; font-size: 22px; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 20px; position: sticky; top: -26px; z-index: 3; margin: -14px -32px 2px; padding: 14px 32px; background: var(--paper); } /* Close stays in reach while the page scrolls */ .shut { min-height: 64px; padding: 8px 30px; font-size: 22px; }
 
 #title { position: fixed; inset: 0; display: grid; align-items: center; justify-items: start; padding: 5vh 6vw; opacity: 0; pointer-events: none; transition: opacity .6s; } .title #title { opacity: 1; } .title #go { pointer-events: auto; }
 #title .sheet { width: min(480px, 78vw); padding: 40px 34px 24px; text-align: center; overflow: hidden; } #title h1 { font-size: clamp(60px, 7.4vw, 86px); line-height: .98; } #title p { margin: 14px 0 30px; font: 400 30px/1.2 var(--display); font-style: italic; color: var(--soft); } #title .btn { width: 100%; min-height: 88px; font-size: 30px; } #title img { display: block; margin: 22px auto 0; width: 150px; height: auto; }
@@ -125,15 +126,10 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 20px; text-align: center; background: var(--sage); color: var(--paper); font: 400 36px var(--display); transition: opacity .6s; pointer-events: none; opacity: 0; } .loading #load { opacity: 1; } #load div { height: 8px; background: #4d5144; } #load i { display: block; height: 100%; width: 5%; background: var(--gold); transition: width .2s; }
 
 @media (orientation: portrait) { #zoom { left: calc(20px + env(safe-area-inset-left)); right: calc(20px + env(safe-area-inset-right)); top: auto; bottom: calc(118px + env(safe-area-inset-bottom)); transform: none; height: 74px; justify-content: space-between; pointer-events: none; } #zoom button { flex: none; } #zTrack { display: none; } #zoom { flex-direction: row-reverse; } #bSnap { right: auto; left: 50%; top: auto; bottom: calc(112px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: 100px; height: 100px; } .camera #hint { top: calc(88px + env(safe-area-inset-top)); max-width: 88vw; } #print .sheet { flex-direction: column; } #pPic { width: auto; max-width: 100%; max-height: 50vh; } .cap { width: 100%; } }
-@media (max-width: 900px) { #roost { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } #bCam { min-width: 60px; } #bCam svg { width: 32px; } h2 { font-size: 30px; } .mat { padding: 10px; } .sheet { padding: 18px 16px; } #spots { grid-template-columns: repeat(2, minmax(0, 1fr)); } #plates { grid-template-columns: 1fr; } #log { columns: 1; } #top { flex-wrap: wrap; } #guide { order: 3; } nav { gap: 6px; } nav button { min-width: 78px; min-height: 56px; padding: 0 10px; font-size: 18px; } #clock { min-width: 0; padding: 7px 14px; } #clock b { font-size: 21px; } #clock span { font-size: 15px; } #rail { width: 96px; } #rider { left: -62px; width: 206px; height: 91px; margin-top: -46px; } .tally h2 { font-size: 24px; } #catch .sheet { gap: 22px; padding: 16px 20px; } .pin { width: 46px; height: 46px; margin: -23px 0 0 -23px; } .pin b { font-size: 18px; } .pin::before { inset: 7px; } .size b { font-size: 36px; } }
-@media (max-width: 560px) { .spot { padding: 12px; } .spot p { font-size: 16px; } .spot b { font-size: 19px; } .spot .btn { font-size: 18px; } nav button { font-size: 16px; min-width: 66px; } #hint { font-size: 19px; padding: 12px 18px; } .fishing #hint { top: calc(66px + env(safe-area-inset-top)); font-size: 18px; } .reeling #hint { left: 65%; max-width: 60vw; top: calc(16px + env(safe-area-inset-top)); } #catch .sheet { flex-direction: column; text-align: center; } .size { justify-content: center; } }
-@media (max-width: 560px) { #print .sheet { padding: 14px; gap: 10px; } #pPic { max-height: 40vh; border-width: 7px; } .cap h2 { font-size: 28px; } .cap em { font-size: 21px; } #pBars > div { font-size: 16px; margin-top: 3px; } #pTip { font-size: 18px; margin-top: 6px; } #pNew { font-size: 17px; min-height: 0; } .row { flex-wrap: nowrap; margin-top: 12px; } .row .btn { min-width: 0; font-size: 18px; min-height: 58px; padding: 6px; } #dials { gap: 8px; } #dials button { width: 46px; height: 54px; } #dials p { width: 76px; font-size: 14px; } #dials b { font-size: 19px; } #bAway, #film { font-size: 17px; min-height: 52px; padding: 4px 14px; } #lcd { gap: 10px; font-size: 17px; } #meter { width: 110px; } .photo { font-size: 15px; } .photo strong { font-size: 20px; } #book header { flex-wrap: wrap; gap: 8px; justify-content: space-between; } #book .tabs { order: 3; width: 100%; } }
-@media (max-height: 560px) { #roost { grid-template-columns: repeat(4, minmax(0, 1fr)); } .photo { font-size: 14px; } .photo strong { font-size: 18px; } .photo .pic { border-width: 4px; } #dials button { height: 44px; } #dials b { font-size: 20px; } #dials p { font-size: 13px; } #dials { bottom: 6px; } #dials > div { padding: 4px; } #zoom { height: 60vh; left: calc(12px + env(safe-area-inset-left)); gap: 4px; } #zoom button { width: 58px; height: 46px; } #zTrack { width: 58px; } #zTrack::before { left: 24px; } #zKnob { width: 44px; height: 26px; margin: -13px 0 0 -22px; } #bSnap { width: 80px; height: 80px; right: calc(16px + env(safe-area-inset-right)); } #bAway, #film { min-height: 44px; font-size: 15px; padding: 2px 12px; top: 6px; } #film { min-width: 80px; } #lcd { font-size: 16px; } .camera #hint { font-size: 15px; top: 6px; padding: 8px 12px; } #print .sheet { gap: 16px; padding: 12px; } #pPic { width: 54%; border-width: 6px; } .cap em, .score { display: none; } #pNew { font-size: 15px; min-height: 0; } #pBars > div { font-size: 14px; margin-top: 2px; gap: 8px; } #pBars span { width: 76px; } #pBars i { height: 9px; } #pTip { font-size: 15px; margin-top: 6px; line-height: 1.25; } .row { margin-top: 8px; flex-wrap: nowrap; gap: 8px; } .cap .stars { margin: 2px 0; } .cap { min-width: 240px; } .cap h2 { font-size: 24px; } .row .btn { min-width: 0; min-height: 48px; font-size: 16px; padding: 4px 8px; } .stars svg { width: 26px; height: 26px; } }
-@media (max-height: 720px) { .sheet { padding-block: 16px; } #title .sheet { padding: 22px 30px 14px; } #title .gBtn { min-height: 54px; margin-top: 10px; font-size: 19px; } #title .sheet img { display: none; } #title p { margin: 6px 0 14px; } .plate canvas { max-height: 40vh; object-fit: contain; } .btn { min-height: 60px; } #rail { height: 86vh; top: 5vh; } .tally { left: calc(max(5vw, env(safe-area-inset-left)) + 170px); } .size b { font-size: 30px; } #catch h2 { font-size: 26px; } }
+@media (max-width: 900px) { #roost { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } #bCam { min-width: 60px; } #bCam svg { width: 32px; } h2 { font-size: 30px; } .mat { padding: 10px; } .sheet { padding: 18px 16px; } #spots { grid-template-columns: repeat(2, minmax(0, 1fr)); } #plates { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sheet header { top: -18px; margin-inline: -16px; padding-inline: 16px; } #log { columns: 1; } #top { flex-wrap: wrap; } #guide { order: 3; } nav { gap: 6px; } nav button { min-width: 78px; min-height: 56px; padding: 0 10px; font-size: 18px; } #clock { min-width: 0; padding: 7px 14px; } #clock b { font-size: 21px; } #clock span { font-size: 15px; } #rail { width: 96px; } #rider { left: -62px; width: 206px; height: 91px; margin-top: -46px; } .tally h2 { font-size: 24px; } #catch .sheet { gap: 22px; padding: 16px 20px; } .pin { width: 46px; height: 46px; margin: -23px 0 0 -23px; } .pin b { font-size: 18px; } .pin::before { inset: 7px; } .size b { font-size: 36px; } }
+@media (max-height: 720px) { .sheet { padding-block: 16px; } .sheet header { top: -16px; } #title .sheet { padding: 22px 30px 14px; } #title .gBtn { min-height: 54px; margin-top: 10px; font-size: 19px; } #title .sheet img { display: none; } #title p { margin: 6px 0 14px; } .plate canvas { max-height: 40vh; object-fit: contain; } .btn { min-height: 60px; } #rail { height: 86vh; top: 5vh; } .tally { left: calc(max(5vw, env(safe-area-inset-left)) + 170px); } .size b { font-size: 30px; } #catch h2 { font-size: 26px; } }
 @media (orientation: portrait) { #whole { grid-template-columns: 1fr; gap: 14px; } #pic { width: 88%; margin: auto; } #cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { #bTie { width: 168px; height: 80px; } #trays { gap: 6px; } #trays button { min-width: 30%; min-height: 54px; font-size: 18px; } #whole { gap: 14px; } .cell, .few .cell { font-size: 17px; } #tied { gap: 14px; } #tied img { width: 150px; } }
-@media (max-width: 560px) { nav { gap: 4px; } nav button { min-width: 0; padding: 0 9px; } #bCam { min-width: 50px; } .fishing:not(.busy) #acts { bottom: calc(100px + env(safe-area-inset-bottom)); } .slot b { font-size: 15px; padding: 2px 9px; border-width: 2px; } .slot.bait b { padding: 2px 5px; } #pic { width: 100%; } #cells, #cells.few { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px; gap: 5px; } .cell, .few .cell { font-size: 16px; } .few .cell img { height: auto; } #box .sheet { padding: 14px 12px; } #tray { padding-bottom: 4px; } #tied { flex-wrap: wrap; } #tied img { width: 104px; } #tied > div { min-width: 180px; } #tied .btn { width: 100%; } #tied p, #place { font-size: 17px; } #tied h3 { font-size: 19px; } #bTie { bottom: calc(96px + env(safe-area-inset-bottom)); width: 150px; height: 72px; } }
-@media (max-height: 560px) { #bTie { width: 150px; height: 70px; bottom: calc(92px + env(safe-area-inset-bottom)); } #box header { position: absolute; right: 30px; margin: 0; } #box header h2 { display: none; } #trays { padding-right: 130px; margin-bottom: 8px; } #trays button { min-width: 0; min-height: 48px; font-size: 16px; padding: 2px 6px; } #box .shut { min-height: 48px; font-size: 17px; padding: 4px 18px; } #whole { grid-template-columns: 1.2fr 1fr; align-items: start; } .few .cell img { height: auto; } .slot b { font-size: 15px; padding: 1px 9px; border-width: 2px; } .slot.bait b { padding: 1px 5px; } #cells, #cells.few { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); padding: 5px; } .cell, .few .cell { font-size: 15px; padding: 4px; } #tied { margin-top: 8px; min-height: 0; } #tied p { font-size: 16px; } #tied h3 { font-size: 18px; } #tied img { width: 120px; } #tied .btn { min-height: 52px; padding: 4px 20px; font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .turn, .door { animation: none; } #swipe path { animation-duration: 6s; } #rail.miss { animation: none; } }
 
 /* choosing a stretch of river */
@@ -143,6 +139,120 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 .stretch { display: flex; flex-direction: column; padding: 0 0 16px; text-align: left; border: 2px solid #a39673; border-radius: 6px; background: var(--paper2); overflow: hidden; color: var(--ink); } .stretch.on { border-color: var(--wine); box-shadow: 0 0 0 4px var(--wine); } .stretch > * { margin-inline: 18px; } .stretch img { display: block; width: 100%; margin: 0 0 14px; aspect-ratio: 1.45; object-fit: cover; } .stretch strong { font: 400 34px/1.1 var(--display); } .stretch em { font-size: 20px; font-style: normal; font-weight: 700; color: var(--plum); margin-top: 4px; } .stretch span { font-size: 20px; line-height: 1.35; font-weight: 500; margin-block: 8px 16px; } .stretch .btn { display: grid; place-items: center; margin-top: auto; min-height: 66px; padding: 8px; font-size: 23px; font-style: normal; }
 .where { color: var(--plum); font-weight: 600; }
 @media (max-width: 900px) and (orientation: portrait) { #places { grid-template-columns: 1fr; } .stretch { display: grid; grid-template-columns: 38% 1fr; padding-bottom: 0; align-content: start; } .stretch img { grid-row: 1 / 6; height: 100%; margin: 0; aspect-ratio: auto; } .stretch strong { font-size: 27px; margin-top: 12px; } .stretch em, .stretch span { font-size: 17px; margin-block: 3px; } .stretch .btn { min-height: 52px; font-size: 19px; margin-block: 8px 12px; } .shut2 { font-size: 17px; padding: 6px 12px; min-height: 56px; } }
-@media (max-height: 560px) { #places { gap: 10px; } .stretch img { aspect-ratio: 2.6; margin-bottom: 6px; } .stretch strong { font-size: 22px; } .stretch em { font-size: 15px; } .stretch span { font-size: 15px; margin-block: 2px 6px; } .stretch .btn { min-height: 48px; font-size: 18px; } .stretch { padding-bottom: 8px; } #title #tGo { min-height: 50px; margin-top: 8px; font-size: 18px; } #title .btn { min-height: 58px; font-size: 23px; } .shut2 { min-height: 50px; font-size: 18px; } }
-@media (max-width: 560px) { #map header, #where header { flex-wrap: wrap; gap: 10px; } #map header h2 { flex: 1 0 100%; font-size: 26px; } #where header h2 { flex: 1; font-size: 26px; } #map header .btn { flex: 1; margin: 0; } }
 .fishing.looking:not(.busy) #bTie, .looking #bBack, .looking #swipe { display: none; }       /* nothing in front of the mountains but the way back */
+
+/* ---------- phones ----------
+   Anything narrower or shorter than 560 px: every iPhone, either way up. Tablets and computers never see these rules.
+   Type 13 to 17 px, buttons 44 px (the smallest a thumb hits reliably), one row of controls along the bottom, and sheet headers that stay put. */
+@media (max-width: 560px), (max-height: 560px) {
+  :root { --l: calc(12px + env(safe-area-inset-left)); --r: calc(12px + env(safe-area-inset-right)); --t: calc(8px + env(safe-area-inset-top)); --b: calc(12px + env(safe-area-inset-bottom)); }
+  body { font-size: 15px; line-height: 1.38; }
+  h2 { font-size: 23px; } h3 { font-size: 17px; margin: 18px 0 8px; }
+  .paper { box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px #b3a583, 0 3px 10px rgba(30, 26, 16, .3); }
+  .btn { min-height: 46px; padding: 6px 20px; font-size: 17px; box-shadow: inset 0 0 0 3px var(--wine), inset 0 0 0 4px #c08d7e, 0 3px 9px rgba(30, 20, 14, .32); }
+  .btn.quiet { box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px #a39673, 0 3px 8px rgba(30, 20, 14, .24); }
+  .picked { outline-width: 3px; }
+
+  /* on the water */
+  #top { top: var(--t); left: var(--l); right: var(--r); gap: 6px; flex-wrap: nowrap; }
+  #clock, .fishing #clock { min-width: 0; min-height: 44px; padding: 4px 11px; display: grid; align-content: center; } #clock b, .fishing #clock b { font-size: 16px; } #clock span { font-size: 12.5px; line-height: 1.2; } .fishing #clock { min-height: 34px; }
+  #guide { order: 0; gap: 7px; min-width: 0; padding: 4px 12px 4px 8px; } #guide b { font-size: 15px; } #guide span { font-size: 13px; line-height: 1.2; display: block; } #needle { width: 28px; height: 28px; }
+  nav { gap: 5px; } nav button { min-width: 0; min-height: 44px; padding: 0 10px; font-size: 14px; } #bCam { min-width: 46px; } #bCam svg, #bCam2 svg { width: 27px; height: 23px; }
+  #marks span { font-size: 15px; } #reach { font-size: 19px; }
+  #call { font-size: 33px; } #call small { font-size: 16px; margin-top: 4px; } .fishing #call { width: 60vw; font-size: 27px; } .fishing #call small { font-size: 15px; }
+  #acts { bottom: var(--b); gap: 10px; }
+  #hint, .fishing #hint { padding: 8px 15px; font-size: 15px; line-height: 1.3; max-width: min(88vw, 460px); } #hint { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .fishing #acts { left: var(--l); bottom: var(--b); } .fishing #acts .btn { min-height: 46px; padding: 6px 16px; font-size: 15px; }
+  #turn { right: var(--r); bottom: var(--b); } #turn .btn { min-height: 46px; width: 50px; } #turn svg { width: 27px; height: 23px; }
+  #bTie { right: calc(58px + var(--r)); bottom: var(--b); width: 104px; height: 46px; padding: 3px 7px; } #bTie b { left: 5px; bottom: 5px; font-size: 13px; } #bTie b:not(:empty) { padding: 0 3px; }
+  .gift #bTie::after, .gift #bBox::after { right: -6px; top: -6px; width: 17px; height: 17px; border-width: 3px; }
+
+  /* reeling and the catch */
+  #rail { left: max(40px, calc(26px + env(safe-area-inset-left))); width: 66px; border-width: 5px; background-size: 16px 100%, auto; } #zone { border-block-width: 3px; }
+  #rider { left: -47px; width: 150px; height: 66px; margin-top: -33px; }
+  .tally { padding: 8px 14px 9px; gap: 4px 10px; } .tally h2 { font-size: 19px; } .tally p { font-size: 13px; } #pulls, #line { gap: 4px; } #pulls i { width: 17px; height: 17px; border-width: 2px; } #line i { width: 16px; height: 7px; }
+  #catch .mat { padding: 6px; } #catch .sheet { gap: 18px; padding: 10px 18px; } #catch h2 { font-size: 22px; } .size { gap: 18px; margin-top: 0; } .size b { font-size: 25px; } #cNote, #cUp { font-size: 15px; margin-top: 2px; }
+
+  /* the camera */
+  #bAway, #film { top: var(--t); min-height: 44px; padding: 2px 13px; font-size: 14px; } #bAway { left: var(--l); } #film { right: var(--r); min-width: 72px; }
+  #lcd { gap: 8px; font-size: 14px; } #lcd span { min-width: 58px; } #vLight { min-width: 74px !important; } #meter { width: 96px; height: 18px; } #meter s { width: 2px; height: 8px; } #meter s:nth-child(3) { height: 13px; } #needleEv { margin-left: -5px; border-width: 5px; border-top-width: 8px; }
+  #vf .c1 { border-width: 3px 0 0 3px; } #vf .c2 { border-width: 3px 3px 0 0; } #vf .c3 { border-width: 0 0 3px 3px; } #vf .c4 { border-width: 0 3px 3px 0; } #caller { width: 44px; margin-top: -22px; }
+  #dials { bottom: var(--b); gap: 8px; } #dials > div { padding: 5px; } #dials button { width: 44px; height: 44px; font-size: 24px; } #dials p { width: 72px; font-size: 12.5px; } #dials b { font-size: 17px; }
+  #zoom button { width: 50px; height: 46px; font-size: 26px; } #bSnap { width: 74px; height: 74px; border-width: 4px; } #bSnap i { margin: 5px; height: calc(100% - 10px); }
+  .camera #hint { font-size: 14px; padding: 7px 12px; }
+
+  /* sheets: the header and its Close button stay in reach while the rest scrolls */
+  .over { padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
+  .mat { padding: 6px; } .sheet { padding: 0 13px 14px; border-radius: 8px; box-shadow: 0 0 0 3px var(--wine), 0 0 0 4px #3d1c1d; } #box .sheet { padding: 0 11px 12px; box-shadow: 0 0 0 3px #1f5a48, 0 0 0 4px #123c31; }
+  .sheet header, #box header { position: sticky; top: 0; z-index: 3; gap: 8px; margin: 0 -13px 8px; padding: 8px 13px; background: var(--paper); } .sheet header h2 { flex: 1; } .sheet header .btn { flex: none; min-height: 44px; padding: 4px 14px; font-size: 15px; margin: 0; }
+  .pick { gap: 7px; } .pick button { min-width: 0; min-height: 44px; padding: 4px 8px; font-size: 15px; border-width: 1px; } .tabs { flex: none; flex-wrap: nowrap; margin: 0; } .tabs button { min-width: 66px !important; min-height: 44px !important; }
+  .fine { font-size: 13.5px; margin-top: 7px; } .gBtn { min-height: 46px; padding: 6px 16px; gap: 10px; font-size: 15px; border-width: 1px; } .gBtn svg { width: 20px; height: 20px; }
+  .vol { grid-template-columns: 46px 1fr 46px; gap: 2px 12px; margin-bottom: 10px; } .vol label { font-size: 17px; } .vol b { font-size: 16px; } .vol button { height: 44px; font-size: 24px; border-width: 1px; }
+  .vol input { height: 44px; --fill: linear-gradient(90deg, var(--wine) calc(15px + (100% - 30px) * var(--at)), #cfc19d 0); } .vol input::-webkit-slider-runnable-track { height: 10px; } .vol input::-moz-range-track { height: 10px; } .vol input::-webkit-slider-thumb { width: 30px; height: 30px; margin-top: -10px; border-width: 3px; } .vol input::-moz-range-thumb { width: 24px; height: 24px; border-width: 3px; } #volNote { margin-bottom: 14px; }
+  #acct { margin-bottom: 14px; } #aDelete { min-height: 44px; } #opts li { padding: 6px 0; }
+  .save { min-height: 64px; margin-bottom: 9px; padding: 9px 14px; } .save b { font-size: 17px; } .save span { font-size: 14px; } #twoSaves .sheet { padding-top: 14px; } #twoSaves p { margin: 6px 0 12px; }
+  #dusk .sheet { max-width: 420px; padding: 22px 24px; } #dusk p { margin: 8px 0 16px; font-size: 16px; }
+
+  /* the chart */
+  #map header h2 { font-size: 19px; }
+  .spot { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; padding: 9px 10px 9px 12px; } .spot b { font-size: 16px; } .spot p { grid-column: 1; margin: 1px 0; font-size: 13.5px; line-height: 1.3; } .spot .t { margin: 0; } .spot .btn { grid-area: 1 / 2 / 4; margin: 0; min-height: 44px; padding: 4px 12px; font-size: 14px; } .spot.on { box-shadow: 0 0 0 3px var(--gold); }
+  #spots { gap: 8px; margin-top: 10px; } .pin { width: 34px; height: 34px; margin: -17px 0 0 -17px; } .pin::after { content: ''; position: absolute; inset: -5px; } .pin::before { inset: 5px; } .pin b { font-size: 15px; } .pin.on { box-shadow: 0 0 0 4px var(--gold); } .boat { width: 9px; height: 28px; margin: -14px 0 0 -5px; border-width: 1.5px; }
+
+  /* the journal: a small plate with its notes beside it */
+  #plates { gap: 12px; } #plates > div { display: grid; grid-template-columns: 44% 1fr; grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: start; } #plates .plate { grid-row: 1 / 4; } #plates p { margin: 0 0 3px; font-size: 13.5px; line-height: 1.33; }
+  .plate { padding: 6px 8px 7px; border-width: 5px; } .plate .no { font-size: 12.5px; } .plate strong { font-size: 18px; } .plate em { font-size: 16px; } #log { font-size: 14px; } #log li { padding: 5px 0; }
+  #roostN { margin-bottom: 7px; } #roost { gap: 12px 10px; } .photo { font-size: 13px; line-height: 1.3; } .photo .pic { border-width: 4px; } .photo strong { font-size: 18px; margin-top: 5px; } .photo .stars svg { width: 16px; height: 16px; }
+
+  /* the tackle box */
+  #trays { margin-bottom: 9px; } #trays button { min-width: 0; min-height: 44px; padding: 2px 4px; font-size: 14px; } #trays .suits::after, .cell.suits::after { width: 13px; height: 13px; border-width: 2px; right: 5px; top: 5px; }
+  #whole { gap: 10px 18px; } .slot b { padding: 1px 8px; border-width: 2px; font-size: 13px; } .slot.bait b { padding: 1px 4px; }
+  #ups h3 { font-size: 21px; } #ups > p, .pack p { font-size: 14px; } .pack { min-height: 46px; padding: 5px 0; } .pack b { font-size: 16px; } .pack .btn { min-height: 44px; padding: 4px 14px; font-size: 15px; } .bar { height: 11px; margin: 7px 0 4px; border-width: 1.5px; } .bar + .t { margin-bottom: 6px; }
+  #place { margin-bottom: 8px; font-size: 14px; } #cells, #cells.few { gap: 5px; padding: 5px; border-width: 3px; border-radius: 10px; } .cell, .few .cell { padding: 4px 4px 6px; font-size: 13px; line-height: 1.18; border-radius: 6px; } .few .cell img { height: auto; } .cell em { font-size: 13px; } .cell.on { box-shadow: inset 0 0 0 3px var(--wine); }
+  #tied { gap: 12px; margin-top: 9px; min-height: 0; } #tied img { width: 84px; } #tied h3 { font-size: 16px; } #tied p { font-size: 14px; } #tied .btn { min-height: 46px; padding: 4px 14px; font-size: 15px; }
+
+  /* choosing a stretch, and the title */
+  .stretch { border-width: 1px; } .stretch.on { box-shadow: 0 0 0 2px var(--wine); } .stretch > * { margin-inline: 12px; } .stretch strong { font-size: 21px; } .stretch em { font-size: 13.5px; margin: 1px 0 0; margin-inline: 12px; } .stretch span { font-size: 14px; line-height: 1.3; margin-block: 3px 7px; } .stretch .btn { min-height: 44px; padding: 4px; font-size: 15px; } #places { gap: 10px; }
+  #title .sheet { padding: 20px 22px 14px; } #title h1 { font-size: 47px; } #title p { margin: 5px 0 15px; font-size: 19px; } #title .btn { min-height: 52px; font-size: 20px; } #title #tGo { min-height: 46px; margin-top: 9px; font-size: 16px; padding: 4px 8px; } #title .gBtn { min-height: 46px; margin-top: 9px; font-size: 15px; } #title #tWho { margin-top: 9px; font-size: 14px; } #title img { width: 92px; margin-top: 13px; }
+  #load { font-size: 24px; }
+
+  /* the finished print */
+  #print .sheet { gap: 14px; padding: 12px; } #pPic { border-width: 6px; } .cap { min-width: 0; } .cap h2 { font-size: 22px; } .cap em { font-size: 17px; } .stars { margin: 2px 0; } .stars svg { width: 24px; height: 24px; } #pNew { min-height: 0; font-size: 14px; } #pBars > div { gap: 8px; margin-top: 2px; font-size: 13px; } #pBars span { width: 72px; } #pBars i { height: 8px; } .score { margin-top: 3px; } #pTip { margin-top: 5px; font-size: 14px; line-height: 1.3; } .row { flex-wrap: nowrap; gap: 8px; margin-top: 9px; } .row .btn { min-width: 0; min-height: 46px; padding: 4px 8px; font-size: 15px; }
+}
+
+/* a phone held upright */
+@media (max-width: 560px) and (orientation: portrait) {
+  .over { place-items: center stretch; } .mat, #title .sheet { width: 100%; } .sheet { width: 100% !important; } #title .mat { width: min(300px, 84vw); } #title { justify-items: center; }
+  #top { flex-wrap: wrap; } #guide { flex: 1; } nav { order: 3; flex: 1 0 100%; } nav button { flex: 1 1 auto; padding: 0 4px; }
+  .fishing #hint { top: calc(50px + env(safe-area-inset-top)); } .reeling #hint { left: 62%; top: var(--t); max-width: 64vw; }
+  #rail { top: max(6vh, var(--t)); height: 64vh; } .tally { left: var(--l); bottom: var(--b); }
+  .fishing #call { top: calc(48px + env(safe-area-inset-top)); width: 88vw; }
+  #catch .sheet { flex-direction: column; gap: 9px; padding: 12px 16px 14px; text-align: center; } #catch .mat { width: auto; } .size { justify-content: center; }
+  #zoom { left: var(--l); right: var(--r); bottom: calc(82px + env(safe-area-inset-bottom)); height: 46px; } #bSnap { bottom: calc(68px + env(safe-area-inset-bottom)); } .camera #hint { top: calc(60px + env(safe-area-inset-top)); }
+  #print .sheet { gap: 10px; } #pPic { max-height: 44vh; }
+  /* the river is long and thin, so the chart is drawn twice as wide and slides sideways */
+  #chart { overflow-x: auto; touch-action: pan-x pan-y; } #chart canvas, #pins { width: 220%; } #pins { right: auto; }
+  #plates { grid-template-columns: 1fr; } #spots { grid-template-columns: 1fr; } #cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } #cells.few { grid-template-columns: repeat(3, minmax(0, 1fr)); } #trays button { flex: 1 0 30%; } #pic { width: 86%; }
+  #tied { flex-wrap: wrap; } #tied > div { flex: 1; min-width: 0; } #tied .btn { flex: 1 0 100%; }
+  .stretch { grid-template-columns: 34% 1fr; } .stretch strong { margin-top: 8px; } .stretch .btn { margin-block: 2px 9px; }
+}
+
+/* the narrowest: an iPhone SE, or a newer one set to larger text */
+@media (max-width: 350px) {
+  .sheet header h2, #map header h2 { font-size: 18px; } .sheet header .btn { padding: 4px 10px; font-size: 14px; } .tabs button { min-width: 54px !important; }
+  #title h1 { font-size: 40px; } #title p { font-size: 16.5px; } #title .sheet { padding-inline: 16px; } .cell, .few .cell { padding-inline: 1px; font-size: 12px; } #dials button { width: 40px; } #dials p { width: 54px; } #dials b { font-size: 15px; } .spot .btn { padding: 4px 8px; }
+}
+
+/* a phone on its side */
+@media (max-height: 560px) {
+  #guide { flex: 0 1 auto; margin-right: auto; } #hint { bottom: calc(66px + env(safe-area-inset-bottom)); } .fishing #hint { top: var(--t); max-width: min(56vw, 460px); }
+  #title { padding: 0 calc(5vw + env(safe-area-inset-left)); } #title .sheet { width: 310px; padding: 14px 20px 12px; } #title h1 { font-size: 42px; } #title p { margin: 2px 0 10px; font-size: 17px; }
+  .tally { left: calc(max(40px, 26px + env(safe-area-inset-left)) + 116px); bottom: var(--b); } #rail { top: 6vh; height: 86vh; }
+  #zoom { left: var(--l); height: 60vh; gap: 4px; } #zTrack { width: 50px; } #zTrack::before { left: 22px; width: 6px; } #zKnob { width: 38px; height: 22px; margin: -11px 0 0 -19px; border-width: 2px; } #bSnap { right: calc(4px + var(--r)); } #dials { bottom: max(6px, calc(env(safe-area-inset-bottom) - 6px)); } #bAway, #film { top: 6px; } .camera #hint { top: 6px; max-width: calc(100vw - 420px); }
+  #spots { grid-template-columns: repeat(2, minmax(0, 1fr)); } #plates { grid-template-columns: repeat(2, minmax(0, 1fr)); } #roost { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #opts .sheet { width: min(620px, 88vw); } #opts > .mat { max-width: 100%; }
+  /* the trays share the header's row, so the lures get the height */
+  #box .mat { position: relative; } #box header { position: absolute; top: 6px; right: 6px; margin: 0; padding: 8px 11px; background: none; } #box header h2 { display: none; } #trays { position: sticky; top: 0; z-index: 2; flex-wrap: nowrap; margin: 0 -11px 4px; padding: 8px 98px 6px 11px; background: var(--paper); }
+  #whole { grid-template-columns: 1.1fr 1fr; align-items: start; } #cells { grid-template-columns: repeat(6, minmax(0, 1fr)); } #cells.few { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); } .few .cell img { max-height: 24vh; } #tied { margin-top: 7px; }
+  .stretch img { aspect-ratio: 2.7; margin-bottom: 5px; } .stretch { padding-bottom: 9px; }
+  #pPic { width: 54%; } .cap em, .score { display: none; }
+}
