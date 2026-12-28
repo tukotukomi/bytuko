@@ -248,5 +248,13 @@ export function buildCanoe() {
   const hd = new THREE.Mesh(new THREE.TorusGeometry(.062, .011, 6, 14, PI), toon({ color: '#1f5a48' })); hd.position.y = .168; tb.add(hd); tb.position.set(-.06, .0, -.78); tb.rotation.y = .14; boat.add(tb);
   const th = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .25, 14), toon({ color: '#7a2f30', shininess: 70 })); th.position.set(.22, .04, -.8); const cap = new THREE.Mesh(new THREE.CylinderGeometry(.036, .043, .06, 14), toon({ color: '#d8d2c0' })); cap.position.y = .155; th.add(cap); boat.add(th);
   const paddle = new THREE.Group(); paddle.add(new THREE.Mesh(new THREE.CylinderGeometry(.015, .016, 1.05, 8).translate(0, -.5, 0), ash)); { const s = new THREE.Shape(); s.moveTo(-.016, 0); s.bezierCurveTo(-.03, -.08, -.085, -.14, -.085, -.3); s.bezierCurveTo(-.085, -.46, -.05, -.5, 0, -.5); s.bezierCurveTo(.05, -.5, .085, -.46, .085, -.3); s.bezierCurveTo(.085, -.14, .03, -.08, .016, 0); const g = new THREE.ExtrudeGeometry(s, { depth: .012, bevelEnabled: true, bevelSize: .006, bevelThickness: .005, bevelSegments: 2 }); g.translate(0, -1, -.006); const m = toon({ map: canvasTex(64, 128, wood('#b98750', '#6b4522', '#e3bd85', 25), 5, 2), shininess: 8, specular: '#1c140c' }); paddle.add(new THREE.Mesh(g, m)); const grip = new THREE.Mesh(new THREE.CapsuleGeometry(.021, .07, 4, 8).rotateZ(PI / 2), ash); paddle.add(grip); }
-  boat.add(paddle); boat.paddle = paddle; return boat;
+  boat.add(paddle); boat.paddle = paddle;
+  // How far a paddle at p, pointing along d with its blade turned along e, would have to rise to clear the rim, the seats and what's stowed. 0 when it's free.
+  boat.blocks = (p, d, e) => {
+    let up = 0; for (let i = 0; i <= 30; i++) for (const k of [-1, 0, 1]) {
+      const l = i * .05, q = k * (l > 1 ? .092 : .018), z = p.z + d.z * l + e.z * q, t = z / L; if (abs(t) >= 1) continue;
+      const x = abs(p.x + d.x * l + e.x * q), b = beam(t); if (x < b + .04) up = max(up, (x > b - .07 || abs(t) > .78 ? sheer(t) + .045 : .31) - p.y - d.y * l - e.y * q);
+    } return up;
+  };
+  return boat;
 }
