@@ -52,7 +52,7 @@ window.APPS = [
     url: "https://bytuko.fun/broadlines/",
     domain: "bytuko.fun/broadlines",
     action: "Play",
-    icon: "broadlines/icon-192.png",
+    icon: "broadlines/icon-192.png?v=15",
     image: "media/broadlines.jpg",
     focus: "48% 50%", // the bass and the lure
     accent: "#dba63c",
