@@ -11,24 +11,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Broad Lines">
-<link rel="icon" href="icon-192.png?v=18" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=18">
-<link rel="manifest" href="manifest.webmanifest?v=18">
+<link rel="icon" href="icon-192.png?v=19" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=19">
+<link rel="manifest" href="manifest.webmanifest?v=19">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Broad Lines">
 <meta property="og:description" content="Paddle the Broad River, find where the fish are holding, and bring home a good one.">
 <meta property="og:url" content="https://bytuko.fun/broadlines/">
-<meta property="og:image" content="https://bytuko.fun/broadlines/share.jpg?v=18">
+<meta property="og:image" content="https://bytuko.fun/broadlines/share.jpg?v=19">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "./river.js": "./river.js?v=18", "./water.js": "./water.js?v=18", "./scenery.js": "./scenery.js?v=18", "./fish.js": "./fish.js?v=18", "./chart.js": "./chart.js?v=18", "./audio.js": "./audio.js?v=18", "./ink.js": "./ink.js?v=18", "./feel.js": "./feel.js?v=18", "./birds.js": "./birds.js?v=18", "./camera.js": "./camera.js?v=18", "./tackle.js": "./tackle.js?v=18", "./tuko-account.js": "./tuko-account.js?v=18"
+  "./river.js": "./river.js?v=19", "./water.js": "./water.js?v=19", "./scenery.js": "./scenery.js?v=19", "./fish.js": "./fish.js?v=19", "./chart.js": "./chart.js?v=19", "./audio.js": "./audio.js?v=19", "./ink.js": "./ink.js?v=19", "./feel.js": "./feel.js?v=19", "./birds.js": "./birds.js?v=19", "./camera.js": "./camera.js?v=19", "./tackle.js": "./tackle.js?v=19", "./tuko-account.js": "./tuko-account.js?v=19"
 } }
 </script>
 </head>
@@ -38,7 +38,7 @@
 <div id="top">
   <div id="clock" class="paper"><b id="time"></b><span id="day"></span></div>
   <div id="guide" class="paper" hidden><svg id="needle" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l10 31-10-7-10 7z"/></svg><p><b id="gName"></b><span id="gInfo"></span></p></div>
-  <nav><button id="bCam" class="paper" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button><button id="bBox" class="paper">Tackle</button><button id="bMap" class="paper">Chart</button><button id="bBook" class="paper">Journal</button><button id="bSet" class="paper">Settings</button></nav>
+  <nav><button id="bCam" class="paper" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button><button id="bBox" class="paper">Tackle</button><button id="bMap" class="paper">Chart</button><button id="bBook" class="paper">Journal</button><button id="bSet" class="paper">Settings</button><button id="bFull" class="paper" aria-label="Full screen" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><path class="grow" d="M6 15V6h9M25 6h9v9M34 25v9h-9M15 34H6v-9"/><path class="shrink" d="M15 6v9H6M34 15h-9V6M25 34v-9h9M6 25h9v9"/></svg></button></nav>
 </div>
 
 <div id="marks" aria-hidden="true"></div>
@@ -137,10 +137,17 @@
 <section id="twoSaves" class="over" hidden><div class="mat"><div class="sheet"><h2>Which progress should we keep?</h2><p>This device and your Google account each have fishing the other doesn’t. The one you don’t pick is replaced.</p>
   <button id="keepHere" class="save"><b>This device</b><span></span></button><button id="keepAcct" class="save"><b>Your Google account</b><span></span></button><button class="shut btn quiet">Decide later</button></div></div></section>
 
+<section id="full" class="over" hidden><div class="mat"><div class="sheet">
+  <header><h2>Play full screen</h2><button class="shut btn quiet">Close</button></header>
+  <p>Add Broad Lines to your Home Screen, and it opens full screen every time.</p>
+  <ol><li>Tap your browser's Share button, the square with an arrow pointing up.</li><li>Choose “Add to Home Screen.” You may need to scroll down or tap “View More” to find it.</li><li>Tap Add, then open Broad Lines from its new picture.</li></ol>
+  <p class="fine" id="fullNote">The Home Screen game keeps its own progress. To bring yours along, sign in with Google in Settings here first, then sign in there too.</p>
+</div></div></section>
+
 <section id="dusk" class="over" hidden><div class="mat"><div class="sheet"><h2 id="dT"></h2><p id="dP"></p><button id="bDawn" class="btn">Start the next day</button></div></div></section>
 
 <div id="fade"></div>
 <div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
-<script type="module" src="game.js?v=18"></script>
+<script type="module" src="game.js?v=19"></script>
 </body>
 </html>

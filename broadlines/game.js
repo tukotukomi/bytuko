@@ -251,6 +251,11 @@ function slide(k, to, done) {                                      // one volume
 }
 for (const k of ['music', 'sound']) { const r = $(k + 'Vol'); r.oninput = () => slide(k, r.value / 100); r.onchange = () => slide(k, r.value / 100, true); $(k + 'Less').onclick = () => slide(k, save[k + 'Vol'] - .1, true); $(k + 'More').onclick = () => slide(k, save[k + 'Vol'] + .1, true); }
 for (const b of document.querySelectorAll('.shut')) b.onclick = () => show(null);
+// Full screen. Safari on an iPad leaves it on any swipe down, which is how you cast, and an iPhone hasn't got it, so there we show the way to the Home Screen instead.
+{ const b = $('bFull'), root = document.documentElement, apple = navigator.maxTouchPoints > 1 && /Mac|iP/.test(navigator.platform), on = () => !!(document.fullscreenElement || document.webkitFullscreenElement), ask = root.requestFullscreen || root.webkitRequestFullscreen;
+  b.hidden = apple ? navigator.standalone === true || matchMedia('(display-mode: standalone)').matches : !ask || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  b.onclick = async () => { if (apple) return show('full'); try { await (on() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : ask.call(root, { navigationUI: 'hide' })); } catch { hint("This browser won't go full screen", 5); } };
+  const mark = () => { document.body.classList.toggle('whole', on()); b.setAttribute('aria-label', on() ? 'Leave full screen' : 'Full screen'); }; for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, mark); }
 $('bMap').onclick = () => show('map'); $('bBook').onclick = () => show('book'); $('bSet').onclick = () => show('opts');
 $('bRelease').onclick = () => { show(null); mode = 'free'; cast.t = 0; cast.wet = false; cast.go = fish3.position.clone(); audio.do('tap'); };
 $('bMain').onclick = () => { const s = here(); if (mode === 'paddle' && s) fishHere(s); else if (mode === 'ready') { settle = true; rising = 0; } };
@@ -260,7 +265,7 @@ $('bBack').onclick = () => { if (mode === 'ready') leave(); else if (mode === 'w
 $('tPlace').textContent = `${HERE.name}, ${HERE.state}`;
 function placeSheet() {
   const list = $('places'); list.innerHTML = '';
-  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=18" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
+  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=19" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
 }
 function goTo(id) { try { localStorage.setItem('tl-place', id); sessionStorage.setItem('tl-go', '1'); } catch { /* private window: carried in the address instead */ } store(); $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('place'); let kept = false; try { kept = localStorage.getItem('tl-place') === id; } catch { /* no storage */ } if (!kept) u.searchParams.set('place', id); if (u.href === location.href) location.reload(); else location.replace(u.href); }, 450); }
 $('tGo').onclick = () => { audio.wake(); show('where'); }; $('mGo').onclick = () => { audio.do('tap'); show('where'); };
