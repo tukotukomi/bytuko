@@ -57,7 +57,8 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, p
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .06, 1200); scene.fog = new THREE.FogExp2(0, .003);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x6d6650, 2), sun = new THREE.DirectionalLight(0xffffff, 2); scene.add(hemi, sun);
 let water, canoe, gulls, fish3, leaper, inked, flock, baseFov = 52, focus = 0, best = 1, step = 1;     // step: how much of the screen's best sharpness is in use
-function resize() { const w = innerWidth, h = innerHeight; best = min(devicePixelRatio, 2.5, Math.sqrt(3.4e6 / (w * h))); const ratio = best * step; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 64 : 52; camera.updateProjectionMatrix(); water?.size(w * ratio, h * ratio); inked?.size(floor(w * ratio), floor(h * ratio)); }
+let shape = '';
+function resize() { const w = innerWidth, h = innerHeight; shape = w + 'x' + h; best = min(devicePixelRatio, 2.5, Math.sqrt(3.4e6 / (w * h))); const ratio = best * step; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 64 : 52; camera.updateProjectionMatrix(); water?.size(w * ratio, h * ratio); inked?.size(floor(w * ratio), floor(h * ratio)); }
 addEventListener('resize', resize);
 
 // a camera-facing strip: used for the rod and the line
@@ -258,7 +259,7 @@ $('bBack').onclick = () => { if (mode === 'ready') leave(); else if (mode === 'w
 $('tPlace').textContent = `${HERE.name}, ${HERE.state}`;
 function placeSheet() {
   const list = $('places'); list.innerHTML = '';
-  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=15" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
+  for (const [id, p] of Object.entries(PLACES)) { const b = document.createElement('button'), on = id === PLACE; b.className = 'stretch' + (on ? ' on' : ''); b.innerHTML = `<img src="place-${id}.jpg?v=16" alt=""><strong>${p.name}</strong><em>${p.state}</em><span>${p.note}</span><i class="btn">${on ? document.body.classList.contains('title') ? 'Fish here' : 'You are here' : 'Go here'}</i>`; b.onclick = () => { audio.do('tap'); on ? (show(null), document.body.classList.contains('title') && $('go').click()) : goTo(id); }; list.append(b); }
 }
 function goTo(id) { try { localStorage.setItem('tl-place', id); sessionStorage.setItem('tl-go', '1'); } catch { /* private window: carried in the address instead */ } store(); $('fade').classList.add('on'); audio.do('paddle'); setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('place'); let kept = false; try { kept = localStorage.getItem('tl-place') === id; } catch { /* no storage */ } if (!kept) u.searchParams.set('place', id); if (u.href === location.href) location.reload(); else location.replace(u.href); }, 450); }
 $('tGo').onclick = () => { audio.wake(); show('where'); }; $('mGo').onclick = () => { audio.do('tap'); show('where'); };
@@ -526,7 +527,12 @@ function work(c, dt) {
 const pt = V(); const tags = [0, 1].map(() => { const s = document.createElement('span'); $('marks').append(s); return s; });
 function labels() { tags.forEach((s, i) => { const r = rises[i], on = r && (mode === 'ready' || mode === 'load') && !sheet && stand > .8; if (on) { const q = hypot(r.x - me.x, r.z - me.z), k = (q - 2.1) / q; pt.set(lerp(me.x, r.x, k), 0, lerp(me.z, r.z, k)).project(camera); const ft = `${round(hypot(r.x - me.x, r.z - me.z) * FT / 5) * 5} ft`; if (s.textContent !== ft) s.textContent = ft; s.style.transform = `translate(${(pt.x + 1) / 2 * innerWidth}px,${(1 - pt.y) / 2 * innerHeight}px) translate(-50%,0) scale(${clamp(1.42 - q * .027, .85, 1.2)})`; } s.style.opacity = on && pt.z < 1 ? 1 : 0; }); }
 let hudT = 0;
-function hud(dt) { if ((hudT -= dt) > 0) return; hudT = .12; $('time').textContent = clock(save.hour); $('day').textContent = `Day ${save.day}`; const s = mode === 'paddle' && goal; $('guide').hidden = !s; if (s) { $('gName').textContent = s.site.name; $('gInfo').textContent = `${round(hypot(s.site.x - me.x, s.site.z - me.z) * 1.0936 / 5) * 5} yards, until ${clock(s.until)}`; $('needle').style.transform = `rotate(${-wrap(aim(s.site.x, s.site.z) - me.a)}rad)`; } }
+function edges() {                                                // iOS can grow the window without saying so, and paints any strip it keeps in the page's own color: use the sky's
+  if (shape !== innerWidth + 'x' + innerHeight) dispatchEvent(new Event('resize'));
+  const c = '#' + tint.copy(U.uTop.value).lerp(U.uMid.value, .25).getHexString(THREE.LinearSRGBColorSpace); if (c !== edge) document.documentElement.style.backgroundColor = document.body.style.backgroundColor = edge = c;
+}
+let edge = ''; const tint = new THREE.Color();
+function hud(dt) { if ((hudT -= dt) > 0) return; hudT = .12; edges(); $('time').textContent = clock(save.hour); $('day').textContent = `Day ${save.day}`; const s = mode === 'paddle' && goal; $('guide').hidden = !s; if (s) { $('gName').textContent = s.site.name; $('gInfo').textContent = `${round(hypot(s.site.x - me.x, s.site.z - me.z) * 1.0936 / 5) * 5} yards, until ${clock(s.until)}`; $('needle').style.transform = `rotate(${-wrap(aim(s.site.x, s.site.z) - me.a)}rad)`; } }
 let frames = 0;
 function tick(dt) {
   controller(); now += dt; U.uTime.value += dt; const live = !sheet && mode !== 'title' && !document.body.classList.contains('loading');

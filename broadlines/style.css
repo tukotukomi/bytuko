@@ -4,6 +4,8 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }          /* or an iPhone on its side enlarges the text by itself */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #83866f; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; font: 500 21px/1.4 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif; color: var(--ink); }
 body { position: fixed; inset: 0; }
+/* Opened from the Home Screen, an iPhone can start the page one notch too short and leave a blank band below. A page as tall as the whole screen makes iOS grow the window to fit. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } body { position: relative; } }
 #game { display: block; width: 100%; height: 100%; }
 [hidden] { display: none !important; }
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; list-style: none; }
