@@ -12,7 +12,8 @@
 // photo is kept by Firebase as well, to go back to. The characters are in avatars/,
 // drawn from Farm Hop's models and FitMon's sprites; saved pictures point at those files, so never rename one.
 //
-// To add a game: give it an entry in GAMES, keyed by its id in apps.js.
+// To add a game: give it an entry in GAMES, keyed by its id in apps.js (or with a `card`
+// of its own when it isn't on the front page, like FitMon).
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/"; // same version as the games
 const SIGNED = "tuko-signed-in"; // shared with tuko-account.js: load Firebase straight away next time
@@ -101,6 +102,34 @@ const GAMES = {
           count(s.runs, "run"),
           count(sum(Object.values(obj(s.tricks)).map((t) => t?.n)), "trick landed", "tricks landed"),
           slopes.length && `Slope ${slopes.length === 1 ? "level" : "levels"} ${slopes.join(" · ")}`
+        ]
+      };
+    }
+  },
+  fitmon: {
+    app: "fitmon",
+    // not on the front page, so its card's details are here
+    card: { name: "FitMon", url: "https://tuckermills.com/fitmon/", action: "Open", icon: "media/fitmon-icon.png", accent: "#ff8a2a" },
+    empty: "Sign in inside FitMon and your workouts show up here.",
+    read(data) { // packed by pack() in FitMon's js/main.js; levels and streak as in its js/data.js
+      if (Array.isArray(data.sessions)) return { stats: ["Open FitMon once to update this card"] }; // saved by the first FitMon
+      const sets = (Array.isArray(data.s) ? data.s : []).map((r) => (Array.isArray(r) ? r : String(r).split(",")).map(Number));
+      if (!sets.length) return null;
+      const xp = sets.reduce((a, r) => a + 8 + (r[4] || 3) * 2, 0);
+      const level = Math.floor(Math.sqrt(xp / 60)) + 1, from = (n) => (n - 1) * (n - 1) * 60;
+      const days = new Set(sets.map((r) => r[0])); // days since 2000
+      const sessions = new Set(sets.map((r) => (r[6] ? "s" + r[6] : "d" + r[0]))).size;
+      const now = new Date();
+      let day = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2000, 0, 1)) / 864e5), streak = 0;
+      if (!days.has(day)) day--;
+      while (days.has(day - streak)) streak++;
+      return {
+        bar: { label: "Level " + level, at: xp - from(level), of: from(level + 1) - from(level), unit: "XP" },
+        stats: [
+          count(sessions, "session"),
+          count(sets.length, "set logged", "sets logged"),
+          streak && `${streak}-day streak`,
+          AVATARS[data.buddy] && "Training with " + AVATARS[data.buddy]
         ]
       };
     }
@@ -297,7 +326,7 @@ function row(app, game) {
   if (seen.bar) {
     const { label, of } = seen.bar, at = Math.min(seen.bar.at, of);
     const top = el("div", "bar-label");
-    top.append(el("span", null, label), el("span", null, `${at} of ${of}`));
+    top.append(el("span", null, label), el("span", null, `${at.toLocaleString()} of ${of.toLocaleString()}${seen.bar.unit ? " " + seen.bar.unit : ""}`));
     const bar = el("div", "bar"), fill = el("div");
     bar.setAttribute("role", "progressbar");
     bar.setAttribute("aria-label", `${app.name}: ${label}`);
@@ -336,6 +365,7 @@ function draw() {
   const list = $("profile-games");
   list.textContent = "";
   for (const app of APPS) if (GAMES[app.id]) list.append(row(app, GAMES[app.id]));
+  for (const game of Object.values(GAMES)) if (game.card) list.append(row(game.card, game));
   const names = DEVICE_ONLY.map((id) => APPS.find((a) => a.id === id)?.name).filter(Boolean);
   $("profile-local").textContent = names.length ? `${names.join(" and ")} ${names.length === 1 ? "keeps its" : "keep their"} progress only on the device you play on.` : "";
 }
