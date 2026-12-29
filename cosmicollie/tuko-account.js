@@ -1,7 +1,6 @@
-// A copy of farmhop/account/tuko-account.js (the original), as FitMon keeps it, with 'cosmicollie' added.
 // Tuko account: Google sign-in and cloud saves, shared by Tucker's sites (Farm Hop,
-// Fractalize Studio, Fantasy Radio Companion, Hearth & Highlands, which keeps a copy:
-// tuckermills portfolio/highlands/tuko-account.js). Firebase does the security: Google
+// Fractalize Studio, Fantasy Radio Companion, Hearth & Highlands, Broad Lines). This is a
+// copy: the original is farmhop account/tuko-account.js. Firebase does the security: Google
 // signs people in, and Firestore's rules (firestore.rules, next to this file) let
 // each person read and write only their own saves, one document per site:
 //
@@ -19,7 +18,9 @@
 //   acct.on(state => ...)   // { ready, user: { name, email, photo } | null, status, savedAt, conflict }
 //   acct.prepare()   // load Firebase ahead (e.g. when the sign-in button shows), so the
 //                    // click opens Google's pop-up at once: browsers block late pop-ups
-//   acct.signIn()  acct.signOut()  acct.changed()  acct.keep('device' | 'account')  acct.deleteAll()
+//   acct.signIn()  acct.signOut()  acct.changed()  acct.keep('device' | 'account')
+//   acct.deleteSave()   // this site's save only, then signs out here
+//   acct.deleteAll()    // every site's saves and the account: for one shared button, not a single game's
 //   acct.peek('highlands')   // another site's save for the same person (read only): its data, or null
 //
 // status: 'off' (signed out), 'syncing', 'saved', 'error', 'conflict' (this device and
@@ -58,7 +59,7 @@ export function createAccount({ app, config, read, write, fresh = () => false })
     auth = U.getAuth(fbApp);
     db = F.getFirestore(fbApp);
     fb = { U, F };
-    U.getRedirectResult(auth).catch(err => { console.warn('tuko-account', err); state.status = 'error'; state.error = err.code || err.message || String(err); emit(); });   // back from Google's page
+    U.getRedirectResult(auth).catch(err => { console.warn('tuko-account', err); state.status = 'error'; emit(); });   // back from Google's page
     U.onAuthStateChanged(auth, u => {
       state.ready = true;
       state.user = u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null;
@@ -69,8 +70,8 @@ export function createAccount({ app, config, read, write, fresh = () => false })
     return fb;
   }
   const ref = () => fb.F.doc(db, 'users', state.user.uid, 'apps', app);
-  const queue = job => (busy = busy.then(job).catch(err => { console.warn('tuko-account', err); state.status = 'error'; state.error = err.code || err.message || String(err); emit(); }));
-  const agree = (at, h) => { lsSet(META, { uid: state.user.uid, at, hash: h }); state.savedAt = at; state.status = 'saved'; state.error = null; state.conflict = null; emit(); };
+  const queue = job => (busy = busy.then(job).catch(err => { console.warn('tuko-account', err); state.status = 'error'; emit(); }));
+  const agree = (at, h) => { lsSet(META, { uid: state.user.uid, at, hash: h }); state.savedAt = at; state.status = 'saved'; state.conflict = null; emit(); };
 
   // Bring this device and the account together: whichever moved on wins; if both
   // did, ask.
@@ -79,7 +80,7 @@ export function createAccount({ app, config, read, write, fresh = () => false })
     state.status = 'syncing'; emit();
     const snap = await fb.F.getDoc(ref());
     const local = read(), h = hash(local), meta = lsGet(META);
-    if (!snap.exists()) return push(local);
+    if (!snap.exists()) return meta && meta.uid === state.user.uid ? acct.signOut() : push(local);   // deleted from another device: don't put it back
     const cloud = snap.data(), at = cloud.savedAt?.toMillis?.() || 0;
     if (hash(cloud.data) === h) return agree(at, h);                   // already the same
     const same = meta && meta.uid === state.user.uid;
@@ -98,6 +99,7 @@ export function createAccount({ app, config, read, write, fresh = () => false })
   function pull(cloud, at) {
     lsSet(META, { uid: state.user.uid, at, hash: hash(cloud.data) });
     write(cloud.data);
+    agree(at, hash(cloud.data));   // for a site that carries on without reloading
   }
   // A save changed on this device: send it up in a few seconds (once things settle),
   // checking first that another device hasn't saved in the meantime.
@@ -107,6 +109,7 @@ export function createAccount({ app, config, read, write, fresh = () => false })
     if (meta && meta.uid === state.user.uid && meta.hash === h) return;   // nothing new
     state.status = 'syncing'; emit();
     const snap = await fb.F.getDoc(ref());
+    if (!snap.exists() && meta && meta.uid === state.user.uid) return acct.signOut();   // deleted from another device
     const at = snap.exists() ? snap.data().savedAt?.toMillis?.() || 0 : 0;
     if (snap.exists() && (!meta || meta.uid !== state.user.uid || meta.at !== at) && hash(snap.data().data) !== h) {
       state.status = 'conflict';                                       // another device saved since
@@ -159,6 +162,18 @@ export function createAccount({ app, config, read, write, fresh = () => false })
       if (!c) return;
       if (which === 'account') pull({ data: c.account }, c.at);
       else queue(() => push(read()));
+    },
+    // Remove this site's save from the account, leave the other sites' alone, and sign out
+    // here so it isn't sent straight back up. What's on the device stays.
+    async deleteSave() {
+      await load();
+      if (!state.user) return;
+      if (navigator.onLine === false) throw new Error('offline');
+      clearTimeout(timer);
+      const job = busy.then(() => fb.F.deleteDoc(ref()));   // after any save still on its way up
+      busy = job.catch(() => { });
+      await job;
+      await acct.signOut();
     },
     // Remove every save this person has on any of the sites, and the account itself.
     async deleteAll() {

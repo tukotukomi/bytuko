@@ -184,3 +184,4 @@ li.done { color: #2f9a3e; }
 }
 .btn.busy { filter: brightness(.8); }
 #overP { white-space: pre-line; }
+#account .after { flex-wrap: wrap; justify-content: center; }
