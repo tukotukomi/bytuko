@@ -7,6 +7,11 @@
 // does the same in them. Farm Hop and Highlands have their own addresses, so each
 // needs signing in to once.
 //
+// The picture is the account's own (Firebase keeps it with the sign-in, not in the
+// database), so every game that shows your picture shows the one picked here. Google's
+// photo is kept by Firebase as well, to go back to. The characters are in avatars/,
+// drawn from Farm Hop's models and FitMon's sprites; saved pictures point at those files, so never rename one.
+//
 // To add a game: give it an entry in GAMES, keyed by its id in apps.js.
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/"; // same version as the games
@@ -104,12 +109,25 @@ const GAMES = {
 // Games that don't save to the account.
 const DEVICE_ONLY = ["fantasy-radio-companion", "sharkwork-submarine"];
 
+// ---- pictures: file name in avatars/ -> name ----
+const AVATARS = {
+  betty: "Betty Lou", axolotl: "Axolotl Princess", catstar: "Catstar", leafwish: "LeafWish", tuko: "Tuko", ollie: "Ollie",
+  spider: "Spicy Spider", lyla: "Lyla", carla: "Carla", siracha: "Sir Racha", ribbit: "DJ Ribbit", moonbun: "Moonbun",
+  captain: "Captain Awesome", pumpking: "Pumpking", santa: "Santa Claus", rudolph: "Comet", bunnycap: "Bunny Captain"
+};
+// FitMon's pixel versions of the same cast: avatars/fitmon-{id}.webp, drawn by its hoppers.js
+const FITMON = ["tuko", "betty", "axolotl", "catstar", "leafwish", "spider", "lyla", "carla", "siracha", "ribbit", "moonbun", "captain", "pumpking"];
+const PICTURES = new Set([...Object.keys(AVATARS), ...FITMON.map((id) => "fitmon-" + id)]);
+const AVATAR_HOME = "https://bytuko.fun/avatars/"; // the full address, for the games on other sites
+const avatarOf = (url) => { const id = url.startsWith(AVATAR_HOME) ? url.slice(AVATAR_HOME.length).replace(/\.webp$/, "") : ""; return PICTURES.has(id) ? id : ""; };
+
 // ---- page ----
 const $ = (id) => document.getElementById(id);
 const APPS = window.APPS || [];
 const sheet = $("profile"), button = $("profile-button");
 let fb = null, loading = null, user = null, ready = false, busy = false, failed = "";
 let saves = null; // app -> { data, at } | null (no save) | Error
+let picking = false, pickFailed = false, picks = 0; // the picture picker: open, last save failed, newest pick
 let asking = 0; // the newest load of the saves; an older one that comes in late is dropped
 
 const store = {
@@ -132,9 +150,10 @@ function load() {
     U.getRedirectResult(fb.auth).catch(signInFailed);
     U.onAuthStateChanged(fb.auth, (u) => {
       ready = true;
-      user = u ? { uid: u.uid, name: u.displayName || "", email: u.email || "", photo: u.photoURL || "" } : null;
+      user = u ? { uid: u.uid, name: u.displayName || "", email: u.email || "", photo: u.photoURL || "", google: u.providerData.find((p) => p.providerId === "google.com")?.photoURL || "" } : null;
       store.set(SIGNED, u ? true : null);
       saves = null; asking++;
+      picking = false; pickFailed = false;
       if (u) { failed = ""; fetchSaves(); }
       draw();
     });
@@ -197,15 +216,56 @@ function ago(at) {
   return "Saved just now";
 }
 
-function avatar(box) {
+function avatar(box, photo = user.photo) {
   box.textContent = "";
   const letter = () => { box.textContent = (user.name || user.email || "?").trim().charAt(0).toUpperCase(); };
-  if (!user.photo) return letter();
+  if (!photo) return letter();
   const img = el("img");
   img.alt = ""; img.referrerPolicy = "no-referrer";
   img.onerror = letter;
-  img.src = user.photo;
+  const id = avatarOf(photo);
+  img.src = id ? `avatars/${id}.webp` : photo;
   box.append(img);
+}
+
+// Shows at once, then saves; goes back to the old one if that fails.
+async function pick(photo) {
+  if (photo === user.photo) return;
+  const turn = ++picks, who = user, was = fb.auth.currentUser.photoURL || "";
+  who.photo = photo; pickFailed = false; draw();
+  try { await fb.U.updateProfile(fb.auth.currentUser, { photoURL: photo }); }
+  catch (e) {
+    console.warn("profile picture", e);
+    if (turn !== picks || who !== user) return;
+    who.photo = was; pickFailed = true; draw();
+  }
+}
+
+function drawPicker() {
+  const face = $("profile-change"), box = $("profile-picker"), grid = $("profile-pictures");
+  face.setAttribute("aria-expanded", picking);
+  box.hidden = !picking;
+  $("profile-pick-error").hidden = !pickFailed;
+  if (!picking) { grid.textContent = ""; return; }
+  if (!grid.children.length) {
+    const group = (name) => grid.append(el("h4", null, name));
+    const add = (photo, name, label = name) => {
+      const b = el("button", "pick"), round = el("span", "face");
+      b.type = "button"; b.dataset.photo = photo;
+      b.setAttribute("aria-label", label);
+      avatar(round, photo);
+      b.append(round, el("span", "pick-name", name));
+      b.addEventListener("click", () => pick(photo));
+      grid.append(b);
+    };
+    add(user.google, user.google ? "Google photo" : "Initial");
+    group("Farm Hop");
+    for (const id in AVATARS) add(`${AVATAR_HOME}${id}.webp`, AVATARS[id]);
+    group("FitMon");
+    for (const id of FITMON) add(`${AVATAR_HOME}fitmon-${id}.webp`, AVATARS[id], `${AVATARS[id]}, FitMon`);
+  }
+  const mine = avatarOf(user.photo) ? user.photo : user.google; // an older copy of the Google photo is still the Google photo
+  for (const b of grid.querySelectorAll(".pick")) b.setAttribute("aria-pressed", b.dataset.photo === mine);
 }
 
 function row(app, game) {
@@ -270,6 +330,7 @@ function draw() {
   $("profile-google").disabled = busy || waiting;
   if (!user) return;
   avatar($("profile-face"));
+  drawPicker();
   $("profile-name").textContent = user.name || "Your Profile";
   $("profile-email").textContent = user.email;
   const list = $("profile-games");
@@ -280,7 +341,7 @@ function draw() {
 }
 
 function openProfile() {
-  failed = "";
+  failed = ""; picking = false; pickFailed = false;
   load().catch((e) => console.warn("profile", e)); // ready for the tap on Google's button
   if (user) fetchSaves(); // anything played since
   draw();
@@ -293,6 +354,8 @@ button.addEventListener("click", openProfile);
 $("profile-close").addEventListener("click", () => sheet.close());
 sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
 sheet.addEventListener("close", () => document.documentElement.classList.remove("locked"));
+$("profile-change").addEventListener("click", () => { picking = !picking; pickFailed = false; drawPicker(); });
+$("profile-done").addEventListener("click", () => { picking = false; drawPicker(); $("profile-change").focus(); });
 $("profile-google").addEventListener("click", signIn);
 $("profile-leave").addEventListener("click", () => fb.U.signOut(fb.auth).catch((e) => console.warn("profile", e)));
 // Back from playing in another tab: show what changed.

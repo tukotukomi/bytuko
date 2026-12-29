@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Silkscreen&display=swap">
-  <link rel="stylesheet" href="style.css?v=202612291604">
+  <link rel="stylesheet" href="style.css?v=202612291615">
 </head>
 <body>
   <p class="date" id="today"></p>
@@ -86,12 +86,23 @@
         </div>
         <div id="profile-in" hidden>
           <div class="who">
-            <span class="face" id="profile-face"></span>
+            <button class="change" id="profile-change" type="button" aria-label="Change your picture" aria-expanded="false" aria-controls="profile-picker">
+              <span class="face" id="profile-face"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.5.500a2.100 2.100 0 0 1 0 3L8.500 19z"/></svg>
+            </button>
             <div class="app-text">
               <h2 id="profile-name"></h2>
               <p class="sub" id="profile-email"></p>
             </div>
           </div>
+          <section class="picker" id="profile-picker" aria-label="Choose your picture" hidden>
+            <div class="picker-head">
+              <h3>Choose Your Picture</h3>
+              <button class="done" id="profile-done" type="button">Done</button>
+            </div>
+            <p class="error" id="profile-pick-error" role="alert" hidden>That picture didn't save. Please try again.</p>
+            <div class="pictures" id="profile-pictures"></div>
+          </section>
           <ul class="games" id="profile-games"></ul>
           <p class="hint" id="profile-local"></p>
           <button class="leave" id="profile-leave" type="button">Sign out</button>
@@ -101,8 +112,8 @@
     </div>
   </dialog>
 
-  <script src="apps.js?v=202612291604"></script>
-  <script src="main.js?v=202612291604"></script>
-  <script type="module" src="profile.js?v=202612291604"></script>
+  <script src="apps.js?v=202612291615"></script>
+  <script src="main.js?v=202612291615"></script>
+  <script type="module" src="profile.js?v=202612291615"></script>
 </body>
 </html>

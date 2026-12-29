@@ -488,3 +488,34 @@ p { margin: 0; }
 .leave:hover { background: var(--chip); }
 .privacy { margin-top: 16px; text-align: center; }
 .privacy a { color: inherit; }
+
+/* the picture, and the picker under it */
+.change { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.change svg {
+  position: absolute;
+  right: -5px; bottom: -5px;
+  width: 26px; height: 26px;
+  padding: 5px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--lime);
+  fill: none;
+  stroke: var(--plum);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.change:focus-visible, .done:focus-visible, .pick:focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+.picker { margin-top: 20px; padding: 14px; border-radius: 18px; background: var(--chip); }
+.picker[hidden] { display: none; }
+.picker .error { margin-top: 8px; color: #ffb4a8; font-size: 14px; }
+.picker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.picker-head h3 { margin: 0; font: 600 18px/1.2 Fredoka, Inter, sans-serif; }
+.done { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--lime); color: var(--plum); font: 700 14px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 6px; margin-top: 14px; }
+.pictures h4 { grid-column: 1 / -1; margin: 6px 0 -4px; padding-top: 14px; border-top: 1px solid var(--hair); font: 600 15px/1.2 Fredoka, Inter, sans-serif; }
+.pick { display: grid; justify-items: center; align-content: start; gap: 7px; padding: 4px 0; border: 0; border-radius: 14px; background: none; color: var(--muted); font: 500 12px/1.2 Inter, system-ui, sans-serif; cursor: pointer; }
+.pick .face { width: 60px; height: 60px; transition: transform .15s; }
+.pick:hover .face { transform: scale(1.06); }
+.pick[aria-pressed="true"] { color: var(--text); font-weight: 700; }
+.pick[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--lime); }
+@media (prefers-reduced-motion: reduce) { .pick .face { transition: none; } }
