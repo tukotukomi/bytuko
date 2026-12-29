@@ -7,7 +7,7 @@ Plain HTML, CSS and JavaScript, no build step. GitHub Pages serves this repo's
 
 - `apps.js`: the featured apps (text, links, media). Edit this to add, remove or reorder.
 - `main.js`: renders the cards and the detail sheet (`#app-id` links open one directly).
-- `profile.js`: the profile in the top right corner. Signs in with the account the games share and shows each game's saved progress (read only). Also the picture picker: the choice is saved as the account's own photo, so every game shows it.
+- `profile.js`: the profile in the top right corner. Signs in with the account the games share and shows each game's saved progress (read only). Games with a save also move up into My Games on the page (`showGames` in `main.js`); the rest stay below as More Games. Also the picture picker: the choice is saved as the account's own photo, so every game shows it.
 - `avatars/`: the pictures to pick from, 256px. Never rename one: accounts point at them.
 - `style.css`: look taken from the "fun by tuko" business card.
 

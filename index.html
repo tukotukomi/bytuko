@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Silkscreen&display=swap">
-  <link rel="stylesheet" href="style.css?v=202612291208">
+  <link rel="stylesheet" href="style.css?v=202612291735">
 </head>
 <body>
   <p class="date" id="today"></p>
@@ -40,7 +40,14 @@
     <div class="rainbow" aria-hidden="true"></div>
   </header>
 
-  <main class="cards" id="cards"></main>
+  <main>
+    <section class="mine" id="mine" aria-labelledby="mine-title" hidden>
+      <h2 class="section-title" id="mine-title">My Games</h2>
+      <ul class="tiles" id="tiles"></ul>
+    </section>
+    <h2 class="section-title" id="more-title" hidden>More Games</h2>
+    <div class="cards" id="cards"></div>
+  </main>
 
   <footer class="foot">
     <a href="https://tuckermills.com">Made by Tucker Mills</a>
@@ -112,8 +119,8 @@
     </div>
   </dialog>
 
-  <script src="apps.js?v=202612291208"></script>
-  <script src="main.js?v=202612291208"></script>
-  <script type="module" src="profile.js?v=202612291208"></script>
+  <script src="apps.js?v=202612291735"></script>
+  <script src="main.js?v=202612291735"></script>
+  <script type="module" src="profile.js?v=202612291735"></script>
 </body>
 </html>

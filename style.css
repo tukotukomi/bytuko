@@ -123,6 +123,37 @@ p { margin: 0; }
   opacity: .9;
 }
 
+/* ---- my games ---- */
+.section-title {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 0;
+  font: 600 24px/1.2 Fredoka, Inter, sans-serif;
+}
+.section-title[hidden], .mine[hidden], .card[hidden] { display: none; }
+.tiles {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 16px 6px;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--hair);
+}
+.tile .icon, .tile .app-text { pointer-events: none; }
+.tile .get { position: relative; z-index: 2; }
+@media (hover: hover) { .tile:hover { background: #29255f; } }
+
 /* ---- cards ---- */
 .cards {
   max-width: 1120px;

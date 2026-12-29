@@ -16,6 +16,7 @@
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/"; // same version as the games
 const SIGNED = "tuko-signed-in"; // shared with tuko-account.js: load Firebase straight away next time
+const PLAYED = "tuko-played"; // the My Games list as last shown, for main.js to draw at once
 const REOPEN = "tuko-profile-open"; // back from Google's page: show the profile again
 const HERE = /^(www\.)?bytuko\.fun$/.test(location.hostname); // this site serves Firebase's sign-in helper itself (see /__/)
 // Public by design: the database's rules do the protecting.
@@ -180,7 +181,7 @@ function load() {
       store.set(SIGNED, u ? true : null);
       saves = null; asking++;
       picking = false; pickFailed = false;
-      if (u) { failed = ""; fetchSaves(); }
+      if (u) { failed = ""; fetchSaves(); } else myGames();
       draw();
     });
   })().catch((e) => { loading = null; throw e; }); // offline, say: the next tap tries again
@@ -201,7 +202,28 @@ async function fetchSaves() {
   }));
   if (turn !== asking) return;
   saves = got;
+  myGames();
   draw();
+}
+
+// The games with a save go up into My Games on the page, last saved first.
+function myGames() {
+  if (!user) { store.set(PLAYED, null); window.showGames?.(null); return; }
+  if (!saves) return;
+  const before = store.get(PLAYED), was = Array.isArray(before) ? before : [];
+  const list = [];
+  for (const [id, game] of Object.entries(GAMES)) {
+    const got = saves[game.app];
+    if (got instanceof Error) { const old = was.find((g) => g.id === id); if (old) list.push(old); continue; } // couldn't look: leave it where it was
+    if (!got) continue;
+    let seen = null;
+    try { seen = game.read(got.data); } catch (e) { console.warn("profile", game.app, e); }
+    const bar = seen?.bar;
+    list.push({ id, at: got.at, line: bar ? (bar.unit ? bar.label : `${bar.label} ${Math.min(bar.at, bar.of)} of ${bar.of}`) : seen?.stats?.find(Boolean) || "" });
+  }
+  list.sort((a, b) => b.at - a.at);
+  store.set(PLAYED, list);
+  window.showGames?.(list);
 }
 
 function signInFailed(e) {
@@ -385,7 +407,7 @@ $("profile-done").addEventListener("click", () => { picking = false; drawPicker(
 $("profile-google").addEventListener("click", signIn);
 $("profile-leave").addEventListener("click", () => fb.U.signOut(fb.auth).catch((e) => console.warn("profile", e)));
 // Back from playing in another tab: show what changed.
-document.addEventListener("visibilitychange", () => { if (!document.hidden && sheet.open && user) fetchSaves(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && user) fetchSaves(); });
 
 draw();
 if (store.get(SIGNED)) load().catch((e) => { console.warn("profile", e); ready = true; draw(); });

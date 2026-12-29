@@ -63,8 +63,10 @@
 
   // ---- cards ----
   var cards = document.getElementById("cards");
-  apps.forEach(function (app, i) {
-    var card = el("article", "card" + (i === 0 || app.wide ? " hero" : ""));
+  var cardOf = {};
+  apps.forEach(function (app) {
+    var card = el("article", "card");
+    cardOf[app.id] = card;
     card.style.setProperty("--accent", app.accent);
 
     var m = el("div", "card-media");
@@ -100,6 +102,58 @@
 
     cards.appendChild(card);
   });
+
+  // ---- My Games ----
+  // Signed in, the games you've played move out of the big cards into small
+  // ones at the top, last played first. profile.js calls this with
+  // [{ id, line }], or null when signed out.
+  var shownGames = null;
+  function showGames(list) {
+    list = (list || []).filter(function (g) { return cardOf[g.id]; });
+    var key = JSON.stringify(list);
+    if (key === shownGames) return;
+    shownGames = key;
+
+    var tiles = document.getElementById("tiles");
+    tiles.textContent = "";
+    var mine = {};
+    list.forEach(function (g) {
+      var app = apps.filter(function (a) { return a.id === g.id; })[0];
+      mine[g.id] = true;
+      var li = el("li", "tile");
+      li.style.setProperty("--accent", app.accent);
+      var hit = el("button", "card-hit");
+      hit.type = "button";
+      hit.setAttribute("aria-label", "More about " + app.name);
+      hit.addEventListener("click", function () { open(app, true); });
+      var icon = el("img", "icon");
+      icon.src = app.icon;
+      icon.alt = "";
+      var txt = el("div", "app-text");
+      txt.appendChild(el("p", "name", app.name));
+      if (g.line) txt.appendChild(el("p", "sub", g.line));
+      li.append(hit, icon, txt, getButton(app));
+      tiles.appendChild(li);
+    });
+
+    var rest = apps.filter(function (a) { return !mine[a.id]; });
+    document.getElementById("mine").hidden = !list.length;
+    document.getElementById("more-title").hidden = !list.length || !rest.length;
+
+    // The first card left is the big one. The others go two by two, so if
+    // one would sit alone at the end, it gets the full row.
+    var wide = {}, pairs = [];
+    apps.forEach(function (a) { cardOf[a.id].hidden = !!mine[a.id]; });
+    rest.forEach(function (a, i) { if (i === 0 || a.wide) wide[a.id] = true; else pairs.push(a); });
+    if (pairs.length % 2) wide[pairs[pairs.length - 1].id] = true;
+    rest.forEach(function (a) { cardOf[a.id].classList.toggle("hero", !!wide[a.id]); });
+  }
+  window.showGames = showGames;
+  // Last visit's list straight away, so the page doesn't rearrange itself
+  // while the sign-in loads.
+  var last = null;
+  try { if (localStorage.getItem("tuko-signed-in")) last = JSON.parse(localStorage.getItem("tuko-played")); } catch (e) { /* no storage */ }
+  showGames(Array.isArray(last) ? last : null);
 
   // Play card videos only while they are on screen.
   var videos = cards.querySelectorAll("video");
