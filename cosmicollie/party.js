@@ -2,7 +2,7 @@
 //
 // Every device runs its own race on the same river, laid out from the same seed, and tells the
 // others where its Ollie is about ten times a second. Pickups and hazards are each player's own.
-// The leader (who made the room) picks the galaxy and starts the races.
+// The leader (who made the room) picks the galaxy, starts the races, and can grow the slope they are raced on.
 //   hi   { n: name, v: game version, ph: 'room' | 'race' | 'done' }     set  { g: galaxy, l: slope level }
 //   go   { g, l, seed, who: [seats] }                                    end  { ly, e: energy } or { out: 1 }
 //   s    where he is (see tell)
@@ -41,13 +41,16 @@ export function makeParty(game) {
   function gone(p) { const o = others.get(p); if (!o) return; if (o.he) { scene.remove(o.he.root, o.tag); o.tag.material.map.dispose(); o.tag.material.dispose(); o.he.root.traverse(m => m.geometry?.dispose()); } o.mark?.remove(); others.delete(p); }
   const add = p => { if (p === me) return null; let o = others.get(p); if (!o) others.set(p, o = { p, name: '', ph: 'room' }); return o; };
 
+  // Taking over the room: from now on the races are on your own slopes.
+  const own = g => { pick = { g, l: game.save.w[g].level }; };
   function hear(msg) {
     const { p, m } = msg, sys = msg;
     if (sys.t === 'sys') {
-      lead = sys.lead || lead;
+      const led = leading(); lead = sys.lead || lead;
       if (sys.ev === 'welcome') { status = 'open'; me = sys.p; for (const q of [...others.keys()]) if (!sys.players.includes(q)) gone(q); sys.players.forEach(add); game.wear(me); hi(); set(); }
       else if (sys.ev === 'joined') { const o = add(sys.p); if (o) o.away = false; hi(); set(); }
       else if (sys.ev === 'left') { const o = others.get(sys.p); if (race?.who.includes(sys.p) && !race.ends[sys.p]) race.ends[sys.p] = { out: 1, name: nameOf(sys.p) }; if (o) gone(sys.p); }
+      if (leading() && !led) { own(min(pick.g, game.save.open - 1)); set(); }
       draw(); return;
     }
     const o = add(p); if (!o || !m) return;
@@ -115,11 +118,11 @@ export function makeParty(game) {
   }
   party.board = board;
   function draw() {
-    if (race) board(); if (!party.open) return;
+    document.body.classList.toggle('leading', !!leading()); if (race) board(); if (!party.open) return;
     $('pHome').hidden = !!net; $('pRoom').hidden = !net; $('pNote').textContent = note; if (!net) return;
     const live = status === 'open'; $('pCode').textContent = showCode(code); if ($('pQr').dataset.code !== code) qr();
     const ul = $('pList'); ul.textContent = ''; for (const p of [me, ...others.keys()].filter(Boolean).sort()) { const o = others.get(p); ul.append(row(p, p === lead ? '★' : o?.ph === 'race' ? t('surfing') : '')); }
-    $('pG').textContent = t(WORLDS[pick.g].name); $('pL').textContent = t('slope', pick.l); $('pPrev').hidden = $('pNext').hidden = !leading(); $('pPrev').disabled = pick.g <= 0; $('pNext').disabled = pick.g >= game.save.open - 1;
+    $('pG').textContent = t(WORLDS[pick.g].name); $('pL').textContent = t('slope', pick.l); $('pPrev').hidden = $('pNext').hidden = !leading(); $('pPrev').disabled = pick.g <= 0; $('pNext').disabled = pick.g >= game.save.open - 1; $('growR').hidden = !leading(); if (leading()) game.fillGrow('growR', pick.g);
     $('pGo').hidden = !leading(); $('pGo').disabled = !live || !mayStart(); const old = [...others.values()].some(o => o.old);
     $('pSay').textContent = !live ? t(status === 'lost' ? 'lost' : 'connecting') : old ? t('oldV') : !others.size ? t('waitFriends') : racing().length ? t('raceOn') : leading() ? '' : t('waitLead', nameOf(lead));
   }
@@ -127,7 +130,8 @@ export function makeParty(game) {
   let lib = null; const loadQr = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/qrcode.js'; s.onload = () => ok(window.qrcode); s.onerror = () => { lib = null; no(); }; document.head.append(s); });
   function qr() { const box = $('pQr'), c = code; box.dataset.code = c; box.textContent = ''; loadQr().then(make => { if (code !== c) return; const q = make(0, 'M'); q.addData(link()); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); }).catch(() => { box.dataset.code = ''; }); }
   const flash = (b, k) => { b.textContent = t('copied'); setTimeout(() => { b.textContent = t(k); }, 1500); }, copy = (s, b, k) => navigator.clipboard?.writeText(s).then(() => flash(b, k)).catch(() => {});
-  const choose = k => { const g = pick.g + k; if (!leading() || g < 0 || g >= game.save.open) return; pick = { g, l: game.save.w[g].level }; set(); draw(); };
+  const choose = k => { const g = pick.g + k; if (!leading() || g < 0 || g >= game.save.open) return; own(g); set(); draw(); };
+  party.grown = g => { if (!leading() || g !== pick.g) return; own(g); set(); draw(); };
   const saveName = () => local.set('cs-name', $('pName').value.trim().slice(0, 12));
 
   $('friends').onclick = () => { $('friends').blur(); game.sound(); note = ''; show(); };
@@ -135,7 +139,7 @@ export function makeParty(game) {
   $('pJoin').onsubmit = e => { e.preventDefault(); game.sound(); saveName(); const c = readCode($('pType').value); if (!c) { note = t('badCode'); draw(); return; } $('pType').blur(); enter(c, true); };
   $('pType').oninput = () => { note = ''; $('pNote').textContent = ''; };
   $('pBack').onclick = () => { hide(); game.home(); }; $('pLeave').onclick = () => { leave(); note = ''; draw(); };
-  $('pGo').onclick = () => { $('pGo').blur(); party.go(); }; $('pPrev').onclick = () => choose(-1); $('pNext').onclick = () => choose(1);
+  $('pGo').onclick = () => { $('pGo').blur(); party.go(); }; $('pPrev').onclick = () => choose(-1); $('pNext').onclick = () => choose(1); $('growR').querySelector('button').onclick = e => { e.currentTarget.blur(); game.grow(pick.g); };
   $('pCopy').onclick = () => copy(showCode(code), $('pCopy'), 'copyCode');
   $('pInvite').onclick = async () => { const url = link(); if (navigator.share) { try { await navigator.share({ title: 'Cosmic Ollie', text: t('inviteText', showCode(code)), url }); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(url, $('pInvite'), 'invite'); };
 

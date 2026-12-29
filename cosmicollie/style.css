@@ -110,7 +110,7 @@ li.done { color: #2f9a3e; }
 .after { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; margin-top: 14px; } #over .after .btn { margin: 0; min-width: 0; padding-left: 26px; padding-right: 26px; font-size: 22px; } #over .after .btn.plain { font-size: 17px; padding: 7px 18px 9px; border-width: 3px; background: var(--cream); box-shadow: 0 4px 0 rgba(20, 8, 40, .5); } .after .chip { min-height: 42px; padding: 6px 16px; } .after #onward { flex: 1 1 100%; }
 #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; } #flash.go { animation: flash 1.1s ease-out; } @keyframes flash { from { opacity: 1; } }
 @media (min-aspect-ratio: 4/5) and (max-height: 560px) { .two .after { grid-column: 1 / -1; margin-top: 10px; } .after #onward { flex: none; } #nav { margin-bottom: 5px; padding-bottom: 5px; } .arrow { height: 32px; } #over .after .btn { font-size: 18px; } }
-#growA .growT b { display: none; } #growA .growT small { font-size: 14px; }
+#growA .growT b, #growR .growT b { display: none; } #growA .growT small, #growR .growT small { font-size: 14px; }
 @media (max-aspect-ratio: 4/5) and (max-height: 740px) { #title .power { display: none; } #title .dock { gap: 10px; } #title .btn:not(.small) { padding: 8px 34px 10px; } }
 @media (min-aspect-ratio: 4/5) and (max-height: 560px) { #over .grow { margin-top: 5px; padding-top: 5px; } #over .power { margin-top: 4px; padding-top: 5px; } .two .after { margin-top: 7px; } .two { padding-top: 9px; padding-bottom: 11px; } #overC { margin-bottom: 0; } }
 
@@ -152,7 +152,7 @@ li.done { color: #2f9a3e; }
 #pList li, #overR li { align-items: center; gap: 8px; font-size: 17px; } #pList span, #overR span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dot { flex: none; width: 17px; height: 17px; border: 2.5px solid var(--ink); border-radius: 50%; } #overR .first { color: #b06a00; font-weight: 700; } #overR .first b::before { content: '★ '; }
 .pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 7px 0; border: dashed rgba(58, 36, 66, .2); border-width: 2px 0; } .pick p { flex: 1; min-width: 0; line-height: 1.15; } .pick b { display: block; font-size: 19px; } .pick small { font-weight: 500; }
 #party .after { margin-top: 10px; } #party .after .btn { min-width: 0; padding: 9px 26px 11px; font-size: 22px; } #pSay { font-size: 15px; }
-#overR { display: none; } .racing #overR { display: block; } .racing #overQ, .racing #over .power, .racing #growB { display: none; } #overP:empty { display: none; }
+#overR { display: none; } .racing #overR { display: block; } .racing #overQ, .racing #over .power, .racing:not(.leading) #growB { display: none; } #overP:empty { display: none; }
 .rival { position: absolute; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border: 2.5px solid var(--ink); border-radius: 50%; transition: left .25s; z-index: 1; }
 @media (min-aspect-ratio: 4/5) and (max-height: 560px) {
   #party .two { display: grid; width: min(660px, 88vw); } #party #pHome { width: min(600px, 86vw); gap: 7px; padding: 10px 20px 12px; } #pHome .ways { flex-direction: row; justify-content: center; align-items: flex-end; } #pHome .ways form { width: 230px; } #pHome .field { display: flex; align-items: center; justify-content: center; gap: 12px; } #pHome .field input { width: 200px; } #pHome .field span { margin: 0; }
@@ -185,3 +185,8 @@ li.done { color: #2f9a3e; }
 .btn.busy { filter: brightness(.8); }
 #overP { white-space: pre-line; }
 #account .after { flex-wrap: wrap; justify-content: center; }
+
+/* the host grows the slope from the room */
+#growR[hidden] { display: none; } #growR { margin-bottom: 6px; } #party #growR .btn { min-width: 0; margin: 0; }
+@media (min-aspect-ratio: 4/5) and (max-height: 560px) { #growR { flex-wrap: nowrap; gap: 8px; margin-bottom: 4px; } #growR .growT { flex: 1 1 0; min-width: 0; } #growR .growT small { font-size: 12.5px; line-height: 1.15; } #party #growR .btn { flex: none; padding: 1px 11px 3px; font-size: 14.5px; line-height: 1.25; } #growR .cost { gap: 6px; font-size: 12px; } }
+@media (max-aspect-ratio: 4/5) and (max-height: 740px) { #pQr { width: 118px; } #pCode { font-size: 28px; } #party .mid { margin-top: 4px; } #pList li { padding: 2px 0; font-size: 16px; } #party h2 { margin-bottom: 0; font-size: 20px; } .pick { margin: 4px 0; padding: 4px 0; } #growR { flex-wrap: nowrap; gap: 8px; } #growR .growT { flex: 1 1 0; min-width: 0; } #growR .growT small { font-size: 12.5px; line-height: 1.15; } #party #growR .btn { flex: none; padding: 1px 11px 3px; font-size: 14.5px; line-height: 1.25; } #growR .cost { gap: 6px; font-size: 12px; } #party .after { margin-top: 6px; } #party .after .btn:not(.small) { font-size: 20px; padding: 6px 22px 8px; } }

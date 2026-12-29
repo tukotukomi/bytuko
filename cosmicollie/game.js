@@ -633,20 +633,23 @@ function questRows(ul) {
 }
 function powerRow(label, bar) { label.textContent = `${t('power')}: ${t(powerName())}${save.powers ? ` · ${t('ready')}` : ''}`; bar.style.width = (save.powers ? 100 : save.bank / POWER_AT * 100) + '%'; }
 // ---------- growing the slope ----------
-const canGrow = () => { const n = levels()[me().level]; return !locked() && !!n && n.cost.every((c, i) => me().dust[i] >= c); };
-function drawGrow() {
-  const n = levels()[me().level], own = at ? '_' + (at + 1) : '';
-  for (const id of ['growA', 'growB']) {
-    const e = $(id), b = e.querySelector('button'); e.querySelector('b').textContent = t('slope', me().level); e.querySelector('small').textContent = locked() ? t('unlock', t(WORLDS[at - 1].name)) : n ? t('up' + (me().level + 1) + own) : t('maxed');
-    b.hidden = !n || locked(); b.disabled = !canGrow(); if (n) e.querySelector('.cost').innerHTML = n.cost.map((c, i) => `<span class="c${i}${me().dust[i] >= c ? ' ok' : ''}"><i></i>${min(me().dust[i], c)}/${c}</span>`).join('');
+// g: which galaxy's. In a room the host grows the one picked for the race, which needn't be the one on screen.
+const canGrow = g => { const w = save.w[g], n = WORLDS[g].levels[w.level]; return g < save.open && !!n && n.cost.every((c, i) => w.dust[i] >= c); };
+function drawGrow() { fillGrow('growA', at); fillGrow('growB', at); }
+function fillGrow(id, g) {
+  const w = save.w[g], n = WORLDS[g].levels[w.level], own = g ? '_' + (g + 1) : '', shut = g >= save.open;
+  {
+    const e = $(id), b = e.querySelector('button'); e.querySelector('b').textContent = t('slope', w.level); e.querySelector('small').textContent = shut ? t('unlock', t(WORLDS[g - 1].name)) : n ? t('up' + (w.level + 1) + own) : t('maxed');
+    b.hidden = !n || shut; b.disabled = !canGrow(g); if (n) e.querySelector('.cost').innerHTML = n.cost.map((c, i) => `<span class="c${i}${w.dust[i] >= c ? ' ok' : ''}"><i></i>${min(w.dust[i], c)}/${c}</span>`).join('');
   }
 }
-function grow() {
-  if (!canGrow()) return;
-  levels()[me().level].cost.forEach((c, i) => { me().dust[i] -= c; }); me().level++; store();
-  music.unlock(); music.sfx('quest'); pop(t('grown')); drawGrow(); buildSlope(); if (G.mode === 'title') toTitle(); else clearItems();
+function grow(g) {
+  if (!canGrow(g)) return; const w = save.w[g];
+  WORLDS[g].levels[w.level].cost.forEach((c, i) => { w.dust[i] -= c; }); w.level++; store();
+  music.unlock(); music.sfx('quest'); pop(t('grown')); drawGrow(); party.grown(g); if (g !== at || party.race) return;      // a race keeps the slope it began with; the next one gets the new one
+  buildSlope(); if (G.mode === 'title') toTitle(); else clearItems();
 }
-$('growA').querySelector('button').onclick = $('growB').querySelector('button').onclick = e => { e.currentTarget.blur(); grow(); };
+$('growA').querySelector('button').onclick = $('growB').querySelector('button').onclick = e => { e.currentTarget.blur(); grow(at); };
 function drawTitle() {
   drawGrow(); ticks(); $('gName').textContent = t(WORLDS[at].name); $('gNum').textContent = t('galaxyN', at + 1) + (locked() ? '' : ' · ' + t('slope', me().level));
   $('prevG').disabled = at === 0; $('nextG').disabled = at === WORLDS.length - 1; $('go').disabled = locked(); $('go').firstChild.textContent = t(locked() ? 'locked' : 'go'); $('journey').disabled = save.open < 2; $('journeyL').hidden = save.open > 1;
@@ -1058,7 +1061,7 @@ function loop(now) {
 }
 // The version on the splash page is the stamp this very file was loaded with, so it always tells the truth.
 const VERSION = new URL(import.meta.url).searchParams.get('v') || '?'; $('version').textContent = 'v' + VERSION;
-party = makeParty({ scene, G, P, save, floorAt, wear, toRoom, version: VERSION, get gravity() { return GRAV; }, get goal() { return GOAL; },
+party = makeParty({ grow, fillGrow, scene, G, P, save, floorAt, wear, toRoom, version: VERSION, get gravity() { return GRAV; }, get goal() { return GOAL; },
   sound() { music.unlock(); music.play(); }, home() { travel(save.at); toTitle(); },
   race(r) { G.paused = false; $('pauseCard').hidden = true; music.pause(false); travel(r.g); start(r.seed); } });
 account = makeAccount({ save: () => save, hold() { handed = true; }, idle: () => G.mode === 'title' || G.mode === 'card', galaxies: WORLDS.length });
