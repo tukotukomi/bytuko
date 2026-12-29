@@ -3,7 +3,8 @@
 // longer belongs in `about`, which only shows in the detail sheet.
 // `focus` (optional) is the CSS object-position used when a tall card
 // crops a wide screenshot. `wide: true` makes a card span the full row
-// like the first one.
+// like the first one. `video` is a short muted loop that plays while the card
+// is on screen; `image` is its first frame, shown until then.
 window.APPS = [
   {
     id: "farm-hop",
@@ -15,8 +16,9 @@ window.APPS = [
     domain: "farmhop.fun",
     action: "Play",
     icon: "media/farmhop-icon.png",
-    image: "media/farmhop.jpg",
-    focus: "34% 50%", // keep the FARM HOP sign in frame on phones
+    image: "media/farmhop.jpg?v=2",
+    video: "media/farmhop.mp4",
+    focus: "56% 50%", // Betty Lou, mid-hop
     accent: "#7ccf3a",
     facts: ["Free", "Browser + phone", "EN · ES · 中文"],
     about: [
@@ -34,7 +36,9 @@ window.APPS = [
     domain: "tuckermills.com/highlands",
     action: "Play",
     icon: "media/highlands-icon.png",
-    image: "media/highlands.jpg",
+    image: "media/highlands.jpg?v=2",
+    video: "media/highlands.mp4",
+    focus: "44% 50%", // the middle of the island
     wide: true,
     accent: "#d9b44a",
     facts: ["Free", "2–4 players", "Phones + TV"],
@@ -53,8 +57,9 @@ window.APPS = [
     domain: "bytuko.fun/broadlines",
     action: "Play",
     icon: "broadlines/icon-192.png?v=15",
-    image: "media/broadlines.jpg",
-    focus: "48% 50%", // the bass and the lure
+    image: "media/broadlines.jpg?v=2",
+    video: "media/broadlines.mp4",
+    focus: "56% 50%", // the canoe and the jumping fish
     accent: "#dba63c",
     facts: ["Free", "Browser + phone", "Fishing + birds"],
     about: [
@@ -72,7 +77,8 @@ window.APPS = [
     domain: "bytuko.fun/cosmicollie",
     action: "Play",
     icon: "cosmicollie/icon-192.png",
-    image: "media/cosmicollie.jpg",
+    image: "media/cosmicollie.jpg?v=2",
+    video: "media/cosmicollie.mp4",
     accent: "#ff8a3d",
     facts: ["Free", "1–4 players", "Browser + phone", "EN · ES · 中文"],
     about: [
@@ -109,8 +115,9 @@ window.APPS = [
     domain: "bluemarbleforecast.com",
     action: "Open",
     icon: "media/bluemarble-icon.png",
-    image: "media/bluemarble.jpg",
-    focus: "82% 50%", // the globe, not the forecast panel
+    image: "media/bluemarble.jpg?v=2",
+    video: "media/bluemarble.mp4",
+    focus: "50% 50%", // the globe
     accent: "#3a8dde",
     facts: ["Free", "Browser + phone", "EN · ES · 中文"],
     about: [
@@ -152,8 +159,9 @@ window.APPS = [
     domain: "fantasyradiocompanion.com",
     action: "Play",
     icon: "media/radio-icon.png",
-    image: "media/radio.jpg",
-    focus: "50% 100%", // the party at the campfire
+    image: "media/radio.jpg?v=2",
+    video: "media/radio.mp4",
+    focus: "62% 100%", // the fight
     accent: "#f0a04b",
     facts: ["Free", "Browser + phone", "EN · ES · 中文"],
     about: [
