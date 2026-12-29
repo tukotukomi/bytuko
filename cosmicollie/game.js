@@ -635,7 +635,8 @@ function powerRow(label, bar) { label.textContent = `${t('power')}: ${t(powerNam
 // ---------- growing the slope ----------
 // g: which galaxy's. In a room the host grows the one picked for the race, which needn't be the one on screen.
 const canGrow = g => { const w = save.w[g], n = WORLDS[g].levels[w.level]; return g < save.open && !!n && n.cost.every((c, i) => w.dust[i] >= c); };
-function drawGrow() { fillGrow('growA', at); fillGrow('growB', at); }
+function drawGrow() { fillGrow('growA', at); fillGrow('growB', growing()); }
+const growing = () => party?.race ? party.pick.g : at;                // after a race with friends, the results card is about the next one
 function fillGrow(id, g) {
   const w = save.w[g], n = WORLDS[g].levels[w.level], own = g ? '_' + (g + 1) : '', shut = g >= save.open;
   {
@@ -649,7 +650,7 @@ function grow(g) {
   music.unlock(); music.sfx('quest'); pop(t('grown')); drawGrow(); party.grown(g); if (g !== at || party.race) return;      // a race keeps the slope it began with; the next one gets the new one
   buildSlope(); if (G.mode === 'title') toTitle(); else clearItems();
 }
-$('growA').querySelector('button').onclick = $('growB').querySelector('button').onclick = e => { e.currentTarget.blur(); grow(at); };
+$('growA').querySelector('button').onclick = e => { e.currentTarget.blur(); grow(at); }; $('growB').querySelector('button').onclick = e => { e.currentTarget.blur(); grow(growing()); };
 function drawTitle() {
   drawGrow(); ticks(); $('gName').textContent = t(WORLDS[at].name); $('gNum').textContent = t('galaxyN', at + 1) + (locked() ? '' : ' · ' + t('slope', me().level));
   $('prevG').disabled = at === 0; $('nextG').disabled = at === WORLDS.length - 1; $('go').disabled = locked(); $('go').firstChild.textContent = t(locked() ? 'locked' : 'go'); $('journey').disabled = save.open < 2; $('journeyL').hidden = save.open > 1;

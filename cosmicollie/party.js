@@ -21,7 +21,7 @@ export function makeParty(game) {
   const { scene, G, P } = game;
   let net = null, code = null, me = 0, lead = 0, status = '', pick = { g: 0, l: 1 }, race = null, note = '', others = new Map(), said = 0, was = null, home = 0;
   const party = {
-    get open() { return !$('party').hidden; }, get on() { return !!net; }, get race() { return race; }, get seat() { return me; }, get code() { return code; }, get others() { return others; }, get status() { return status; }, get lead() { return lead; },
+    get open() { return !$('party').hidden; }, get on() { return !!net; }, get race() { return race; }, get seat() { return me; }, get code() { return code; }, get others() { return others; }, get status() { return status; }, get lead() { return lead; }, get pick() { return pick; },
     drop() { net?.drop(); }
   };
   const myName = () => (local.get('cs-name') || '').trim().slice(0, 12) || 'Ollie ' + (me || ''), nameOf = p => p === me ? myName() : others.get(p)?.name || 'Ollie ' + p, leading = () => me && lead === me;
@@ -114,15 +114,17 @@ export function makeParty(game) {
   function board() {
     if (!race) return; const ul = $('overR'), rank = p => { const e = race.ends[p]; return !e ? -1 : e.out ? -2 : e.ly; }, all = race.who.slice().sort((a, b) => rank(b) - rank(a) || a - b); ul.textContent = '';
     all.forEach((p, i) => { const e = race.ends[p]; if (!others.has(p) && p !== me && !e) return; const place = e && !e.out ? 1 + all.filter(q => rank(q) > rank(p)).length : 0; ul.append(row(p, !e ? t('surfing') : e.out ? t('leftRace') : `${e.ly} ${t('ly')}`, place === 1 && !all.some(q => rank(q) === -1) ? 'first' : '')); });
+    $('oG').textContent = t(WORLDS[pick.g].name); $('oL').textContent = t('nextRace', t('slope', pick.l)); arrows('oPrev', 'oNext'); if (leading()) game.fillGrow('growB', pick.g);
     const b = $('again'); b.disabled = !mayStart(); b.firstChild.textContent = leading() ? t('raceAgain') : t('waitLead', nameOf(lead));
   }
   party.board = board;
+  const arrows = (a, b) => { $(a).hidden = $(b).hidden = !leading(); $(a).disabled = pick.g <= 0; $(b).disabled = pick.g >= game.save.open - 1; };
   function draw() {
     document.body.classList.toggle('leading', !!leading()); if (race) board(); if (!party.open) return;
     $('pHome').hidden = !!net; $('pRoom').hidden = !net; $('pNote').textContent = note; if (!net) return;
     const live = status === 'open'; $('pCode').textContent = showCode(code); if ($('pQr').dataset.code !== code) qr();
     const ul = $('pList'); ul.textContent = ''; for (const p of [me, ...others.keys()].filter(Boolean).sort()) { const o = others.get(p); ul.append(row(p, p === lead ? '★' : o?.ph === 'race' ? t('surfing') : '')); }
-    $('pG').textContent = t(WORLDS[pick.g].name); $('pL').textContent = t('slope', pick.l); $('pPrev').hidden = $('pNext').hidden = !leading(); $('pPrev').disabled = pick.g <= 0; $('pNext').disabled = pick.g >= game.save.open - 1; $('growR').hidden = !leading(); if (leading()) game.fillGrow('growR', pick.g);
+    $('pG').textContent = t(WORLDS[pick.g].name); $('pL').textContent = t('slope', pick.l); arrows('pPrev', 'pNext'); $('growR').hidden = !leading(); if (leading()) game.fillGrow('growR', pick.g);
     $('pGo').hidden = !leading(); $('pGo').disabled = !live || !mayStart(); const old = [...others.values()].some(o => o.old);
     $('pSay').textContent = !live ? t(status === 'lost' ? 'lost' : 'connecting') : old ? t('oldV') : !others.size ? t('waitFriends') : racing().length ? t('raceOn') : leading() ? '' : t('waitLead', nameOf(lead));
   }
@@ -139,7 +141,7 @@ export function makeParty(game) {
   $('pJoin').onsubmit = e => { e.preventDefault(); game.sound(); saveName(); const c = readCode($('pType').value); if (!c) { note = t('badCode'); draw(); return; } $('pType').blur(); enter(c, true); };
   $('pType').oninput = () => { note = ''; $('pNote').textContent = ''; };
   $('pBack').onclick = () => { hide(); game.home(); }; $('pLeave').onclick = () => { leave(); note = ''; draw(); };
-  $('pGo').onclick = () => { $('pGo').blur(); party.go(); }; $('pPrev').onclick = () => choose(-1); $('pNext').onclick = () => choose(1); $('growR').querySelector('button').onclick = e => { e.currentTarget.blur(); game.grow(pick.g); };
+  $('pGo').onclick = () => { $('pGo').blur(); party.go(); }; for (const [id, k] of [['pPrev', -1], ['pNext', 1], ['oPrev', -1], ['oNext', 1]]) $(id).onclick = () => { $(id).blur(); choose(k); }; $('growR').querySelector('button').onclick = e => { e.currentTarget.blur(); game.grow(pick.g); };
   $('pCopy').onclick = () => copy(showCode(code), $('pCopy'), 'copyCode');
   $('pInvite').onclick = async () => { const url = link(); if (navigator.share) { try { await navigator.share({ title: 'Cosmic Ollie', text: t('inviteText', showCode(code)), url }); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(url, $('pInvite'), 'invite'); };
 
