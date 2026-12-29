@@ -126,27 +126,22 @@ window.APPS = [
     ]
   },
   {
-    id: "sharkwork-submarine",
-    name: "Sharkwork Submarine",
-    tagline: "Dive to the beat of AQUAZEN.",
-    eyebrow: "Arcade",
-    category: "Game",
-    url: "https://sharkworksubmarine.com",
-    domain: "sharkworksubmarine.com",
-    action: "Play",
-    icon: "media/sharkwork-icon.svg",
-    image: "media/sharkwork.jpg",
-    focus: "38% 50%", // keep the submarine in frame
-    video: "media/sharkwork.mp4",
-    accent: "#ffd21f",
-    facts: ["Free", "Computer browser", "Made in Unity"],
+    id: "fitmon",
+    name: "FitMon",
+    tagline: "Log every set.",
+    eyebrow: "Workouts",
+    category: "Fitness",
+    url: "https://tuckermills.com/fitmon/",
+    domain: "tuckermills.com/fitmon",
+    action: "Open",
+    icon: "media/fitmon-icon.png",
+    image: "media/fitmon.jpg?v=1",
+    video: "media/fitmon.mp4",
+    accent: "#ff8a2a",
+    facts: ["Free", "Browser + phone", "Works offline"],
     about: [
-      "A little submarine arcade game inspired by Sharkwork's album AQUAZEN, with each level built around a song handcrafted from live loops.",
-      "Made in Unity with as little AI as possible, to learn the engine hands-on."
-    ],
-    links: [
-      { label: "AQUAZEN on Bandcamp", url: "https://sharkwork.bandcamp.com/album/aquazen" },
-      { label: "Sharkwork on Spotify", url: "https://open.spotify.com/artist/58Qvc4xDrmDAD7V8rKqWRW" }
+      "A pocket workout tracker. Log your sets, rate how each one felt, and a pixel hopper from Farm Hop acts out every exercise and levels up as you train.",
+      "Pick your hopper and the whole device takes on their colors. Look back over your sessions on a calendar, see your best sets, and play the radio while you work out."
     ]
   },
   {

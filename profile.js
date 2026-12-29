@@ -12,8 +12,7 @@
 // photo is kept by Firebase as well, to go back to. The characters are in avatars/,
 // drawn from Farm Hop's models and FitMon's sprites; saved pictures point at those files, so never rename one.
 //
-// To add a game: give it an entry in GAMES, keyed by its id in apps.js (or with a `card`
-// of its own when it isn't on the front page, like FitMon).
+// To add a game: give it an entry in GAMES, keyed by its id in apps.js.
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/"; // same version as the games
 const SIGNED = "tuko-signed-in"; // shared with tuko-account.js: load Firebase straight away next time
@@ -108,8 +107,6 @@ const GAMES = {
   },
   fitmon: {
     app: "fitmon",
-    // not on the front page, so its card's details are here
-    card: { name: "FitMon", url: "https://tuckermills.com/fitmon/", action: "Open", icon: "media/fitmon-icon.png", accent: "#ff8a2a" },
     empty: "Sign in inside FitMon and your workouts show up here.",
     read(data) { // packed by pack() in FitMon's js/main.js; levels and streak as in its js/data.js
       if (Array.isArray(data.sessions)) return { stats: ["Open FitMon once to update this card"] }; // saved by the first FitMon
@@ -136,7 +133,7 @@ const GAMES = {
   }
 };
 // Games that don't save to the account.
-const DEVICE_ONLY = ["fantasy-radio-companion", "sharkwork-submarine"];
+const DEVICE_ONLY = ["fantasy-radio-companion"];
 
 // ---- pictures: file name in avatars/ -> name ----
 const AVATARS = {
@@ -365,7 +362,6 @@ function draw() {
   const list = $("profile-games");
   list.textContent = "";
   for (const app of APPS) if (GAMES[app.id]) list.append(row(app, GAMES[app.id]));
-  for (const game of Object.values(GAMES)) if (game.card) list.append(row(game.card, game));
   const names = DEVICE_ONLY.map((id) => APPS.find((a) => a.id === id)?.name).filter(Boolean);
   $("profile-local").textContent = names.length ? `${names.join(" and ")} ${names.length === 1 ? "keeps its" : "keep their"} progress only on the device you play on.` : "";
 }
