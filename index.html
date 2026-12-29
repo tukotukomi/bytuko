@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Silkscreen&display=swap">
-  <link rel="stylesheet" href="style.css?v=202612280100">
+  <link rel="stylesheet" href="style.css?v=202612291604">
 </head>
 <body>
   <p class="date" id="today"></p>
@@ -31,6 +31,11 @@
         <span class="fun" aria-hidden="true">fun</span>
         <span class="by" aria-hidden="true">by tuko</span>
       </h1>
+      <button class="profile-button" id="profile-button" type="button" aria-label="Sign in" aria-haspopup="dialog">
+        <svg id="profile-person" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M4 20.5c.9-4.2 4-6.3 8-6.3s7.100 2.100 8 6.300"/></svg>
+        <span class="face" id="profile-pic" hidden></span>
+        <span class="label" id="profile-label">Sign in</span>
+      </button>
     </div>
     <div class="rainbow" aria-hidden="true"></div>
   </header>
@@ -63,7 +68,41 @@
     </div>
   </dialog>
 
-  <script src="apps.js?v=202612280100"></script>
-  <script src="main.js?v=202612280100"></script>
+  <dialog class="sheet" id="profile" aria-label="Your profile">
+    <div class="sheet-inner">
+      <button class="close" id="profile-close" type="button" aria-label="Close" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="profile-body">
+        <div class="profile-out" id="profile-out">
+          <img class="icon icon-lg" src="icon-192.png" alt="">
+          <h2>All Your Games in One Place</h2>
+          <p>Sign in to see how far you've got in each game. It's the same account the games use to save your progress.</p>
+          <button class="google" id="profile-google" type="button">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>
+            Sign in with Google
+          </button>
+          <p class="error" id="profile-error" role="alert" hidden></p>
+        </div>
+        <div id="profile-in" hidden>
+          <div class="who">
+            <span class="face" id="profile-face"></span>
+            <div class="app-text">
+              <h2 id="profile-name"></h2>
+              <p class="sub" id="profile-email"></p>
+            </div>
+          </div>
+          <ul class="games" id="profile-games"></ul>
+          <p class="hint" id="profile-local"></p>
+          <button class="leave" id="profile-leave" type="button">Sign out</button>
+        </div>
+        <p class="hint privacy"><a href="https://farmhop.fun/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="apps.js?v=202612291604"></script>
+  <script src="main.js?v=202612291604"></script>
+  <script type="module" src="profile.js?v=202612291604"></script>
 </body>
 </html>

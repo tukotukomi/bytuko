@@ -75,8 +75,8 @@ p { margin: 0; }
 }
 .top-row {
   display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px 16px;
   padding: 6px 0 14px;
   transition: padding .25s;
@@ -375,3 +375,116 @@ p { margin: 0; }
 .links a { color: var(--link); text-decoration: none; font-weight: 500; }
 .links a::after { content: " \2197"; }
 .links a:hover { text-decoration: underline; }
+
+/* ---- profile ---- */
+.profile-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--text);
+  font: 600 14px/1 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color .15s;
+}
+.profile-button:hover { background: rgba(255, 255, 255, .16); }
+.profile-button:focus-visible, .google:focus-visible, .leave:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+.profile-button[aria-busy="true"] { opacity: .6; }
+.profile-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.profile-button.in { padding: 0; border: 0; background: none; }
+.profile-button.in svg { display: none; }
+.profile-button .face { width: 40px; height: 40px; font-size: 17px; box-shadow: 0 0 0 2px var(--lime); }
+.top.stuck .profile-button { height: 36px; }
+.top.stuck .profile-button .face { width: 34px; height: 34px; }
+/* Phones: the wordmark needs the room, so only the little person shows. */
+@media (max-width: 479px) {
+  .profile-button .label { display: none; }
+  .profile-button { padding: 0; justify-content: center; }
+  .top-row { gap: 8px; }
+  .wordmark { gap: 9px; }
+}
+@media (max-width: 339px) { .wordmark .mark { display: none; } }
+
+.face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--lime);
+  color: var(--plum);
+  font: 600 24px/1 Fredoka, Inter, sans-serif;
+}
+.face[hidden] { display: none; }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+
+.profile-body { padding: 24px 20px max(24px, env(safe-area-inset-bottom)); }
+.profile-body h2 { margin: 0; font: 600 24px/1.2 Fredoka, Inter, sans-serif; overflow-wrap: anywhere; }
+.profile-body .sub { color: var(--muted); }
+.profile-out { display: grid; justify-items: center; gap: 14px; padding: 12px 8px 4px; text-align: center; }
+.profile-out[hidden] { display: none; }
+.profile-out p { max-width: 38ch; color: var(--muted); }
+.profile-out .error { color: #ffb4a8; }
+.google {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 600 16px/1 Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.google:disabled { opacity: .6; cursor: default; }
+.google svg { width: 20px; height: 20px; }
+
+.who { display: flex; align-items: center; gap: 14px; padding-right: 44px; }
+.who .sub { overflow-wrap: anywhere; }
+.games { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 12px; }
+.game {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--chip);
+}
+.game h3 { margin: 0; font-size: 16px; }
+.game-body { grid-column: 1 / -1; }
+.game-body:empty { display: none; }
+.bar-label { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 13px; font-weight: 600; }
+.bar { height: 8px; margin-top: 6px; border-radius: 999px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.bar div { height: 100%; border-radius: inherit; background: var(--accent); }
+.stats { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stats li { padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .08); font-size: 13px; font-weight: 500; }
+.hint { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.game .hint { margin-top: 10px; }
+#profile-local { margin-top: 16px; }
+.leave {
+  display: block;
+  min-height: 44px;
+  margin: 16px auto 0;
+  padding: 0 24px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: 600 14px/1 Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.leave:hover { background: var(--chip); }
+.privacy { margin-top: 16px; text-align: center; }
+.privacy a { color: inherit; }
