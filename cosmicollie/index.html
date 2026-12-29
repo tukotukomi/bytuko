@@ -10,36 +10,38 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Cosmic Ollie">
-<link rel="icon" href="icon-192.png?v=21" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=21">
-<link rel="manifest" href="manifest.webmanifest?v=21">
+<link rel="icon" href="icon-192.png?v=22" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=22">
+<link rel="manifest" href="manifest.webmanifest?v=22">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Cosmic Ollie">
 <meta property="og:description" content="Surf a river of starlight, ollie off the end and warp to the next galaxy.">
 <meta property="og:url" content="https://bytuko.fun/cosmicollie/">
-<meta property="og:image" content="https://bytuko.fun/cosmicollie/share.jpg?v=21">
+<meta property="og:image" content="https://bytuko.fun/cosmicollie/share.jpg?v=22">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "./models.js": "./models.js?v=21", "./ollie.js": "./ollie.js?v=21", "./lang.js": "./lang.js?v=21", "./music.js": "./music.js?v=21", "./worlds.js": "./worlds.js?v=21", "./tricks.js": "./tricks.js?v=21", "./party.js": "./party.js?v=21", "./net.js": "./net.js?v=21"
+  "./models.js": "./models.js?v=22", "./ollie.js": "./ollie.js?v=22", "./lang.js": "./lang.js?v=22", "./music.js": "./music.js?v=22", "./worlds.js": "./worlds.js?v=22", "./tricks.js": "./tricks.js?v=22", "./party.js": "./party.js?v=22", "./net.js": "./net.js?v=22", "./account.js": "./account.js?v=22", "./tuko-account.js": "./tuko-account.js?v=22"
 } }
 </script>
 </head>
 <body class="title">
 <canvas id="game"></canvas>
+<canvas id="melt"></canvas>
 <div id="vignette"></div>
 <div id="flash"></div>
 
 <div id="hud">
   <div id="bar" role="img" aria-label="Energy"><i id="fill"></i><b class="tick" id="tick1"></b><b class="tick" id="tick2"></b><span id="goal"></span></div>
   <div id="counts"><span class="c0"><i></i><b>0</b></span><span class="c1"><i></i><b>0</b></span><span class="c2"><i></i><b>0</b></span></div>
+  <div id="lap" hidden><b id="lapN"></b><span id="lapT"></span></div>
   <div id="dist" hidden><b id="distN">0</b> <span data-t="ly"></span></div>
 </div>
 <button id="pause" class="round" data-ta="paused"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -53,11 +55,12 @@
 
 <section id="title">
   <h1><span>Cosmic</span><span class="big"><i>O</i><i>L</i><i>L</i><i>I</i><i>E</i></span><small>fun by tuko <em id="version"></em></small></h1>
+  <div id="corner"><button id="acct" class="round" data-ta="account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="4"/><path d="M4.500 20c.6-4.600 3.500-6.700 7.500-6.700s6.900 2.100 7.500 6.700"/></svg><img alt="" hidden referrerpolicy="no-referrer"></button><button id="sound" class="round" data-ta="sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button></div>
   <div class="dock">
     <div class="card" id="questCard"><div id="nav"><button id="prevG" class="arrow" data-ta="prevG"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><p><b id="gName"></b><small id="gNum"></small></p><button id="nextG" class="arrow" data-ta="nextG"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="grow" id="growA"><div class="growT"><b></b><small></small></div><button class="btn small"><span data-t="grow"></span><em class="cost"></em></button></div><h2 data-t="quests"></h2><ul id="quests"></ul>
       <div class="power"><span id="powerL"></span><div class="mini"><i id="powerF"></i></div></div></div>
-    <div class="acts"><button id="go" class="btn"><span data-t="go"></span></button>
-    <div class="row"><button id="friends" class="chip"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.4"/><path d="M2.5 19c.4-4 2.8-6 6-6s5.600 2 6 6M15.500 4.900a3.400 3.400 0 0 1 0 6.200M17.500 13.400c2.300.6 3.700 2.500 4 5.600"/></svg><span data-t="friends"></span></button><button id="lang" class="chip" data-t="lang"></button><button id="sound" class="round" data-ta="sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button></div></div>
+    <div class="acts"><div class="row main"><button id="go" class="btn"><span data-t="go"></span></button><button id="journey" class="btn alt"><span data-t="journey"></span><small id="journeyL" data-t="journeyL"></small></button></div>
+    <div class="row"><button id="friends" class="chip"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.4"/><path d="M2.5 19c.4-4 2.8-6 6-6s5.600 2 6 6M15.500 4.900a3.400 3.400 0 0 1 0 6.200M17.500 13.400c2.300.6 3.700 2.500 4 5.600"/></svg><span data-t="friends"></span></button><button id="lang" class="chip" data-t="lang"></button></div></div>
   </div>
 </section>
 
@@ -65,7 +68,7 @@
   <div class="card two">
     <div>
     <h2 id="overT"></h2>
-    <p class="huge"><b id="overN">0</b> <span data-t="ly"></span></p>
+    <p class="huge"><b id="overN">0</b> <span id="overU" data-t="ly"></span></p>
     <p id="overP"></p>
     <div id="overC" class="counts"></div>
     </div><div>
@@ -91,9 +94,17 @@
   </div>
 </section>
 
+<section id="account" hidden>
+  <div class="card" id="acctCard"><h2 data-t="acctT"></h2><p id="acctP"></p>
+    <div id="acctWho" hidden><b></b><small></small></div>
+    <button id="acctGo" class="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg><span data-t="acctIn"></span></button>
+    <p id="acctNote" role="status"></p><div class="after"><button id="acctOut" class="chip" data-t="acctOut" hidden></button><button id="acctBack" class="chip" data-t="back"></button></div><a class="fine" href="https://farmhop.fun/privacy.html" target="_blank" rel="noopener" data-t="acctPrivacy"></a></div>
+  <div class="card" id="acctPick" hidden><h2 data-t="acctWhich"></h2><p data-t="acctWhichP"></p><div class="saves"><button id="pickHere"><b data-t="acctHere"></b><small></small></button><button id="pickThere"><b data-t="acctThere"></b><small></small></button></div></div>
+</section>
+
 <section id="pauseCard" hidden>
   <div class="card"><h2 data-t="paused"></h2><button id="resume" class="btn"><span data-t="resume"></span></button><button id="quit" class="chip" data-t="quit"></button></div>
 </section>
-<script type="module" src="game.js?v=21"></script>
+<script type="module" src="game.js?v=22"></script>
 </body>
 </html>

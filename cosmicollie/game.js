@@ -6,6 +6,7 @@ import { TRICKS, CLEAN, BARELY } from './tricks.js';
 import { t, apply, next as nextLang } from './lang.js';
 import { music } from './music.js';
 import { makeParty } from './party.js';
+import { makeAccount } from './account.js';
 
 const $ = id => document.getElementById(id), { sin, cos, abs, min, max, PI, floor, ceil, random, atan, atan2, hypot, round, exp, sign } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), lerp = (a, b, k) => a + (b - a) * k, ease = (k, dt) => 1 - exp(-k * dt);
@@ -41,7 +42,8 @@ const head_ = new THREE.Vector3();
 let party = null;                 // racing with friends (see party.js); party.race while one is on
 let at = save.at;                 // the galaxy on screen; you can look at one you haven't reached yet
 const me = () => save.w[at], levels = () => WORLDS[at].levels, lv = () => levels()[(party?.race?.l ?? me().level) - 1], locked = () => at >= save.open;
-const store = () => { try { localStorage.setItem('cs-save', JSON.stringify(save)); } catch { /* private window */ } };
+let account = null, handed = false;      // cloud saves (see account.js); handed: another save has just taken this one's place
+const store = () => { if (handed) return; account?.changed(); try { localStorage.setItem('cs-save', JSON.stringify(save)); } catch { /* private window */ } };
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 function freshQuests() {
   if (save.day === day()) return;
@@ -127,19 +129,21 @@ const P = { u: 0, d: 0, y: 0, vu: 0, v: 0, vy: 0, air: false, spin: 0, spun: 0, 
 let items = [], rampList = [], flows = [], pipes = [], grinds = [], moons = [], energy = 0, shown = 0, chain = 0, chainColor = -1, counts = [0, 0, 0], bumps = 0, gap = 40, magnet = false, shield = false, stage = 0, first = 0, fly = null, steer = 0, bitN = 0;
 const planetPool = [[], [], []];
 
+// What a galaxy puts in the river and beside it: its rock, its springs, and three things for the banks.
+const kit = w => [w.reef ? M.urchinGeo : w.io ? M.lavaGeo : w.ice ? M.burrGeo : w.metal ? M.maceGeo : M.rockGeo, w.io ? M.ventGeo : M.jellyGeo, ...(w.io ? M.isleGeo : w.ice ? M.frostGeo : w.metal ? M.stageGeo : M.coralGeo)];
 // Go to a galaxy: its river, sky, light, creatures and song.
-function travel(i) {
+function travel(i, onward) {
   clearItems(); planetPool.forEach(p => { p.forEach(m => scene.remove(m)); p.length = 0; });
-  at = i; if (!locked()) { save.at = i; store(); }
+  at = i; if (!locked() && !G.trip) { save.at = i; store(); }
   const w = WORLDS[i]; M.setWorld(i); GRAV = w.grav || 17; GOAL = w.goal; SPAN = 750 / farOf(i); NEED = w.need;
   if (sky) scene.remove(sky, hole);
   sky = skies[i] ||= M.buildSky(); hole = holes[i] ||= M.buildHole(); scene.add(sky, hole);
   scene.fog.color.set(w.fog); hemi.color.set(w.light[0]); hemi.groundColor.set(w.light[1]); sun.color.set(w.light[2]);
   galaxy.material.map = M.galaxyTex[i];
-  ramps.m.geometry = ramps.o.geometry = M.rampGeo[i]; rocks.m.geometry = rocks.o.geometry = w.reef ? M.urchinGeo : w.io ? M.lavaGeo : w.ice ? M.burrGeo : w.metal ? M.maceGeo : M.rockGeo;
-  jellies.m.geometry = jellies.o.geometry = w.io ? M.ventGeo : M.jellyGeo; corals.forEach((c, k) => { c.m.geometry = c.o.geometry = (w.io ? M.isleGeo : w.ice ? M.frostGeo : w.metal ? M.stageGeo : M.coralGeo)[k]; });
+  ramps.m.geometry = ramps.o.geometry = M.rampGeo[i]; rocks.m.geometry = rocks.o.geometry = kit(w)[0];
+  jellies.m.geometry = jellies.o.geometry = kit(w)[1]; corals.forEach((c, k) => { c.m.geometry = c.o.geometry = kit(w)[2 + k]; });
   Object.assign(bubbles.material, { map: w.reef ? M.bubbleTex : M.glowTex, size: w.io ? 0.55 : w.ice ? 0.42 : w.metal ? 0.38 : 0.9, opacity: w.reef ? 0.6 : 0.95 }); bubbles.material.color.set(w.io ? 0xffa040 : w.ice ? 0xffffff : w.metal ? 0xffc27a : 0xd8fff8);
-  document.body.style.background = w.sky[0][1]; buildSlope(); music.song(i); cam.snap = true;
+  document.body.style.background = w.sky[0][1]; buildSlope(); if (onward) music.segue(i); else { music.song(i); cam.snap = true; }
 }
 
 function clearItems() {
@@ -257,10 +261,11 @@ function rampAt(u, d) { for (const r of rampList) if (d >= r.d && d <= r.d + M.R
 const floorAt = (u, d) => M.height(u, d) + rampAt(u, d);
 
 const screen = c => { for (const k of ['title', 'surf', 'fly', 'card-up']) document.body.classList.toggle(k, k === c); };      // which screen is up (the party has classes of its own)
-function toTitle() { noFlips(); tumble = null; P.grind = null; P.slide = 0; music.grind(0); P.pipe = P.tilt = P.low = 0; G.mode = 'title'; screen('title'); $('over').hidden = true; fly = null; Object.assign(P, { u: 0, d: 4, v: 0, vu: 0, air: false, spin: 0, stun: 0, lean: 0 }); P.y = floorAt(0, 4); gap = 14; energy = shown = 0; layOut(7); wakePts = []; drawTitle(); $('dist').hidden = true; }
+function toTitle() { G.trip = null; G.drop = false; document.body.classList.remove('tripping'); $('lap').hidden = true; noFlips(); tumble = null; P.grind = null; P.slide = 0; music.grind(0); P.pipe = P.tilt = P.low = 0; G.mode = 'title'; screen('title'); $('over').hidden = true; fly = null; Object.assign(P, { u: 0, d: 4, v: 0, vu: 0, air: false, spin: 0, stun: 0, lean: 0 }); P.y = floorAt(0, 4); gap = 14; energy = shown = 0; layOut(7); wakePts = []; drawTitle(); $('dist').hidden = true; account?.draw(); }
 const ticks = () => { [1, 2].forEach(k => { $('tick' + k).hidden = lv().kind < k; $('tick' + k).style.left = NEED[k] / GOAL * 100 + '%'; }); };
-function start(seed) {
+function start(seed, trip = null) {
   const race = party?.race; if (locked() && !race) return;
+  G.trip = trip; G.drop = false; $('lap').hidden = !trip; document.body.classList.toggle('tripping', !!trip);
   freshQuests();
   music.unlock(); music.play();
   layOut(seed ?? (random() * 1e9 | 0));
@@ -271,7 +276,7 @@ function start(seed) {
   save.runs++; me().runs++; store();
   ch = null; P.recent = null; P.kick = 0; P.grind = null; P.slide = 0; P.combo = 0; P.left = null; G.toldRail = false; G.told = G.toldFlip = false; P.pipe = P.tilt = P.low = 0; P.hold = false; G.flick = false; G.armed = null; noFlips(); stroke1.way = 0; tumble = null;
   G.mode = 'surf'; G.paused = false; screen('surf'); $('over').hidden = true; $('dist').hidden = true; $('flick').classList.remove('show'); drawCounts(); ticks();
-  if (race) hint(t(WORLDS[at].name), 3000); else if (WORLDS[at].hint && me().runs <= 2) hint(t(WORLDS[at].hint), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
+  if (trip) hint(t(WORLDS[at].name), 3000); else if (race) hint(t(WORLDS[at].name), 3000); else if (WORLDS[at].hint && me().runs <= 2) hint(t(WORLDS[at].hint), 4500); else if (save.runs <= 3) hint(t(TOUCH ? 'steer' : 'keys'), 4500);
 }
 let hintT = 0;
 function hint(s, ms) { $('hint').textContent = s; $('hint').classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.remove('show'), ms); }
@@ -423,10 +428,11 @@ function step(dt) {
 function surf(dt) {
   if (G.hold > 0) { G.hold -= dt; const n = max(0, ceil(G.hold / 0.9)); if (n < G.count) { G.count = n; pop(n ? String(n) : t('raceGo')); music.sfx('wind', n ? 3 - n : 4); } return; }
   const nearEnd = clamp((P.d - (M.LEN - 75)) / 25, 0, 1);
+  if (nearEnd > 0 && onto() && !G.flick) { G.flick = true; G.armed = null; ribbonOff(); arm(0.4); }      // between laps he goes for the jump by himself, and a flick still adds to it
   if (nearEnd > 0) { if (!G.flick) { G.flick = true; G.armed = null; const e = $('flick'); $('flickT').textContent = t(TOUCH ? 'flick' : 'flickKey'); e.classList.add('show'); music.sfx('ready'); ribbonOff(); } if (G.armed === null) dt *= lerp(1, 0.36, nearEnd); } else G.flick = false;
   const s = P.stun > 0 ? 0 : steer * (1 - nearEnd), top = 17 + 8 * P.d / M.LEN;
   P.stun = max(0, P.stun - dt); P.safe = max(0, P.safe - dt); P.boost *= exp(-dt * 0.7);
-  if (nearEnd && G.armed !== null) {                                   // the run-up: faster and faster, all the way to the lip
+  if (G.drop) P.v += (26 - P.v) * DRAG * dt; else if (nearEnd && G.armed !== null) {                                   // the run-up: faster and faster, all the way to the lip
     const w = power(); P.v = max(P.v, min(45 + 55 * w, P.v + (14 + 80 * w) * dt));
     if (random() < dt * (20 + 70 * w)) { M.place(_v, P.u + (random() - 0.5) * 1.2, P.d - 0.8, 0.3); burst(_v, C3[floor(random() * 3)], 1, 3, 0.35); }
   } else P.v += ((P.stun > 0 ? 7 : top * (1 - 0.1 * abs(s)) + P.boost) - P.v) * ease(1.7, dt);
@@ -462,6 +468,7 @@ function surf(dt) {
     else if (P.y <= f) {
       P.air = false; P.big = 0; P.y = f; P.gvy = -5; P.hold = false; P.combo = 0; P.left = null; if (P.pipe) { P.vu = -P.pipe * 11; P.pipe = 0; } P.low = M.wall(P.u); P.crouch = 1; music.air(false); music.sfx('land');
       M.place(_v, P.u, P.d, 0.2); burst(_v, C3[2], 10, 6, 0.28);
+      if (G.drop) touchRiver();
       const ok = touchdown(nearEnd > 0);
       if (ok && P.recent?.wait && !nearEnd) hop(P.recent.k);
     }
@@ -507,6 +514,7 @@ function arm(q) {
 // Off the lip: a real jump, thrown upwards by the curl, with a full spin and a grab on the way up.
 function takeOff() {
   const a = floorAt(P.u, P.d - 0.4), b = floorAt(P.u, P.d);
+  if (G.trip && !onto()) G.trip.over = true;                         // the last lip is the finish line
   noFlips(); tumble = null; P.grind = null; music.grind(0); G.mode = 'leap'; G.t = 0; $('hint').classList.remove('show'); $('flick').classList.remove('show'); screen('fly'); ribbonOff();
   P.air = true; P.x = M.curve(P.d) + P.u; P.vx = P.vu + M.curveSlope(P.d) * P.v; P.vy = P.vy0 = max(13, min(17, (b - a) / 0.4 * P.v)) + 8 * power(); P.hang = lerp(0.46, 0.36, power()); P.spin = 0; P.stun = 0;
   { const h = P.hang, vy = P.vy - 17 * h; gate.position.set(P.x + P.vx * 0.4 * h, P.y + P.vy * h - 8.5 * h * h + 1, -(P.d + P.v * 0.4 * h) - 1); gate.lookAt(_w.set(P.vx * 0.4, vy, -P.v * 0.4).add(gate.position)); gate.scale.setScalar(0.001); }
@@ -518,7 +526,7 @@ function leap(dt) {
   if (G.t >= P.hang) { P.spin = 0; white = 0.3 + 0.25 * power(); G.shake = 0.14; launch(G.armed ?? 0); }              // one spin, and the warp lights while he is still rising
 }
 function launch(q) {
-  $('flick').classList.remove('show'); G.flick = false; screen('fly');
+  $('flick').classList.remove('show'); G.flick = false; screen('fly'); if (onto()) { hopOn(); return; }
   const ly = round(energy * LY * (1 + 0.1 * q));
   fly = { ly, reach: ly >= GOAL * LY, t: 0, T: 2.8 + min(ly / (GOAL * LY), 1) * 3.85, from: new THREE.Vector3(P.x, P.y, -P.d), at: 0, gone: 0, puffs: 0, dir: new THREE.Vector3(P.vx * 0.4, P.vy, -P.v * 0.4), off: new THREE.Vector3() };
   G.mode = 'fly'; P.air = true; $('dist').hidden = false; music.air(false); music.sfx('ring'); music.sfx('warp', fly.T); buzz(60); ribbonOff();
@@ -526,7 +534,7 @@ function launch(q) {
 }
 const flightPos = (v, ly) => v.set(fly.from.x, fly.from.y + ly * SPAN * 0.18, fly.from.z - ly * SPAN);
 function flight(dt) {
-  fly.t += dt;
+  fly.t += dt; if (fly.hop) { hopping(dt); return; }
   // he keeps the jump's own speed while the warp gathers underneath it, so one runs into the other
   const carry = 0.45 * (1 - exp(-fly.t / 0.45)) * (1 - smooth((fly.t - 0.6) / 1.6)), soft = 0.3, lag = soft * (1 - exp(-fly.t / soft)); fly.off.copy(fly.dir).multiplyScalar(carry);
   const k = clamp((fly.t - lag) / (fly.T - soft), 0, 1), e = 1 - (1 - k) ** 2.4, goal = min(fly.ly, GOAL * LY);
@@ -534,12 +542,88 @@ function flight(dt) {
   $('distN').textContent = round(fly.ly * e);
   if (k >= 1 && !fly.done) {
     fly.done = true; const won = fly.reach; if (won) { flash(); music.sfx('arrive'); } else music.sfx('drift');
-    counts.forEach((n, i) => { me().dust[i] += n; }); if (!locked()) me().best = max(me().best, fly.ly); save.best = max(save.best, fly.ly);
+    bank(); if (G.trip) endLap(fly.ly); if (!locked()) me().best = max(me().best, fly.ly); save.best = max(save.best, fly.ly);
     if (won && at + 1 === save.open && at + 1 < WORLDS.length) { save.open++; fly.fresh = true; }
     addPower(fly.ly); store();
     setTimeout(() => { if (G.mode === 'fly') showCard(won); }, won ? 1500 : 1000);
   }
 }
+// The pickups go to the galaxy they were found in; on a journey, whatever this lap has added.
+function bank() { const had = G.trip?.had || [0, 0, 0]; counts.forEach((n, i) => { me().dust[i] += n - had[i]; }); if (G.trip) G.trip.had = counts.slice(); }
+
+// ---------- Cosmic Journey ----------
+// Every open galaxy in one go, each at the size you have grown it to, as the laps of one long race against
+// the clock. He leaps off the end of a lap, bursts through a short warp and drops out of the sky onto the next.
+const DRAG = 0.5, LAND = 26;                                         // how the drop slows down, and how far along the slope it lands
+const onto = () => !!G.trip && G.trip.lap < G.trip.n - 1;            // is there another lap after this one?
+const clock = s => { const n = floor(s * 10 + 1e-6); return `${floor(n / 600)}:${String(floor(n / 10) % 60).padStart(2, '0')}.${n % 10}`; };
+function journey() {
+  if (save.open < 2 || party.race) return;
+  const from = G.trip?.from ?? at, trip = { n: save.open, lap: 0, time: 0, ly: 0, had: [0, 0, 0], laps: [], from, over: false, seed: random() * 1e9 | 0 };
+  const go = () => { $('journey').classList.remove('busy'); warmUp(trip.n); G.trip = trip; travel(0); start(trip.seed, trip); };
+  music.unlock(); if (skies.slice(0, trip.n).filter(s => s?.warm).length === trip.n) go(); else { $('journey').classList.add('busy'); setTimeout(go, 50); }      // let the button show it was pressed
+}
+// Everything big is built, and drawn once in the real light, before he sets off, so no lap has to wait for it.
+function warmUp(n) {
+  for (let i = 0; i < n; i++) if (!skies[i]?.warm) {
+    M.setWorld(i); skies[i] ||= M.buildSky(); holes[i] ||= M.buildHole(); skies[i].warm = true;
+    const all = [], here = scene.children.filter(o => o.visible && !o.isLight), s = new THREE.Group(); here.forEach(o => { o.visible = false; });
+    const map = galaxy.material.map; galaxy.material.map = M.galaxyTex[i]; galaxy.visible = true; skies[i].visible = holes[i].visible = true;
+    s.add(skies[i], holes[i], ...[M.rampGeo[i], ...kit(WORLDS[i])].map(g => new THREE.InstancedMesh(g, M.SOLID, 1))); scene.add(s);
+    s.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; all.push(o); } }); renderer.render(scene, camera);
+    all.forEach(o => { o.frustumCulled = true; }); scene.remove(s); here.forEach(o => { o.visible = true; }); galaxy.material.map = map; if (sky === skies[i]) scene.add(sky, hole);
+  }
+}
+function endLap(ly) { const T = G.trip; T.laps.push({ at, t: T.time - T.laps.reduce((a, l) => a + l.t, 0), ly }); T.ly += ly; }
+function tripClock(dt) {
+  const T = G.trip; if (!T.over && G.mode !== 'card') T.time += dt;
+  const s = clock(T.time); if (T.shown !== s) { T.shown = s; $('lapT').textContent = s; $('lapN').textContent = `${T.lap + 1}/${T.n}`; }
+}
+// Off the lip and into the warp: he gathers speed all the way to the big ring at the end of it.
+function hopOn() {
+  const ly = round(energy * LY * (1 + 0.1 * (G.armed ?? 0))), full = energy >= GOAL;
+  bank(); endLap(ly); me().best = max(me().best, ly); save.best = max(save.best, ly); quest('far', ly); if (full) quest('warp'); addPower(ly); store();
+  fly = { hop: true, ly, reach: true, t: 0, T: 1.75 - 0.25 * power(), from: new THREE.Vector3(P.x, P.y, -P.d), at: 0, gone: 0, puffs: 0, dir: new THREE.Vector3(P.vx * 0.4, P.vy, -P.v * 0.4), off: new THREE.Vector3() };
+  G.mode = 'fly'; P.air = true; music.sfx('ring'); music.sfx('warp', fly.T); buzz(60); ribbonOff();
+}
+function hopping(dt) {
+  const k = min(1, fly.t / fly.T), goal = GOAL * LY, e = 0.16 * k + 0.84 * k ** 2.6;
+  fly.off.copy(fly.dir).multiplyScalar(0.45 * (1 - exp(-fly.t / 0.45)));
+  fly.speed = (goal * e - fly.at) / dt; fly.at = goal * e; fly.gone = fly.at * SPAN;
+  if (k >= 1) fly.through = true;                                    // the swap waits until this frame has been drawn, so it can melt into the next world
+}
+let melt = 0;
+function nextLap() {
+  const T = G.trip, g = $('game'), m = $('melt'); if (!T) { fly = null; return; }
+  m.width = g.clientWidth; m.height = g.clientHeight; m.getContext('2d').drawImage(g, 0, 0, m.width, m.height); melt = 1; m.style.opacity = 1;
+  const was = ollie.root.position.clone(), friends = moons; moons = []; T.lap++; energy = 0; stage = 0; chain = 0; chainColor = -1;
+  travel(T.lap, true); layOut(T.seed + T.lap * 7919); moons = friends; ticks();
+  // fly the drop once to find where it has to begin
+  const air = 3.1, up = 5, path = []; let v = 54, d = 0; for (let s = 0; s < air; s += 1 / 60) { path.push([s, d]); d += v / 60; v += (26 - v) * DRAG / 60; }
+  const d0 = LAND - d, y0 = floorAt(0, LAND) + GRAV / 2 * air * air - up * air;
+  Object.assign(P, { u: 0, d: d0, y: y0, v: 54, vu: 0, vy: up, air: true, airT: 0, spin: 0, spun: 0, stun: 0, safe: 0.5, lean: 0, crouch: 0, boost: 0, gvy: -5, pipe: 0, tilt: 0, low: 0, big: 1, hold: false, grind: null, slide: 0, combo: 0, left: null, kick: 0, recent: null });
+  // a ribbon of stars to follow down
+  for (let s = 0.75, i = 0; s < air - 0.25; s += 0.13, i++) { const q = path[floor(s * 60)][1] + d0, u = sin(s * 3.1 + T.lap) * 2.6 * smooth((s - 0.6) / 0.8); items.push({ type: i % 5 === 4 ? 'wisp' : 'star', c: floor(i / 6) % 3, u, u0: u, d: q, up: y0 + up * s - GRAV / 2 * s * s + 1 - M.height(u, q), phase: 0 }); }
+  items.sort((x, y) => x.d - y.d); first = 0;
+  noFlips(); tumble = null; ch = null; G.drop = true; G.flick = false; G.armed = null; G.flow = false; gap = 42; wakePts = []; fly = null; G.mode = 'surf'; screen('surf');
+  // carry the camera and everything flying with him across, so only the world around them changes
+  const move = new THREE.Vector3(M.curve(d0), y0, -d0).sub(was); ollie.root.position.add(move); view.p.add(move); view.l.add(move); view.last = ollie.root.position.z; view.lastY = ollie.root.position.y; view.mode = 'surf'; view.blend = 1;
+  for (const o of moons) o.mesh.position.add(move); for (const b of parts) if (b.life > 0) b.p.add(move);
+  const held = [...downs].pop(); if (held) { const [, x, y] = held[1].trail.at(-1); rib.id = held[0]; rib.x = x; rib.y = y; rib.k = 0; rib.trail = [[performance.now(), y]]; $('ribbon').classList.add('on'); drawRibbon(); }      // a thumb still on the glass carries on steering
+  pop(t(WORLDS[at].name));
+}
+function touchRiver() {                                              // and down: a big splash, and away
+  G.drop = false; G.shake = 0.45; P.boost = 6; music.sfx('thud'); music.sfx('splash'); buzz(50); M.place(_v, P.u, P.d, 0.3); for (const c of C3) burst(_v, c, 14, 12, 0.42); shock(_v, _w.set(0, 1, 0).clone());
+}
+function tripCard(T, next) {
+  // times only compare on the same slopes, so growing one starts a new record
+  const key = save.w.slice(0, T.n).map(w => w.level).join(), old = save.trip?.key === key ? save.trip.time : 0, best = !old || T.time < old;
+  if (!T.kept) { T.kept = true; T.best = best; T.old = old; if (best) { save.trip = { key, time: floor(T.time * 10 + 1e-6) / 10 }; store(); } }
+  $('overP').textContent = `${T.ly} ${t('ly')} · ${T.best ? t('tripBest') : t('tripOld', clock(T.old))}` + (next ? '\n' + t('openedP', t(WORLDS[at + 1].name)) : '');
+  const ul = $('overR'); ul.textContent = '';
+  for (const l of T.laps) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = t(WORLDS[l.at].name); b.textContent = clock(l.t); li.append(a, b); ul.append(li); }
+}
+
 let white = 0; const flash = () => { white = 1; };
 
 // ---------- cards ----------
@@ -565,16 +649,18 @@ function grow() {
 $('growA').querySelector('button').onclick = $('growB').querySelector('button').onclick = e => { e.currentTarget.blur(); grow(); };
 function drawTitle() {
   drawGrow(); ticks(); $('gName').textContent = t(WORLDS[at].name); $('gNum').textContent = t('galaxyN', at + 1) + (locked() ? '' : ' · ' + t('slope', me().level));
-  $('prevG').disabled = at === 0; $('nextG').disabled = at === WORLDS.length - 1; $('go').disabled = locked(); $('go').firstChild.textContent = t(locked() ? 'locked' : 'go');
+  $('prevG').disabled = at === 0; $('nextG').disabled = at === WORLDS.length - 1; $('go').disabled = locked(); $('go').firstChild.textContent = t(locked() ? 'locked' : 'go'); $('journey').disabled = save.open < 2; $('journeyL').hidden = save.open > 1;
   freshQuests(); questRows($('quests')); powerRow($('powerL'), $('powerF')); }
 function showCard(won) {
   G.mode = 'card'; screen('card-up'); $('over').hidden = false; $('dist').hidden = true;
-  $('overT').textContent = t(won ? 'arrived' : 'close'); $('overN').textContent = fly.ly;
-  const next = won && at + 1 < WORLDS.length; $('onward').hidden = !next; if (next) $('onward').firstChild.textContent = t('onward', t(WORLDS[at + 1].name)); $('again').classList.toggle('plain', next);
+  const trip = G.trip; $('overU').hidden = !!trip;
+  $('overT').textContent = t(trip ? 'tripDone' : won ? 'arrived' : 'close'); $('overN').textContent = trip ? clock(trip.time) : fly.ly;
+  const next = won && at + 1 < WORLDS.length && (!trip || fly.fresh); $('onward').hidden = !next; if (next) $('onward').firstChild.textContent = t('onward', t(WORLDS[at + 1].name)); $('again').classList.toggle('plain', next);
   $('overP').textContent = next ? t('openedP', t(WORLDS[at + 1].name)) : won ? t('arrivedP') : t('need', ceil(GOAL * LY - fly.ly - 1e-6)) + (save.runs < 4 ? '. ' + t('closeP') : '');
   $('overC').innerHTML = counts.map((n, i) => `<span class="c${i}"><i></i><b>${n}</b></span>`).join('');
   $('toTitle').textContent = t(party.race ? 'toRoom' : 'galaxies'); $('again').firstChild.textContent = t('again'); $('again').disabled = false;
   if (party.race) { $('onward').hidden = true; $('again').classList.remove('plain'); if (!fly.fresh) $('overP').textContent = won ? '' : t('need', ceil(GOAL * LY - fly.ly - 1e-6)); party.finish(fly.ly); }
+  if (trip) tripCard(trip, next);
   drawGrow(); questRows($('overQ')); powerRow($('overL'), $('overF')); music.calm();
 }
 function pause(on) { if (on && G.mode !== 'surf') return; ch = null; tap.t = -1e9; downs.clear(); G.paused = on; $('pauseCard').hidden = !on; music.pause(on); music.grind(0); ribbonOff(); }
@@ -636,7 +722,7 @@ for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => {
   else if (d && n === 'pointerup' && e.timeStamp - d.t < 240 && hypot(e.clientX - d.x, e.clientY - d.y) < 26) tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
   if (e.pointerId === rib.id) { rib.id = null; ribbonOff(); } });
 addEventListener('keydown', e => {
-  if (e.target.closest?.('input') || (party.open && G.mode === 'title')) return;
+  if (e.target.closest?.('input') || ((party.open || account?.open) && G.mode === 'title')) return;
   if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return;
   keys.add(e.code);
   if (e.repeat) return;
@@ -663,18 +749,20 @@ function readSteer(dt) {
   }
   steer += (want - steer) * ease(rib.id !== null ? 24 : 11, dt);
 }
-$('go').onclick = () => { document.activeElement.blur(); start(); }; $('again').onclick = () => { document.activeElement.blur(); if (party.race) party.go(); else start(); };
+$('go').onclick = () => { document.activeElement.blur(); start(); }; $('again').onclick = () => { document.activeElement.blur(); if (party.race) party.go(); else if (G.trip) journey(); else start(); };
+$('journey').onclick = () => { document.activeElement.blur(); journey(); };
 // The next galaxy: a flash of starlight, and you're already surfing it.
 function onward() { white = 1; const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); travel(at + 1); start(); }
-const primary = () => party.open ? 0 : party.race ? party.go() : G.mode === 'card' && fly?.fresh ? onward() : start();
+const primary = () => party.open || account?.open ? 0 : party.race ? party.go() : G.mode === 'card' && fly?.fresh ? onward() : G.mode === 'card' && G.trip ? journey() : start();
 $('onward').onclick = () => { document.activeElement.blur(); onward(); };
 const toRoom = () => { G.paused = false; $('pauseCard').hidden = true; music.pause(false); music.calm(); music.air(false); $('over').hidden = true; party.toRoom(); travel(at); toTitle(); };
-$('toTitle').onclick = () => { document.activeElement.blur(); if (party.race) { toRoom(); return; } music.calm(); toTitle(); };
+$('toTitle').onclick = () => { document.activeElement.blur(); if (party.race) { toRoom(); return; } music.calm(); home(); };
+const home = () => { if (G.trip) { const back = G.trip.from; G.trip = null; travel(back); } toTitle(); };      // a journey ends where it was started from
 const look = k => { if (WORLDS[at + k]) { travel(at + k); toTitle(); } };
 $('prevG').onclick = () => look(-1); $('nextG').onclick = () => look(1);
 $('pause').onclick = () => { $('pause').blur(); pause(true); }; $('resume').onclick = () => pause(false);
-$('quit').onclick = () => { if (party.race) { toRoom(); return; } pause(false); music.calm(); music.air(false); toTitle(); };
-$('lang').onclick = () => { nextLang(); drawTitle(); };
+$('quit').onclick = () => { if (party.race) { toRoom(); return; } pause(false); music.calm(); music.air(false); home(); };
+$('lang').onclick = () => { nextLang(); drawTitle(); account.draw(); };
 $('sound').onclick = () => { music.unlock(); $('sound').classList.toggle('muted', music.mute()); };
 $('sound').classList.toggle('muted', music.muted);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); music.sleep(true); } else music.sleep(false); });
@@ -898,10 +986,10 @@ function draw(dt) {
   { const back = G.mode === 'title' ? 7 : G.mode === 'gulp' ? lerp(17, 4, clamp(G.t * 2.2, 0, 1)) : 17, d = P.d - max(gap, -4) - back; M.place(hole.position, lerp(0, P.u, clamp(1 - gap / 25, 0, 1)), d, 5.4 + sin(T * 1.3) * 0.5); hole.rotation.set(0.05, PI + (G.mode === 'title' ? 0.12 : 0), sin(T * 0.9) * 0.08); hole.ring.rotation.y = T * 0.6; hole.scale.setScalar(G.mode === 'title' ? 0.62 : 1); if (G.mode === 'title') hole.position.x += camera.aspect < 0.8 ? -4.5 : 7; }
   $('vignette').style.opacity = G.mode === 'surf' ? clamp(1 - gap / 26, 0, 1) * 0.95 : G.mode === 'gulp' ? 1 : 0;
   // the warp
-  const flying = G.mode === 'fly' || G.mode === 'card';
-  const rush = G.mode === 'leap' ? smooth((G.t / P.hang - 0.2) / 0.8) * 0.6 : flying && fly && !fly.done ? 0.6 + 0.4 * min(1, fly.t * 3) : 0;
+  const flying = G.mode === 'fly' || G.mode === 'card', falling = G.drop && G.mode === 'surf' ? 1 - smooth(P.airT / 1.5) : 0;
+  const rush = G.mode === 'leap' ? smooth((G.t / P.hang - 0.2) / 0.8) * 0.6 : flying && fly && !fly.done ? 0.6 + 0.4 * min(1, fly.t * 3) : falling;
   rings.start(); streaks.visible = rush > 0; galaxy.visible = flying; drawGate(dt, p);
-  if (rush > 0) { const L = max(0.4 + rush * 3, flying ? clamp(fly.speed * SPAN * 0.09, 0.4, 26) : 0); for (let i = 0; i < 130; i++) { const a = i * 2.4, R = 5 + (i * 7.3 % 24), span = 150, zz = p.z + 20 - ((i * 37.7 + p.z * -1) % span + span) % span; streaks.setMatrixAt(i, _m.compose(_v.set(p.x + cos(a) * R, p.y + 1 + sin(a) * R, zz), _q.identity(), _s.set(rush, rush, L))); } streaks.instanceMatrix.needsUpdate = true; }
+  if (rush > 0) { const L = max(0.4 + rush * 3, flying ? clamp(fly.speed * SPAN * 0.09, 0.4, 26) : falling * 22); for (let i = 0; i < 130; i++) { const a = i * 2.4, R = 5 + (i * 7.3 % 24), span = 150, zz = p.z + 20 - ((i * 37.7 + p.z * -1) % span + span) % span; streaks.setMatrixAt(i, _m.compose(_v.set(p.x + cos(a) * R, p.y + 1 + sin(a) * R, zz), _q.identity(), _s.set(rush, rush, L))); } streaks.instanceMatrix.needsUpdate = true; }
   if (flying && fly) {
     const z = GOAL * LY; for (let i = 1; i <= 10; i++) { flightPos(_v, i * z / 10); _v.y += 1; _q.setFromEuler(_e.set(0.18, 0, T * 0.5 + i)); rings.put(_m.compose(_v, _q, _s.setScalar(i === 10 ? 2.4 : 1))); }
     flightPos(_v, z + 45 / SPAN); galaxy.position.copy(_v); galaxy.scale.setScalar(230 + (fly.done && fly.reach ? 90 : 0)); galaxy.material.rotation = T * 0.12;
@@ -916,7 +1004,7 @@ function draw(dt) {
   if (G.flick && G.mode === 'surf') { const h = head_.copy(ollie.root.position); h.y += 2.3; h.project(camera); $('flick').style.top = max(0, (1 - h.y) / 2 * innerHeight).toFixed(1) + 'px'; }      // the warp prompt sits just above his head
   shown += (energy - shown) * ease(8, dt); $('fill').style.clipPath = `inset(0 ${(100 - clamp(shown / GOAL, 0, 1) * 100).toFixed(1)}% 0 0 round 16px)`; $('bar').classList.toggle('full', energy >= GOAL);
   $('tick1').classList.toggle('on', energy >= NEED[1]); $('tick2').classList.toggle('on', energy >= NEED[2]);
-  const st = energy < NEED[1] ? 0 : energy < NEED[2] ? 1 : energy < GOAL ? 2 : 3; if (st !== stage) { stage = st; } music.level(G.mode === 'title' || G.mode === 'card' ? 0 : stage); music.wind(G.mode === 'surf' && !G.paused ? P.v / 30 : 0, abs(P.lean), clamp(1 - gap / 26, 0, 1) * (G.mode === 'surf' ? 1 : 0));
+  const st = energy < NEED[1] ? 0 : energy < NEED[2] ? 1 : energy < GOAL ? 2 : 3; if (st !== stage) { stage = st; } music.level(G.mode === 'title' || G.mode === 'card' ? 0 : max(stage, G.trip?.lap ? 1 : 0)); music.wind(G.mode === 'surf' && !G.paused ? P.v / 30 : 0, abs(P.lean), clamp(1 - gap / 26, 0, 1) * (G.mode === 'surf' ? 1 : 0));
   white = max(0, white - dt * 0.8); renderer.toneMappingExposure = 1;
 }
 function view(dt, p) {
@@ -935,14 +1023,17 @@ function view(dt, p) {
     const back = tall ? 9.2 : 8, h = M.height(P.u, P.d), air = max(0, P.y - h), up = max(0, air - 2.5);      // follow him all the way up on a big one
     const cu = WORLDS[at].pipe ? tall ? 0.9 : 0.84 : 0.82, lu = cu > 0.82 ? cu + 0.04 : 0.9; M.place(cam.p, P.u * cu, P.d - back); cam.p.y = max(M.height(P.u * cu, P.d - back) + 1.8, h + (tall ? 6 : 5) + air * 0.55 + up * 0.25);
     M.place(cam.l, P.u * lu, P.d + 9); cam.l.y = M.height(P.u * lu, P.d + 9) + (tall ? 0.6 : 1.4) + air * (tall ? 0.55 : 0.78) + up * (tall ? 0.4 : 0.36); fov += min(30, (P.v - 17) * 0.55); k = 16;
+    if (G.drop) {                                                     // high above the next slope: stay right behind him and look down to where he will land
+      const q = smooth((air - 4) / 22), to = P.d + 34; cam.p.lerp(_w.set(p.x, p.y + 3.4, p.z + 10), q); cam.l.lerp(_w.set(lerp(p.x, M.curve(to), 0.4), lerp(p.y, M.height(0, to), 0.42), -to), q);
+    }
   }
   const snap = cam.snap; cam.snap = false;
   if (snap) { view.p = cam.p.clone(); view.l = cam.l.clone(); }
   // follow tightly along the slope, gently everywhere else, so speed never leaves the camera behind
   if (view.mode !== G.mode && !snap && !(view.mode === 'leap' && G.mode === 'fly')) view.blend = 1; view.mode = G.mode; view.blend = max(0, (view.blend || 0) - dt * 1.1);
-  const soft = view.blend > 0 ? lerp(k, 5, view.blend) : k, dz = view.last !== undefined && (G.mode === 'surf' || G.mode === 'fly') ? p.z - view.last : 0, dy = G.mode === 'fly' ? dz * -0.18 : dz * 0.26, dx = view.lx !== undefined && G.mode === 'surf' ? 0 : 0;
-  if (abs(dz) < 12) { view.p.z += dz; view.l.z += dz; view.p.y += dy; view.l.y += dy; view.p.x += dx; }
-  view.last = p.z; view.p.lerp(cam.p, ease(soft, dt)); view.l.lerp(cam.l, ease(soft, dt));
+  const soft = view.blend > 0 ? lerp(k, 5, view.blend) : k, dz = view.last !== undefined && (G.mode === 'surf' || G.mode === 'fly') ? p.z - view.last : 0, dy = G.drop ? p.y - view.lastY : G.mode === 'fly' ? dz * -0.18 : dz * 0.26, dx = view.lx !== undefined && G.mode === 'surf' ? 0 : 0;
+  if (abs(dz) < (fly?.hop ? 80 : 12)) { view.p.z += dz; view.l.z += dz; view.p.y += dy; view.l.y += dy; view.p.x += dx; }
+  view.last = p.z; view.lastY = p.y; view.p.lerp(cam.p, ease(soft, dt)); view.l.lerp(cam.l, ease(soft, dt));
   camera.position.copy(view.p); G.shake = max(0, (G.shake || 0) - dt); if (G.shake) { camera.position.x += sin(T * 70) * G.shake * 0.35; camera.position.y += cos(T * 83) * G.shake * 0.3; }
   camera.lookAt(view.l); camera.rotateZ(G.mode === 'surf' ? -P.lean * 0.07 : 0);
   if (abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, ease(4, dt)); camera.updateProjectionMatrix(); }
@@ -951,8 +1042,11 @@ function view(dt, p) {
 function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); cam.snap = true; }
 addEventListener('resize', resize);
 function frame(dt) {
+  if (G.trip && !G.paused) tripClock(dt);
   if (!G.paused) { readSteer(dt); const n = max(1, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) step(dt / n); }
   draw(G.paused ? 0.0001 : dt); renderer.render(scene, camera);
+  if (melt > 0) { melt = max(0, melt - dt / 0.6); $('melt').style.opacity = smooth(melt); }
+  if (fly?.through) nextLap();
 }
 let last = 0, slow = 0, seen = 0;
 function loop(now) {
@@ -967,5 +1061,6 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '?'; $('versio
 party = makeParty({ scene, G, P, save, floorAt, wear, toRoom, version: VERSION, get gravity() { return GRAV; }, get goal() { return GOAL; },
   sound() { music.unlock(); music.play(); }, home() { travel(save.at); toTitle(); },
   race(r) { G.paused = false; $('pauseCard').hidden = true; music.pause(false); travel(r.g); start(r.seed); } });
+account = makeAccount({ save: () => save, hold() { handed = true; }, idle: () => G.mode === 'title' || G.mode === 'card', galaxies: WORLDS.length });
 apply(); resize(); travel(at); toTitle(); party.invited(); requestAnimationFrame(loop);
-if (DEBUG) window.__cs = { stroke, get pipes() { return pipes; }, get tw() { return tw; }, M, get fl() { return fl; }, get tumble() { return tumble; }, TRICKS, knows, done, cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, get grinds() { return grinds; }, aura, get slope() { return slope; }, grindU, grindY, get ollie() { return ollie; }, get party() { return party; }, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };
+if (DEBUG) window.__cs = { stroke, journey, clock, account, get melt() { return melt; }, get view() { return view; }, get skies() { return skies; }, get pipes() { return pipes; }, get tw() { return tw; }, M, get fl() { return fl; }, get tumble() { return tumble; }, TRICKS, knows, done, cam: camera, get ramps() { return rampList; }, charge, release, get wound() { return wound(); }, WORLDS, travel, toTitle, onward, showCard, look, get at() { return at; }, get flows() { return flows; }, get grinds() { return grinds; }, aura, get slope() { return slope; }, grindU, grindY, get ollie() { return ollie; }, get party() { return party; }, camera, G, P, frame, start, arm, renderer, get items() { return items; }, get energy() { return energy; }, set energy(v) { energy = v; }, get gap() { return gap; }, set gap(v) { gap = v; }, get counts() { return counts; }, get bumps() { return bumps; }, get fly() { return fly; }, set steer(v) { rib.id = -1; rib.k = v; }, NEED, save, step, buildSlope, simStep(dt) { readSteer(dt); step(dt / 2); step(dt / 2); }, surfTo(d) { P.d = d; P.y = floorAt(P.u, d); cam.snap = true; first = 0; } };

@@ -163,3 +163,24 @@ li.done { color: #2f9a3e; }
 @media (max-aspect-ratio: 4/5) { #title .row { flex-wrap: nowrap; gap: 8px; } #title .row .chip { padding-left: 13px; padding-right: 13px; white-space: nowrap; } }
 @media (min-aspect-ratio: 4/5) and (max-height: 560px) { #title .acts { gap: 9px; } #title .row { flex-wrap: nowrap; gap: 8px; } #title .row .chip { padding-left: 11px; padding-right: 11px; font-size: 15.5px; white-space: nowrap; } #title .row .chip svg { width: 21px; margin-right: 5px; } #go { min-width: 108px; padding-left: 20px; padding-right: 20px; } }
 @media (min-aspect-ratio: 4/5) and (max-height: 560px) and (max-width: 760px) { #title .dock { width: 60%; } #friends svg { display: none; } }
+
+/* Cosmic Journey: its button, the lap and clock, and the picture of one galaxy melting into the next */
+#melt { position: fixed; inset: 0; opacity: 0; pointer-events: none; }
+#title .main { gap: 10px; } .btn.alt { background: linear-gradient(#cdb0ff, #9d74f5); box-shadow: inset 0 -5px 0 rgba(80, 30, 170, .35), 0 6px 0 rgba(20, 8, 40, .55); color: #fff; } .btn.alt span { text-shadow: 0 2px 0 rgba(58, 36, 66, .75); }
+.btn.alt small { display: block; font-size: 12px; font-weight: 500; line-height: 1.1; } .btn.alt:disabled { background: #e7d8ee; color: #7a6684; } .btn.alt:disabled span { text-shadow: none; }
+#title .main .btn { min-width: 0; padding-left: 22px; padding-right: 22px; font-size: 21px; white-space: nowrap; } #title .main #go { flex: 1 0 auto; }
+#lap { position: absolute; right: 0; top: 33px; display: flex; align-items: center; gap: 9px; color: #fff; font-size: 19px; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 var(--ink); } #lap b { padding: 0 9px 1px; border: 2.5px solid var(--ink); border-radius: 14px; background: #a883f7; font-size: 15px; }
+.tripping #overR { display: block; } .tripping #overQ, .tripping #growB { display: none; }
+/* account and sound sit in the corners */
+#corner { position: absolute; display: flex; gap: 10px; } #acct { overflow: hidden; } #acct img { width: 100%; height: 100%; object-fit: cover; } #acct.in { border-color: #55cc6a; }
+@media (max-aspect-ratio: 4/5) { #corner { top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; justify-content: space-between; } #corner .round { width: 44px; height: 44px; } }
+@media (min-aspect-ratio: 4/5) { #corner { left: calc(2.5vw + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); } }
+#account { z-index: 4; background: rgba(18, 10, 50, .55); } #account .card { display: flex; flex-direction: column; align-items: center; gap: 11px; } #account .after { margin: 0; } #acctNote:empty { display: none; } #acctNote { font-size: 15px; } #acctNote.bad { color: #c2264d; } #account a { color: var(--ink); }
+#acctWho b, #acctWho small { display: block; overflow-wrap: anywhere; } #acctWho b { font-size: 19px; } #acctWho small { font-weight: 500; }
+.google { display: flex; align-items: center; justify-content: center; gap: 11px; min-height: 50px; padding: 8px 22px; border: 3px solid var(--ink); border-radius: 30px; background: #fff; box-shadow: 0 4px 0 rgba(20, 8, 40, .5); font-size: 18px; } .google svg { flex: none; width: 23px; height: 23px; } .google:disabled { opacity: .6; }
+.saves { display: flex; gap: 12px; width: 100%; } .saves button { flex: 1 1 0; min-width: 0; padding: 10px 8px 12px; border: 3px solid var(--ink); border-radius: 18px; background: linear-gradient(#ffe07a, #ffc02e); box-shadow: 0 4px 0 rgba(20, 8, 40, .5); } .saves b { display: block; font-size: 18px; } .saves small { display: block; margin-top: 3px; font-weight: 500; font-size: 13.5px; white-space: pre-line; }
+@media (min-aspect-ratio: 4/5) and (max-height: 560px) {
+  #title .acts { flex-direction: column; gap: 8px; } #title .main .btn { font-size: 18.5px; padding: 4px 20px 6px; } #questCard { overflow: auto; } #lap { font-size: 17px; }
+}
+.btn.busy { filter: brightness(.8); }
+#overP { white-space: pre-line; }

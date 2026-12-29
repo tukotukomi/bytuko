@@ -1,6 +1,7 @@
 // Each galaxy's song, played live so it can grow with your energy: drums, bass and pads to
 // begin with, then a twinkling arpeggio, then a lead. Pickups play notes from whichever
 // chord is sounding, and the whole band goes muffled while you're in the air.
+let coming = null, amps = [], delay = null;      // coming: the song that takes over on the next beat
 let ac, master, band, filter, fx, noise, windG, carveG, humG, grindG, amp, solo, timer = 0, on = false, paused = false, level = 0, stepN = 0, at = 0;
 let muted = false; try { muted = localStorage.getItem('cs-mute') === '1'; } catch { /* private window */ }
 const hz = n => 440 * 2 ** ((n - 69) / 12);
@@ -43,10 +44,10 @@ function build() {
   filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 16000; filter.connect(master);
   band = ac.createGain(); band.gain.value = 0.75; band.connect(filter);
   fx = ac.createGain(); fx.connect(master);
-  const dl = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain(); dl.delayTime.value = S16 * 3; echo = dl; fb.gain.value = 0.34; wet.gain.value = 0.26; band.connect(dl); fx.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(filter);
+  const dl = delay = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain(); dl.delayTime.value = S16 * 3; echo = dl; fb.gain.value = 0.34; wet.gain.value = 0.26; band.connect(dl); fx.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(filter);
   noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // two guitar amps: whatever goes in is squashed until it growls, then the fizz is taken off
-  const drive = (k, cut, vol) => { const g = ac.createGain(), s = ac.createWaveShaper(), l = ac.createBiquadFilter(), h = ac.createBiquadFilter(), o = ac.createGain(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) c[i] = Math.tanh((i / 512 - 1) * k); s.curve = c; s.oversample = '2x'; l.type = 'lowpass'; l.frequency.value = cut; h.type = 'highpass'; h.frequency.value = 75; o.gain.value = vol; g.connect(s).connect(l).connect(h).connect(o).connect(band); return g; };
+  const drive = (k, cut, vol) => { const g = ac.createGain(), s = ac.createWaveShaper(), l = ac.createBiquadFilter(), h = ac.createBiquadFilter(), o = ac.createGain(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) c[i] = Math.tanh((i / 512 - 1) * k); s.curve = c; s.oversample = '2x'; l.type = 'lowpass'; l.frequency.value = cut; h.type = 'highpass'; h.frequency.value = 75; o.gain.value = vol; g.connect(s).connect(l).connect(h).connect(o).connect(band); amps.push(o); return g; };
   amp = drive(9, 2700, 0.2); solo = drive(5, 3600, 0.13);
   grindG = hum('bandpass', 4200, 2.4);
   windG = hum('bandpass', 700, 0.6); carveG = hum('bandpass', 2600, 0.8); humG = hum('lowpass', 95, 1);
@@ -119,7 +120,15 @@ function steel(n, t) {
   if (level > 0 && i % 2 === 0) { const p = c[1 + [0, 2, 3, 2, 1, 3, 2, 3][(n >> 1) % 8]] + 12; tone('triangle', hz(p), t, 0.17, 0.085, band); tone('square', hz(p), t, 0.1, 0.018, band, { cut: 2400 }); }
   if (level > 1) { const l = song.lead.get(n % 128); if (l) { const len = S16 * l[2] * 1.1; tone('sawtooth', hz(l[1]), t, len, 0.3, solo, { a: 0.012 }); tone('triangle', hz(l[1]), t, len, 0.07, band, { a: 0.012 }); if (level > 2) { const h = [...c.slice(1), ...c.slice(1).map(p => p + 12), ...c.slice(1).map(p => p + 24)].filter(p => p < l[1] - 2).pop(); if (h) tone('triangle', hz(h), t, len, 0.09, band, { a: 0.02 }); } } }
 }
-function tick() { if (!on || paused || ac.state !== 'running') return; if (at < ac.currentTime - 0.1) at = ac.currentTime + 0.05; while (at < ac.currentTime + 0.14) { sixteenth(stepN++, at); at += S16; } }
+// One song into the next without missing a beat: the old one fades on its own channel while the new one
+// starts on the beat with a cymbal, and opens up from a murmur as he drops towards the river.
+function handOver(t) {
+  const old = band; song = coming; coming = null; CH = song.CH; S16 = 60 / song.bpm / 4; stepN = 0; echo.delayTime.setTargetAtTime(S16 * 3, t, 0.1);
+  band = ac.createGain(); band.gain.setValueAtTime(0.0001, t); band.gain.exponentialRampToValueAtTime(0.75, t + 0.25); band.connect(filter); band.connect(delay); for (const o of amps) { o.disconnect(); o.connect(band); }
+  old.gain.setValueAtTime(0.75, t); old.gain.exponentialRampToValueAtTime(0.0008, t + 1.1); setTimeout(() => old.disconnect(), 1800);
+  hit(t, 1.6, 0.2, 'highpass', 5200, fx); tone('sine', 120, t, 0.5, 0.5, fx, { to: 38 });
+}
+function tick() { if (!on || paused || ac.state !== 'running') return; if (at < ac.currentTime - 0.1) at = ac.currentTime + 0.05; while (at < ac.currentTime + 0.14) { if (coming && stepN % 4 === 0) handOver(at); sixteenth(stepN++, at); at += S16; } }
 const ok = () => ac && ac.state === 'running';
 const bell = (p, t, v, len = 0.5) => { tone('sine', hz(p), t, len, v, fx); tone('sine', hz(p) * 3.01, t, len * 0.35, v * 0.22, fx); };
 
@@ -132,7 +141,8 @@ export const music = {
   sleep(s) { if (ac) s ? ac.suspend() : ac.resume(); },
   level(n) { level = n; },
   get bpm() { return song.bpm; },
-  song(i) { song = SONGS[i] || SONGS[0]; CH = song.CH; S16 = 60 / song.bpm / 4; stepN = 0; if (ac) { at = ac.currentTime + 0.12; echo.delayTime.setTargetAtTime(S16 * 3, ac.currentTime, 0.1); } },
+  segue(i) { const s = SONGS[i] || SONGS[0]; if (!ok() || !on) { this.song(i); return; } coming = s; const t = ac.currentTime; filter.frequency.cancelScheduledValues(t); filter.frequency.setTargetAtTime(900, t, 0.05); filter.frequency.setTargetAtTime(5000, t + 0.6, 1.1); },
+  song(i) { coming = null; song = SONGS[i] || SONGS[0]; CH = song.CH; S16 = 60 / song.bpm / 4; stepN = 0; if (ac) { at = ac.currentTime + 0.12; echo.delayTime.setTargetAtTime(S16 * 3, ac.currentTime, 0.1); } },
   calm() { if (filter) filter.frequency.setTargetAtTime(16000, ac.currentTime, 0.2); },
   air(a) { if (filter) filter.frequency.setTargetAtTime(a ? 750 : 16000, ac.currentTime, a ? 0.06 : 0.12); },
   wind(v, carve, near) { if (!ac) return; const t = ac.currentTime; windG.gain.setTargetAtTime(v * 0.05, t, 0.15); carveG.gain.setTargetAtTime(v * carve * 0.09, t, 0.06); humG.gain.setTargetAtTime(near * 0.9, t, 0.2); },
@@ -157,6 +167,7 @@ export const music = {
     else if (k === 'rumble') { hit(t, 0.9, 0.26, 'lowpass', 190, fx); tone('sine', 52, t, 0.8, 0.22, fx, { a: 0.2, to: 74 }); }
     else if (k === 'lip') { hit(t, 0.35, 0.24, 'bandpass', 3400, fx); tone('triangle', 240, t, 0.5 + x * 0.3, 0.17, fx, { to: 620 + 420 * x }); c.slice(2).forEach((p, i) => bell(p + 24, t + 0.06 + i * 0.05, 0.05 + 0.03 * x)); }
     else if (k === 'spin') { hit(t, 0.4, 0.2, 'bandpass', 2300, fx); tone('sine', 420, t, 0.4, 0.13, fx, { to: 860 }); }
+    else if (k === 'splash') { hit(t, 1.2, 0.3, 'highpass', 3800, fx); hit(t, 0.5, 0.34, 'bandpass', 900, fx); c.slice(1).forEach((p, i) => bell(p + 12, t + i * 0.04, 0.13, 1)); }      // onto the next slope
     else if (k === 'thud') { tone('sine', 105, t, 0.26, 0.34, fx, { to: 38 }); hit(t, 0.16, 0.16, 'lowpass', 700, fx); }
     else if (k === 'rail') { hit(t, 0.12, 0.3, 'bandpass', 3600, fx); for (const [f, v] of [[1, 0.12], [2.76, 0.07], [5.4, 0.035]]) tone('sine', 620 * f, t, 0.5, v, fx); c.slice(2).forEach((p, i) => bell(p + 12 + (x > 1 ? 12 : 0), t + 0.04 + i * 0.04, 0.08)); }      // steel on steel
     else if (k === 'boing') { tone('sine', 170, t, 0.42, 0.4, fx, { to: 760 }); tone('sine', 340, t + 0.05, 0.3, 0.14, fx, { to: 1250 }); c.slice(2).forEach((p, i) => bell(p + 12, t + 0.06 + i * 0.05, 0.08)); }
