@@ -1,6 +1,8 @@
 // The river, the reel and a slow guitar, all made in the browser. Nothing plays until the first touch.
 let ac, out, musicG, soundG, birdG, water, reelT = 0, birdT = 3, step = 0, next = 0, strings = {};
 const level = { music: .6, sound: .8 };                                         // the two sliders, 0 to 1
+// Sounds start a moment from now, never "now": by the time the sound card gets to "now" it has already passed, and a sound that starts late skips its soft beginning and pops.
+const soon = () => ac.currentTime + .01 + Math.min(.03, ac.baseLatency || .01);
 const hz = n => 440 * 2 ** ((n - 69) / 12), rnd = Math.random;
 function pluck(n) {                                                          // a plucked string: a burst of noise, going round and round
   if (strings[n]) return strings[n];
@@ -10,26 +12,28 @@ function pluck(n) {                                                          // 
 }
 function noiseBuf(s) { const b = ac.createBuffer(1, ac.sampleRate * s, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .96 + (rnd() * 2 - 1) * .2; d[i] = l; } return b; }
 let nb;
-function burst(f0, f1, len, vol, q = 1, type = 'bandpass', t = ac.currentTime) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.03, len * .2)); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f).connect(g).connect(soundG); s.start(t, rnd()); s.stop(t + len + .05); }
-function tone(f0, f1, len, vol, type = 'sine', t = ac.currentTime, to = soundG) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(to); o.start(t); o.stop(t + len + .05); }
+function burst(f0, f1, len, vol, q = 1, type = 'bandpass', t = soon()) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = q; try { f.frequency.automationRate = 'k-rate'; } catch { /* older browsers just work a little harder */ } f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.03, len * .2)); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f).connect(g).connect(soundG); s.start(t, rnd()); s.stop(t + len + .05); }
+function tone(f0, f1, len, vol, type = 'sine', t = soon(), to = soundG) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(to); o.start(t); o.stop(t + len + .05); }
 // Sixteen bars in G, thumb on the bass and a slow tune over it.
 const CH = [[43, 55, 59, 62], [43, 55, 59, 62], [48, 55, 60, 64], [43, 55, 59, 62], [40, 55, 59, 64], [40, 55, 59, 64], [50, 57, 62, 66], [50, 57, 60, 66], [43, 55, 59, 62], [47, 54, 59, 62], [48, 55, 60, 64], [48, 55, 60, 64], [43, 55, 59, 62], [50, 57, 60, 66], [43, 55, 59, 62], [43, 55, 59, 62]];
 const TUNE = { 0: 71, 3: 74, 6: 71, 8: 69, 11: 67, 16: 72, 19: 71, 22: 69, 24: 67, 32: 67, 35: 71, 38: 74, 40: 76, 44: 74, 48: 74, 52: 69, 56: 72, 60: 69, 64: 71, 67: 74, 70: 79, 72: 78, 75: 74, 80: 76, 84: 72, 88: 67, 91: 69, 96: 71, 100: 67, 104: 69, 107: 66, 112: 67 };
+// Every string the guitar uses. They're plucked one a frame ahead of time, so making them never holds up the game or the sound.
+const ALL = [...new Set([...CH.flat(), ...Object.values(TUNE), 55, 62, 67, 71, 74, 79])];
 function play(n, t, v, to = musicG) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = pluck(n); g.gain.value = v; s.connect(g).connect(to); s.start(t); }
 function band() {
-  while (next < ac.currentTime + .25) { const bar = CH[(step >> 3) % 16], e = step % 8, rest = Math.floor(step / 128) % 2; const t = next + (rnd() * .012);
+  while (next < ac.currentTime + .6) { const bar = CH[(step >> 3) % 16], e = step % 8, rest = Math.floor(step / 128) % 2; const t = next + (rnd() * .012);
     if (e === 0) play(bar[0], t, .34); if (e === 4) play(bar[1], t, .2); if (e === 2 || e === 6) play(bar[2], t, .13); if (e === 3 || e === 7) play(bar[3], t, .12);
     const m = TUNE[step % 128]; if (m && !rest) play(m, t, .26); step++; next += .29; }
 }
 export const audio = {
   level,
-  wake() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = .85; const cap = ac.createDynamicsCompressor(); cap.threshold.value = -9; cap.knee.value = 6; cap.ratio.value = 12; cap.attack.value = .003; cap.release.value = .2; const even = ac.createGain(); even.gain.value = .653; out.connect(cap).connect(even).connect(ac.destination);       // keeps loud moments from crackling. The limiter adds 3.7 dB of its own, so take that back off
+  wake() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); out = ac.createGain(); out.gain.value = .85; const cap = ac.createDynamicsCompressor(); cap.threshold.value = -9; cap.knee.value = 6; cap.ratio.value = 12; cap.attack.value = .003; cap.release.value = .2; const even = ac.createGain(); even.gain.value = .653; out.connect(cap).connect(even).connect(ac.destination);       // keeps loud moments from crackling. The limiter adds 3.7 dB of its own, so take that back off
     musicG = ac.createGain(); musicG.gain.value = 0; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600; musicG.connect(lp).connect(out); soundG = ac.createGain(); soundG.gain.value = 0; soundG.connect(out); birdG = ac.createGain(); birdG.gain.value = 2; birdG.connect(soundG); nb = noiseBuf(3); water = ac.createGain(); water.gain.value = .1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .4; s.connect(f).connect(water).connect(soundG); s.start(); next = ac.currentTime + 1; this.apply(); } if (ac.state !== 'running') ac.resume(); } catch { ac = null; } },
   apply() { if (!ac) return; musicG.gain.setTargetAtTime(level.music ** 2, ac.currentTime, .05); soundG.gain.setTargetAtTime(level.sound ** 2 * 1.5625, ac.currentTime, .05); },
   hush(h) { if (ac) h ? ac.suspend() : ac.resume(); },
-  tick(dt, rough, speed) { if (!ac || ac.state !== 'running') return; if (next < ac.currentTime - .5) next = ac.currentTime + .1; band(); water.gain.setTargetAtTime(.07 + rough * .5 + speed * .012, ac.currentTime, .4); if ((birdT -= dt) < 0) { birdT = 3 + rnd() * 9; const b = 2300 + rnd() * 1700, n = 2 + Math.floor(rnd() * 4), v = .012 + rnd() * .02; for (let i = 0; i < n; i++) tone(b * (1 + rnd() * .1), b * (.8 + rnd() * .5), .09 + rnd() * .1, v, 'sine', ac.currentTime + i * .17, birdG); } },
+  tick(dt, rough, speed) { if (!ac || ac.state !== 'running') return; if (next < ac.currentTime) next = ac.currentTime + .1; const n = ALL.find(n => !strings[n]); if (n) pluck(n); band(); water.gain.setTargetAtTime(.07 + rough * .5 + speed * .012, ac.currentTime, .4); if ((birdT -= dt) < 0) { birdT = 3 + rnd() * 9; const b = 2300 + rnd() * 1700, n = 2 + Math.floor(rnd() * 4), v = .012 + rnd() * .02; for (let i = 0; i < n; i++) tone(b * (1 + rnd() * .1), b * (.8 + rnd() * .5), .09 + rnd() * .1, v, 'sine', soon() + i * .17, birdG); } },
   // bird calls. pan: -1 left to 1 right. near: 0 to 1
-  sing(what, pan, near) { if (!ac || ac.state !== 'running') return; const t = ac.currentTime + .02, p = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (p.pan) p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(birdG); setTimeout(() => p.disconnect(), 5000); const v = .02 + near * .07, n = (a, b, at, len, k = 1, type = 'sine') => tone(a, b, len, v * k, type, t + at, p), rep = (c, gap, f) => { for (let i = 0; i < c; i++) f(i * gap, i); };
+  sing(what, pan, near) { if (!ac || ac.state !== 'running') return; const t = soon() + .01, p = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (p.pan) p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(birdG); setTimeout(() => p.disconnect(), 5000); const v = .02 + near * .07, n = (a, b, at, len, k = 1, type = 'sine') => tone(a, b, len, v * k, type, t + at, p), rep = (c, gap, f) => { for (let i = 0; i < c; i++) f(i * gap, i); };
     if (what === 'conkaree' && rnd() < .25) return rep(2 + (rnd() * 2 | 0), .42, a => { n(2700, 1500, a, .05, 1.3, 'triangle'); n(1900, 1100, a + .012, .05, .8, 'square'); });       // a plain "check"
     if (what === 'conkaree') { n(1500, 1750, 0, .1, 1.1); n(2250, 2050, .01, .08, .5); n(2500, 2850, .15, .12, 1.2); rep(27, .027, (a, i) => { const k = (i < 3 ? .5 + i * .2 : 1) * (1 - i * .022), f = 3750 - i * 22; n(f, f * .8, .31 + a, .025, 1.25 * k); n(f * 1.32, f * 1.1, .31 + a, .02, .4 * k); }); }       // conk-la-REEE
     if (what === 'cheer') { rep(3, .34, a => n(4100, 1900, a, .27)); rep(5, .16, a => n(2100, 2700, 1.1 + a, .1)); }
@@ -52,7 +56,7 @@ export const audio = {
     if (what === 'seee') rep(2, .62, a => rep(8, .055, (b, i) => n(6900 - i * 25, 6700, a + b, .054, .62)));
     if (what === 'laugh') rep(9, .13, a => n(1500, 1150, a, .08, 1.1, 'triangle'));
     if (what === 'drum') rep(17, .062, (a, i) => n(420, 180, a, .035, 2 * (1 - i * .035), 'square')); },
-  do(what, k = 1) { if (!ac || ac.state !== 'running') return; const t = ac.currentTime;
+  do(what, k = 1) { if (!ac || ac.state !== 'running') return; const t = soon();
     if (what === 'paddle') { burst(900, 380, .42, .3, .7); burst(2200, 900, .2, .1, .8, 'bandpass', t + .32); }
     if (what === 'cast') { burst(700, 3000, .22, .5 * k, 1.4); for (let i = 0; i < 9; i++) burst(3800, 3600, .02, .22, 5, 'bandpass', t + .12 + i * .05); }
     if (what === 'plop') { tone(420, 130, .16, .22); burst(1300, 500, .3, .4, .8); }

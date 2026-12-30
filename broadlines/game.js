@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PLACE, PLACES, HERE, mid, half, shore, height, shoalAt, SITES, WILD, ROCKS, LANDING, END, FT } from './river.js';
 import { U, toon, setHour, buildSky, buildWater } from './water.js';
-import { buildPlants, buildLand, buildRocks, buildLandmarks, buildGulls, buildCanoe } from './scenery.js';
+import { buildPlants, buildLand, buildRocks, buildLandmarks, buildGulls, buildCanoe, sift } from './scenery.js';
 import { FISH, KINDS, LOCAL, lives, hatch, fight as plan, lbs, inches, drawFish, buildFish, warmFish } from './fish.js';
 import { buildInk } from './ink.js';
 import { drawChart, place } from './chart.js';
@@ -54,12 +54,13 @@ levels();
 // ---------- scene ----------
 THREE.ColorManagement.enabled = false;                          // colours are mixed by eye, like the prints
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .06, 1200); scene.fog = new THREE.FogExp2(0, .003);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .15, 1200); scene.fog = new THREE.FogExp2(0, .003);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x6d6650, 2), sun = new THREE.DirectionalLight(0xffffff, 2); scene.add(hemi, sun);
 let water, canoe, gulls, fish3, leaper, inked, flock, baseFov = 52, focus = 0, best = 1, step = 1;     // step: how much of the screen's best sharpness is in use
-let shape = '';
-function resize() { const w = innerWidth, h = innerHeight; shape = w + 'x' + h; best = min(devicePixelRatio, 2.5, Math.sqrt(3.4e6 / (w * h))); const ratio = best * step; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 64 : 52; camera.updateProjectionMatrix(); water?.size(w * ratio, h * ratio); inked?.size(floor(w * ratio), floor(h * ratio)); }
-addEventListener('resize', resize);
+// Changing size wipes the picture, so it only ever happens at the start of a frame, with a new one drawn straight after. Done any later, the screen flashes.
+let shape = '', stale = false;
+function resize() { stale = false; const w = innerWidth, h = innerHeight; shape = w + 'x' + h; best = min(devicePixelRatio, 2.5, Math.sqrt(3.4e6 / (w * h))); const ratio = best * step; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 64 : 52; camera.updateProjectionMatrix(); water?.size(w * ratio, h * ratio); inked?.size(floor(w * ratio), floor(h * ratio)); }
+addEventListener('resize', () => { stale = true; });
 
 // a camera-facing strip: used for the rod and the line
 function strip(n, color) { const g = new THREE.BufferGeometry(), p = new THREE.BufferAttribute(new Float32Array(n * 6), 3), c = new Float32Array(n * 6), ix = []; for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); for (let i = 0; i < n; i++) { const q = new THREE.Color(color(i / (n - 1))); q.toArray(c, i * 6); q.multiplyScalar(.55).toArray(c, i * 6 + 3); } g.setAttribute('position', p); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })), a = V(), b = V(); m.frustumCulled = false; m.visible = false;
@@ -175,10 +176,12 @@ function splashdown() {
   const q = cast.off; cast.wait = q < 1.9 ? 1.8 + random() * 2.4 : q < 5 ? 3 + random() * 4 : 6 + random() * 6; cast.none = q > 8 && random() < .5; { const m = match(rig(), waterAt(cast.x, cast.z, site.site)); cast.wait *= lerp(1.35, .65, m); cast.luck = max(0, (q < 1.9 ? 1 : q < 5 ? .45 : 0) + (m - .55) * .6 + (rig().size - 1)); } cast.t = 0; cast.nib = cast.wait * .55; cast.dip = 0; mode = 'wait'; buttons('', 'Reel in');
 }
 function strike() { mode = 'strike'; if (rig().tray === 'bait') { box.left[box.tied]--; tieUI(); } if (rig().run === 'top') { drops.splash(cast.x, cast.z, 1.2); audio.do('splash'); } cast.t = 0; buttons(); audio.do('strike'); feel.do('strike'); drops.splash(cast.x, cast.z, .7); call('Fish on!', 'Tap to set the hook', 0); }
+// The little fish on the reeling bar. Painted while the game loads, because painting a whole fish at the moment of the hook made the game skip.
+const riders = {}, riderOf = k => { if (!riders[k]) { const c = riders[k] = document.createElement('canvas'); c.width = 280; c.height = 124; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(drawFish(k), 0, 0, 280, 124); g.getImageData(0, 0, 1, 1); } return riders[k]; };
 function hookSet() {
   const f = hatch(draw(site.site), cast.luck, (site.wild ? SMALL : 1) * (site.wild ? rig().size : min(1, rig().size))); if (!save.log.length) { f.len = min(f.len, FISH[f.kind].len[0] + 4); f.lb = FISH[f.kind].k * f.len ** 3; }                    // a gentle first fish
   bout = { f, ...plan(f, pace()), pos: .5, dir: 1, c: .5, hits: 0, slips: 0, t: 0, last: 0, d0: cast.d, pull: 0, jump: -1, wob: random() * 9 }; mode = 'fight'; quiet(); fish3.set(f);
-  $('fName').textContent = `${FISH[f.kind].name} on`; const c = $('rider'), g = c.getContext('2d'); g.clearRect(0, 0, 280, 124); g.drawImage(drawFish(f.kind), 0, 0, 280, 124);
+  $('fName').textContent = `${FISH[f.kind].name} on`; const c = $('rider'), g = c.getContext('2d'); g.clearRect(0, 0, 280, 124); g.drawImage(riderOf(f.kind), 0, 0);
   $('pulls').innerHTML = '<i></i>'.repeat(bout.need); $('line').innerHTML = '<i></i>'.repeat(pace().line); zone(); $('fight').hidden = false; document.body.classList.add('reeling'); audio.do('good'); feel.do('good'); hint((save.seen.reel | 0) < 3 ? 'Tap when the fish is inside the gold range' : ''); save.seen.reel = (save.seen.reel | 0) + 1;
 }
 function zone() { const z = bout.zone, c = bout.c; $('zone').style.top = (c - z / 2) * 100 + '%'; $('zone').style.height = z * 100 + '%'; }
@@ -467,7 +470,7 @@ function seeing(dt) {
   look.copy(eye).addScaledVector(F, 10); look.y = eye.y - lerp(.75, 1.75, stand); if (ti) { look.addScaledVector(R.set(F.z, 0, -F.x), 1.4 * cos(now * .05) + 1.6); look.y += .9; }
   focus = lerp(focus, mode === 'fight' ? 1 : 0, ease(1.8, dt)); if (cast) { look.lerp(T.set(cast.x, .6, cast.z), .3 * focus); }      // lean in on a hooked fish
   const far = cast ? clamp((hypot(cast.x - me.x, cast.z - me.z) - 5) / 14, 0, 1) : 0, fov = baseFov * (1 - focus * lerp(.1, .48, far)); if (abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  camera.position.copy(eye); camera.lookAt(look); camera.rotateY(focus * sideView() * .26); if (gaze) camera.rotateX(gaze); camera.updateMatrixWorld(); setLens(camera.fov);       // keeps the fish clear of the reeling bar snapCam = false;
+  camera.position.copy(eye); camera.lookAt(look); camera.rotateY(focus * sideView() * .26); if (gaze) camera.rotateX(gaze); camera.updateMatrixWorld(); setLens(camera.fov); snapCam = false;       // the turn keeps the fish clear of the reeling bar
 }
 function tackle(dt) {
   lure.visible = false; const hooked = !afloat() && rig().tray !== 'bait';
@@ -550,28 +553,35 @@ let edge = ''; const tint = new THREE.Color();
 function hud(dt) { if ((hudT -= dt) > 0) return; hudT = .12; edges(); $('time').textContent = clock(save.hour); $('day').textContent = `Day ${save.day}`; const s = mode === 'paddle' && goal; $('guide').hidden = !s; if (s) { $('gName').textContent = s.site.name; $('gInfo').textContent = `${round(hypot(s.site.x - me.x, s.site.z - me.z) * 1.0936 / 5) * 5} yards, until ${clock(s.until)}`; $('needle').style.transform = `rotate(${-wrap(aim(s.site.x, s.site.z) - me.a)}rad)`; } }
 let frames = 0;
 function tick(dt) {
-  controller(); now += dt; U.uTime.value += dt; const live = !sheet && mode !== 'title' && !document.body.classList.contains('loading');
+  if (stale) resize(); controller(); now += dt; U.uTime.value += dt; const live = !sheet && mode !== 'title' && !document.body.classList.contains('loading');
   if (live) { save.hour = min(20, save.hour + dt * HOURS_PER_SEC); checkSpots(); if (save.hour >= DUSK && ['paddle', 'ready', 'photo'].includes(mode)) { if (mode === 'photo') putAway(); dusk(); } }
   setHour(save.hour); scene.fog.color.copy(U.uLow.value).lerp(U.uMid.value, .3); scene.fog.density = U.uFog.value * .9; hemi.color.copy(U.uAmb.value).lerp(U.uTop.value, .22); sun.color.copy(U.uSunCol.value); sun.position.copy(U.uSunDir.value).multiplyScalar(50); sun.position.y += 12;
   if (canoeTo && live) { const k = ease(1.7, dt); me.x = lerp(me.x, canoeTo.x, k); me.z = lerp(me.z, canoeTo.z, k); me.a += wrap(canoeTo.a - me.a) * k; me.turn *= 1 - k; }
   if (mode === 'title') me.a = aim(HERE.look[0], mid(HERE.look[0]) + HERE.look[1]); if (mode === 'paddle') paddling(dt); turning(dt); tilting(dt); if (mode === 'photo') shooting(dt); if (!sheet) flock.step(dt, me, save.day, save.hour); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); if (mode === 'card') holdUp(dt); life(dt); tackle(dt); movePaddle(dt); drops.step(dt); labels(); hud(dt);
   water.u.uCanoe.value.set(me.x, me.z, -sin(me.a + me.twist), cos(me.a + me.twist)); audio.tick(dt, max(shoalAt(me.x), PLACE === 'gorge' ? .9 * exp(-(((me.x + 214) / 80) ** 2)) : 0), me.v);
 }
-function render() { if (mode === 'photo') glass(); water.mirror(renderer, scene, camera, [rod, line, arc, reel, canoe.paddle, drops.m]); const lined = line.visible; line.visible = false; renderer.setRenderTarget(inked.target); renderer.render(scene, camera); inked.show(renderer); if (lined) { line.visible = true; renderer.autoClear = false; renderer.render(line, camera); renderer.autoClear = true; } }      // the line goes on last, with the finest brush
+function render() { if (mode === 'photo') glass(); scene.updateMatrixWorld(); sift(camera); water.mirror(renderer, scene, camera, [rod, line, arc, reel, canoe.paddle, drops.m]); const lined = line.visible; line.visible = false; renderer.setRenderTarget(inked.target); renderer.render(scene, camera); inked.show(renderer); if (lined) { line.visible = true; renderer.autoClear = false; renderer.render(line, camera); renderer.autoClear = true; } }      // the line goes on last, with the finest brush
 let last = 0;
-function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (raw > .25) return; tick(min(.05, raw)); render(); pace60(raw); }
+function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (raw < .25) pace60(raw); tick(min(.05, raw)); render(); }
 // If frames come slowly, try a little less sharpness. If that doesn't make them any quicker, the device is holding the speed down itself (an iPad saving power runs at 30), so put the sharpness back.
 const LEAST = .72, beat = []; let trial = 0, calm = 0;          // calm: the frame time it settled at. 0 while still deciding
 function pace60(raw) {
   if (++frames < 60) return; beat.push(raw); if (beat.length < 75) return; const typical = beat.sort((a, b) => a - b)[37]; beat.length = 0;
   if (calm) { if (typical > calm * 1.35 && step > LEAST + .01) { calm = 0; trial = typical; } return; }        // warmed up and slowed down: look again
   if (typical < .021) { calm = typical; return; }
-  if (step > LEAST + .01) { trial ||= typical; step = max(LEAST, step - .14); resize(); return; }
-  if (typical > trial * .85) { step = 1; resize(); } calm = typical;
+  if (step > LEAST + .01) { trial ||= typical; step = max(LEAST, step - .14); stale = true; return; }
+  if (typical > trial * .85) { step = 1; stale = true; } calm = typical;
+}
+// Everything that turns up later (a fish, the lure, the camera's glass) is drawn once behind the loading screen. Otherwise the game stops for a moment the first time each one appears.
+function rehearse() {
+  showLure(T.set(me.x, 1, me.z - 3), .3, true); const all = [lure, float, fish3, leaper, rod, line, arc, reel, drops.m], was = all.map(o => o.visible); all.forEach(o => { o.visible = true; });
+  render(); for (const kind of LOCAL) { riderOf(kind); fish3.set({ kind, len: 15 }); renderer.setRenderTarget(inked.target); renderer.render(fish3, camera); } glass(); inked.show(renderer); inked.lens(false); all.forEach((o, i) => { o.visible = was[i]; }); lure.visible = false;
 }
 
 // ---------- begin ----------
-const steps = [() => scene.add(buildSky()), () => buildLand(scene), () => buildPlants(scene), () => { buildRocks(scene); buildLandmarks(scene); }, () => { water = buildWater(); inked = buildInk(camera); scene.add(water.mesh); gulls = buildGulls(scene); flock = new Flock(scene, buildPerches(scene), world); canoe = buildCanoe(); scene.add(canoe); }, () => { warmFish(); fish3 = buildFish(); leaper = buildFish(); scene.add(fish3, leaper); }, ...NEARBY.map(k => () => warmBirds(k)), () => { resize(); tieUI(); freshSpots(); checkSpots(); tick(.016); render(); }];
+// Scenery never moves, so its place is worked out once instead of twice a frame. render() does the rest.
+const still = build => { const n = scene.children.length; build(); for (const o of scene.children.slice(n)) { o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; } }; scene.matrixWorldAutoUpdate = false;
+const steps = [() => still(() => scene.add(buildSky())), () => still(() => buildLand(scene)), () => still(() => buildPlants(scene)), () => still(() => { buildRocks(scene); buildLandmarks(scene); }), () => { water = buildWater(); inked = buildInk(camera); scene.add(water.mesh); gulls = buildGulls(scene); flock = new Flock(scene, buildPerches(scene), world); canoe = buildCanoe(); scene.add(canoe); }, () => { warmFish(); fish3 = buildFish(); leaper = buildFish(); scene.add(fish3, leaper); }, ...NEARBY.map(k => () => warmBirds(k)), () => { resize(); tieUI(); freshSpots(); checkSpots(); tick(.016); rehearse(); tick(.016); render(); }];
 (async () => {
   save.hour = clamp(save.hour, DAWN, DUSK); try { await Promise.race([Promise.all(['500 20px "Libre Franklin"', '700 20px "Libre Franklin"', '30px "IM Fell Double Pica"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch { /* fallbacks will do */ }
   for (let i = 0; i < steps.length; i++) { steps[i](); $('load').querySelector('i').style.width = (i + 1) / steps.length * 100 + '%'; if (i < 6 || i % 3 === 0) await new Promise(r => setTimeout(r, 16)); }
