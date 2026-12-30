@@ -38,8 +38,8 @@ vec3 fogged(vec3 c,vec3 w){vec3 v=w-cameraPosition;float l=length(v);vec3 d=v/l;
 `;
 
 export function buildSky() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
-    vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p;}',
+  const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',       // as far away as anything can be, and drawn after the land, so clouds are only painted where they show
     fragmentShader: GLSL + `varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=skyCol(d);
       float e=max(d.y,0.),az=atan(d.x,-d.z);                              // clean bands of colour with long flat clouds between them
       float wv=sin(az*5.)*.014+sin(az*11.+2.)*.007;
@@ -50,7 +50,7 @@ export function buildSky() {
       float gl=max(dot(d,uSunDir),0.);c+=uSunCol*(smoothstep(.955,.96,gl)*.05+smoothstep(.985,.988,gl)*.07);
       float s=max(dot(d,uSunDir),0.);c+=uSunCol*smoothstep(.9988,.9990,s)*.8*(1.-w*.7);
       gl_FragColor=vec4(c,1.);}` }));
-  m.frustumCulled = false; m.renderOrder = -10; return m;
+  m.frustumCulled = false; m.renderOrder = 5; return m;
 }
 
 // depth, distance to shore and white water, baked once
@@ -94,18 +94,18 @@ export function buildWater() {
       vec3 N=normalize(vec3(n.x,1.,n.y));
       vec2 uv=vR.xy/vR.w+vec2(n.x,-abs(n.y)*1.3+n.y*.3)*mix(.32,.13,smoothstep(3.,60.,dist));
       vec3 refl=texture2D(uRefl,clamp(uv,.002,.998)).rgb;
-      float F=.05+.95*pow(1.-max(dot(V,N),0.),3.6);F=clamp(F,0.,.93);
+      float F=.05+.95*pow(max(1.-max(dot(V,N),0.),0.),3.6);F=clamp(F,0.,.93);
       float dp=deep+(fb(q*.11)-.5)*1.3;vec3 body=mix(vec3(.62,.56,.36),vec3(.36,.56,.52),smoothstep(.75,.85,dp));body=mix(body,vec3(.25,.47,.50),smoothstep(2.4,2.55,dp));body=mix(body,vec3(.19,.38,.45),smoothstep(4.4,4.6,dp));   // depth in flat steps, like the chart
       body*=(.62+.38*uAmb);
       vec3 c=mix(body,refl*.97,F);
       c*=mix(.84,1.,smoothstep(2.,34.,dist));                                 // you look down into dark water near the canoe, and across pale water far off
       float hx=abs(k.x)-.473*pow(max(1.-pow(min(al,1.),2.3),0.),.8),hz=max(abs(k.y)-2.55,0.);c*=1.-.42*exp(-(max(hx,0.)+hz)*4.2);   // the canoe's own shade
       float sp=pow(max(dot(reflect(-V,N),uSunDir),0.),260.);c+=uSunCol*cut(.43,.03,sp)*thin(g,vec2(.6,.9))*.38;
-      float br=fb(vec2(q.x*.10+q.y*.02,q.y*1.15)+vec2(-t*.02,0.)),b2=fb(vec2(q.x*.07+30.,q.y*.8)-vec2(t*.015,0.));      // long flat brush strokes across the water
-      float gap=smoothstep(.49,.53,fb(q*vec2(.13,.21)+7.));                    // strokes lift off the paper, they don't run bank to bank
-      float far=gap*smoothstep(4.,16.,dist)*smoothstep(170.,50.,dist)*(1.-rough);
+      float far=smoothstep(4.,16.,dist)*smoothstep(170.,50.,dist)*(1.-rough),br=0.,b2=0.;       // each pattern is only worked out where it can show
+      if(far>0.){br=fb(vec2(q.x*.10+q.y*.02,q.y*1.15)+vec2(-t*.02,0.));b2=fb(vec2(q.x*.07+30.,q.y*.8)-vec2(t*.015,0.));      // long flat brush strokes across the water
+        far*=smoothstep(.49,.53,fb(q*vec2(.13,.21)+7.));}                    // strokes lift off the paper, they don't run bank to bank
       c=mix(c,body*.72+c*.12,cut(.614,.004,br)*thin(g,vec2(.2,2.4))*far*.4);c=mix(c,mix(uMid,vec3(1.),.45),cut(.659,.004,b2)*thin(g,vec2(.2,1.7))*far*.6);
-      float fo=fb(q*vec2(.32,1.15)-t*vec2(.55,0.))*.6+fb(q*vec2(1.4,3.1)-t*vec2(1.7,0.))*.45;
+      float fo=.5,edge=fwidth(sd)*3.;if(rough>.11||sd>-3.-edge)fo=fb(q*vec2(.32,1.15)-t*vec2(.55,0.))*.6+fb(q*vec2(1.4,3.1)-t*vec2(1.7,0.))*.45;
       float wh=cut(.78-rough*.24,.012,fo)*mix(.3,1.,thin(g,vec2(1.4,3.1)))*smoothstep(.12,.5,rough);
       wh=max(wh,cut(-.59,.03,sd+sin(t*.9+p.x*.6)*.2+fo*.4-.3)*.6);
       wh+=ringl;

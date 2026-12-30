@@ -102,10 +102,10 @@ export function buildPlants(scene) {
 // Mountains: treetops seen from a distance as rounded crowns, and bare granite wherever it's too steep for them.
 const SLOPE = `
       float up=normalize(vN).y,px=length(fwidth(vW.xz));float stone=step(up+(n2-.5)*.10,.60)*step(20.,vS);
-      { vec2 q=vW.xz/6.2,id=vec2(0.);float best=9.;vec2 at=vec2(0.);for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=floor(q)+vec2(float(i),float(j)),o=g+.5+(vec2(h2(g),h2(g+7.3))-.5)*.75;float d=length(q-o);if(d<best){best=d;id=g;at=q-o;}}
+      if(vS>17.5&&stone<.5){ vec2 q=vW.xz/6.2,id=vec2(0.);float best=9.;vec2 at=vec2(0.);for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=floor(q)+vec2(float(i),float(j)),o=g+.5+(vec2(h2(g),h2(g+7.3))-.5)*.75;float d=length(q-o);if(d<best){best=d;id=g;at=q-o;}}
         float k=h2(id+3.1),pat=fb(vW.xz*.012);vec3 a=${HERE.fall ? 'k<.22?vec3(.72,.26,.15):k<.48?vec3(.86,.47,.16):k<.68?vec3(.90,.67,.24):k<.84?vec3(.52,.50,.22):vec3(.17,.31,.24)' : 'k<.3?vec3(.24,.40,.19):k<.62?vec3(.33,.49,.21):k<.82?vec3(.45,.58,.25):vec3(.14,.30,.22)'};
         a=mix(a,vec3(.16,.31,.24),step(.58,pat)*.75);float lit=dot(at,normalize(vec2(-.6,-.5)))+(.5-best)*.7;a*=mix(lit>.42?1.22:lit>.06?1.:.74,1.,smoothstep(1.2,4.5,px));c=mix(c,a,step(26.,vS+n*8.)); }
-      { float col=vW.x*.9+vW.z*.35,seam=fb(vec2(col*.16,vW.y*.018)),crack=fb(vec2(col*.03+5.,vW.y*.13));vec3 g=mix(vec3(.72,.67,.60),vec3(.84,.79,.70),step(.52,seam));g=mix(g,vec3(.50,.48,.47),step(.64,seam));g=mix(g,vec3(.60,.52,.45),step(.62,crack)*.7);g=mix(g,vec3(.38,.44,.27),step(.69,fb(vW.xz*.11+vW.y*.05))*step(.33,up));c=mix(c,g,stone); }`;
+      if(stone>.5){ float col=vW.x*.9+vW.z*.35,seam=fb(vec2(col*.16,vW.y*.018)),crack=fb(vec2(col*.03+5.,vW.y*.13));vec3 g=mix(vec3(.72,.67,.60),vec3(.84,.79,.70),step(.52,seam));g=mix(g,vec3(.50,.48,.47),step(.64,seam));g=mix(g,vec3(.60,.52,.45),step(.62,crack)*.7);g=mix(g,vec3(.38,.44,.27),step(.69,fb(vW.xz*.11+vW.y*.05))*step(.33,up));c=mix(c,g,stone); }`;
 export function buildLand(scene) {
   const vs = [], wide = HERE.peak ? 430 : 238, [fine0, fine1] = HERE.lake ? [50, 178] : [0, 82]; for (let v = -wide; v <= wide;) { vs.push(v); const a = abs(v + (v < 0 ? .01 : 0)); v += a < fine0 ? 14 : a < fine1 ? 2.5 - .5 * !HERE.lake : a < (HERE.peak ? 270 : 190) ? 5 : 12; }
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'attribute float aS;varying float vS;varying vec3 vW,vN;void main(){vS=aS;vN=normal;vW=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
@@ -125,8 +125,8 @@ export function buildLand(scene) {
   ridges.forEach(([R, low, vary, air, seed], n) => {
     const hp = [], hi = [], M = 220, turn = HERE.peak ? 5.5 : 64; for (let i = 0; i <= M; i++) { const a = i / M * PI * 2, w = min(1, (M - i) / 14), q = i / M * turn * (HERE.peak ? 3 : 1), y = low + vary * (HERE.peak ? 1.7 : 1) * (fbm(q, seed) * w + fbm(q - turn * (HERE.peak ? 3 : 1), seed) * (1 - w)); hp.push(cos(a) * R, -6, sin(a) * R * (HERE.peak ? .84 : .72), cos(a) * R, y, sin(a) * R * (HERE.peak ? .84 : .72)); if (i < M) hi.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setIndex(hi);
-    const base = HERE.fall ? 'vec3(.42,.40,.36)' : 'vec3(.30,.44,.36)', hills = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, depthWrite: !HERE.peak, vertexShader: `varying vec3 vW;void main(){vW=position${HERE.peak ? '+vec3(cameraPosition.x*.82,0.,0.)' : ''};gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`, fragmentShader: GLSL + `varying vec3 vW;void main(){vec3 c=mix(${base}*uAmb,mix(uTop,uMid,.4),${air.toFixed(2)});vec3 d=normalize(vW-cameraPosition);d.y=.02;${HERE.peak ? 'c=mix(c,mix(uMid,uTop,.35)*1.06,mix(.62,.08,smoothstep(10.,170.,vW.y)));' : 'c=mix(c,skyCol(normalize(d)),.32);'}gl_FragColor=vec4(c,1.);}` }));
-    hills.frustumCulled = false; hills.renderOrder = -9 + n; scene.add(hills);
+    const base = HERE.fall ? 'vec3(.42,.40,.36)' : 'vec3(.30,.44,.36)', hills = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, depthWrite: !HERE.peak, vertexShader: `varying vec3 vW;void main(){vW=position${HERE.peak ? '+vec3(cameraPosition.x*.82,0.,0.)' : ''};gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);${HERE.peak ? 'gl_Position.z=gl_Position.w*.99999;' : ''}}`, fragmentShader: GLSL + `varying vec3 vW;void main(){vec3 c=mix(${base}*uAmb,mix(uTop,uMid,.4),${air.toFixed(2)});vec3 d=normalize(vW-cameraPosition);d.y=.02;${HERE.peak ? 'c=mix(c,mix(uMid,uTop,.35)*1.06,mix(.62,.08,smoothstep(10.,170.,vW.y)));' : 'c=mix(c,skyCol(normalize(d)),.32);'}gl_FragColor=vec4(c,1.);}` }));
+    hills.frustumCulled = false; hills.renderOrder = HERE.peak ? 6 + n : -9; scene.add(hills);
   });
 }
 
@@ -135,6 +135,22 @@ function canvasTex(w, h, paint, rx = 1, ry = 1) { const c = document.createEleme
 const wood = (base, dark, light, seed, planks = 1) => (g, w, h) => { const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h); for (let p = 0; p < planks; p++) { const x0 = p * w / planks, pw = w / planks; g.globalAlpha = .12; g.fillStyle = r() < .5 ? dark : light; g.fillRect(x0, 0, pw, h); for (let i = 0; i < 9 / planks + 1; i++) { g.globalAlpha = .28; g.strokeStyle = r() < .6 ? dark : light; g.lineWidth = 1.5 + r() * 2; const x = x0 + r() * pw, k = (r() - .5) * 8; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + k, h * .3, x - k, h * .7, x, h); g.stroke(); } if (planks > 1) { g.globalAlpha = .7; g.fillStyle = dark; g.fillRect(x0, 0, 3, h); } } g.globalAlpha = 1; };
 const lambert = toon;
 
+// Rocks, snags and cattails are scattered in the hundreds, the whole length of the river. Only the ones in view, or in view in the water's mirror, are sent to be drawn.
+const crowds = [], view = new THREE.Frustum(), viewM = new THREE.Matrix4(), ball = new THREE.Sphere();
+export function scatter(scene, geometry, material, places) {
+  const m = new THREE.InstancedMesh(geometry, material, places.length), all = new Float32Array(places.length * 16), balls = []; geometry.computeBoundingSphere();
+  places.forEach((p, i) => { p.toArray(all, i * 16); m.setMatrixAt(i, p); balls.push(geometry.boundingSphere.clone().applyMatrix4(p)); });
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; scene.add(m); crowds.push({ m, all, balls, shown: places.map((_, i) => i) }); return m;
+}
+export function sift(camera) {
+  view.setFromProjectionMatrix(viewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const c of crowds) {
+    const { m, all, balls, shown } = c, to = m.instanceMatrix; let n = 0, changed = false;
+    for (let i = 0; i < balls.length; i++) { ball.copy(balls[i]); if (!view.intersectsSphere(ball)) { ball.center.y *= -1; if (!view.intersectsSphere(ball)) continue; } if (shown[n] !== i) { shown[n] = i; changed = true; for (let k = 0; k < 16; k++) to.array[n * 16 + k] = all[i * 16 + k]; } n++; }
+    if (changed) { to.clearUpdateRanges(); to.addUpdateRange(0, n * 16); to.needsUpdate = true; } m.count = n; m.visible = n > 0;
+  }
+}
+
 export function buildRocks(scene) {
   const tex = canvasTex(256, 256, (g, w, h) => { const r = rng(6); g.fillStyle = '#9a9284'; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { g.globalAlpha = .3; dab(g, r, r() * w, r() * h, 7 + r() * 13, ['#6f6a5e', '#b9b09c', '#857a68', '#7c8068', '#a8937c'][floor(r() * 5)]); } g.globalAlpha = 1; });
   const mat = lambert({ map: tex, vertexColors: true }), d = new THREE.Object3D();
@@ -142,8 +158,8 @@ export function buildRocks(scene) {
     const g = new THREE.IcosahedronGeometry(1, 4), p = g.attributes.position, col = []; const o = k * 9 + 2;
     for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const m = .62 + .55 * fbm(x * 1.4 + o, y * 1.4 + z * 1.7 + o) + .16 * fbm(x * 4 + o, z * 4 - y * 3); y = y > .45 ? .45 + (y - .45) * .45 : y; p.setXYZ(i, x * m * 1.25, y * m * .72, z * m); const wet = min(1, max(0, (y * m * .72 - .02) * 6)); col.push(.42 + .58 * wet, .40 + .6 * wet, .36 + .62 * wet); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); { const q = new THREE.Vector3(), nn = g.attributes.normal; for (let i = 0; i < p.count; i++) { q.set(p.getX(i), p.getY(i) * 1.6, p.getZ(i)).normalize(); nn.setXYZ(i, q.x, q.y, q.z); } }       // rounded, so the light falls in clean bands
-    const mine = ROCKS.filter((_, i) => i % 4 === k), m = new THREE.InstancedMesh(g, mat, mine.length);
-    mine.forEach(([x, z, s], i) => { d.position.set(x, max(-.12 * s, height(x, z) - .1), z); d.rotation.y = i * 2.4; d.scale.set(s, s * (.8 + (i * .37 % 1) * .5), s); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); m.frustumCulled = false; scene.add(m);
+    const mine = ROCKS.filter((_, i) => i % 4 === k); if (!mine.length) continue;
+    scatter(scene, g, mat, mine.map(([x, z, s], i) => { d.position.set(x, max(-.12 * s, height(x, z) - .1), z); d.rotation.y = i * 2.4; d.scale.set(s, s * (.8 + (i * .37 % 1) * .5), s); d.updateMatrix(); return d.matrix.clone(); }));
   }
 }
 

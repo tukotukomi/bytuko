@@ -2,6 +2,7 @@
 // Every bird is modelled in code from tapered shapes and coloured by hand, so it holds up under a long lens.
 import * as THREE from 'three';
 import { toon } from './water.js';
+import { scatter } from './scenery.js';
 import { PLACE, PLACES, HERE, END, mid, half, shore, height, shoalAt, rng, fbm, ROCKS, TRESTLE, LANDING } from './river.js';
 const { sin, cos, abs, min, max, hypot, PI, floor, atan2 } = Math, TAU = PI * 2;
 const clamp = (x, a, b) => min(b, max(a, x)), lerp = (a, b, k) => a + (b - a) * k, smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -172,7 +173,7 @@ export function buildPerches(scene) {
   for (const [x, z, y, yaw, wet] of later) station(x, y, z, yaw, 'reed', wet);
   // wet boulders near the bank, where a waterthrush walks
   if (PLACE === 'gorge') { const near = []; for (const [i, [x, z, s]] of ROCKS.entries()) { const e = shore(x, z); if (s < .7 || s > 1.7 || e > -1.5 || e < -9 || near.some(p => hypot(p[0] - x, p[1] - z) < 22)) continue; near.push([x, z]); station(x, max(-.12 * s, height(x, z) - .1) + ROCK_TOP[i % 4] * s * (.8 + (floor(i / 4) * .37 % 1) * .5), z, r() * 7, 'rock', false); } }
-  const g = {}; for (const t of ['snag', 'twig', 'reed']) { if (!items[t].length) continue; const m = new THREE.InstancedMesh(kits[t].build(), toon({ vertexColors: true }), items[t].length); items[t].forEach((k, i) => m.setMatrixAt(i, k)); m.frustumCulled = false; scene.add(m); g[t] = m; }
+  const g = {}; for (const t of ['snag', 'twig', 'reed']) { if (!items[t].length) continue; g[t] = scatter(scene, kits[t].build(), toon({ vertexColors: true }), items[t]); }
   return list;
 }
 
