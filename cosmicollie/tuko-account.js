@@ -1,4 +1,4 @@
-// Tuko account: Google sign-in and cloud saves, shared by Tucker's sites (Farm Hop,
+// Tuko account: Google sign-in and cloud saves, shared by Tuko's sites (Farm Hop,
 // Fractalize Studio, Fantasy Radio Companion, Hearth & Highlands, Broad Lines). This is a
 // copy: the original is farmhop account/tuko-account.js. Firebase does the security: Google
 // signs people in, and Firestore's rules (firestore.rules, next to this file) let

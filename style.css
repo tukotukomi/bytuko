@@ -550,3 +550,6 @@ p { margin: 0; }
 .pick[aria-pressed="true"] { color: var(--text); font-weight: 700; }
 .pick[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--lime); }
 @media (prefers-reduced-motion: reduce) { .pick .face { transition: none; } }
+
+/* Apps with no address to show have no links. */
+#sheet-links:empty { display: none; }

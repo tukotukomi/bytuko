@@ -185,7 +185,7 @@
     var get = document.getElementById("sheet-get");
     get.href = app.url;
     get.textContent = app.action;
-    get.setAttribute("aria-label", app.action + " " + app.name + " at " + app.domain);
+    get.setAttribute("aria-label", app.action + " " + app.name + (app.domain ? " at " + app.domain : ""));
 
     var facts = document.getElementById("sheet-facts");
     facts.textContent = "";
@@ -197,7 +197,7 @@
 
     var links = document.getElementById("sheet-links");
     links.textContent = "";
-    var all = [{ label: app.domain, url: app.url }].concat(app.links || []);
+    var all = (app.domain ? [{ label: app.domain, url: app.url }] : []).concat(app.links || []);
     all.forEach(function (l) {
       var li = el("li");
       var a = el("a", null, l.label);
