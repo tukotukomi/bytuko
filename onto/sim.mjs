@@ -1,5 +1,5 @@
 // A pretend room for the tests: patchy wall, two objects standing off it, a moving phone, room light, blur and noise.
-import * as g from './geom.js?v=4';
+import * as g from './geom.js?v=5';
 export const wall = g.homography([[.25, .12], [1.55, .06], [1.6, .93], [.2, .88]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
 export const things = [{ box: [.45, .3, .8, .75], move: [1.02, 0, .03, 0, 1.01, -.01, 0, 0, 1] }, { box: [1, .45, 1.3, .8], move: [1, 0, -.045, 0, 1, .012, 0, 0, 1] }, { box: [.86, .2, .98, .33], move: [1, 0, .03, 0, 1, 0, 0, 0, 1] }, { box: [.3, .78, .37, .85], move: [1, 0, .03, 0, 1, 0, 0, 0, 1] }];
 export const truth = (x, y) => { const t = things.find(({ box: b }) => x > b[0] && x < b[2] && y > b[1] && y < b[3]), q = g.apply(wall, [x, y]); return t ? g.apply(t.move, q) : q; };

@@ -1,6 +1,6 @@
-import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, hug, settle } from './geom.js?v=4';
-import { sheet, dark, locate, toPlain, carry, expect, bridge, ghost } from './tags.js?v=4';
-import { Light, LOOKS, MEDIA } from './render.js?v=4';
+import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, hug, settle } from './geom.js?v=5';
+import { sheet, dark, locate, toPlain, carry, expect, bridge, ghost } from './tags.js?v=5';
+import { Light, LOOKS, MEDIA } from './render.js?v=5';
 import { sample } from './sample.js';
 
 const $ = id => document.getElementById(id);
@@ -101,7 +101,7 @@ async function sound() {
 /* ---------- finding objects ---------- */
 let reader = null, tracer = null, finder = 'off', run = 0, later = null;
 function hire() {
-  const w = new Worker('segment.js?v=4', { type: 'module' }), calls = new Map(); let n = 0;
+  const w = new Worker('segment.js?v=5', { type: 'module' }), calls = new Map(); let n = 0;
   const fail = t => { calls.forEach(c => c.no(Error(t))); calls.clear(); };
   w.onmessage = ({ data: m }) => {
     if (m.type === 'progress') { if (finder === 'busy') say(`Getting the object finder, ${Math.round(m.part * 100)}%. This happens once.`); }
@@ -392,7 +392,7 @@ async function openScan() {
   $('cam').srcObject = stream; $('cam').play().catch(() => {}); $('scan').hidden = false;
 }
 function closeScan() { stream?.getTracks().forEach(t => t.stop()); stream = null; $('cam').srcObject = null; $('scan').hidden = true; $('scan').classList.remove('running'); $('dots').hidden = true; $('scan-help').hidden = false; }
-const setNote = t => { $('scan-help').firstElementChild.textContent = t || 'Turn the phone sideways and get the whole lit area in view. Your hand is fine, and the lights can stay on. Hold still for a few seconds while the pattern shows.'; };
+const setNote = t => { $('scan-help').firstElementChild.textContent = t || 'Turn the phone sideways and get the whole lit area in view. Hold the phone close to the projector lens, without blocking the light. Your hand is fine, and the lights can stay on. Hold still for a few seconds while the pattern shows.'; };
 const alertBox = t => { if (mode === 'home') $('home').querySelector('p').textContent = t; else say(t); };
 const eye = document.createElement('canvas'); // one canvas for every frame: phones are slow to give canvas memory back
 const camera = (wide = Math.min(1600, $('cam').videoWidth)) => {

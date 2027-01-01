@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body data-mode="home">
 <div id="stage"><canvas id="light"></canvas><svg id="lines"></svg></div>
@@ -79,7 +79,7 @@
 <section id="scan" hidden>
   <video id="cam" playsinline muted autoplay></video>
   <div id="scan-help">
-    <p>Turn the phone sideways and get the whole lit area in view. Your hand is fine, and the lights can stay on. Hold still for a few seconds while the pattern shows.</p>
+    <p>Turn the phone sideways and get the whole lit area in view. Hold the phone close to the projector lens, without blocking the light. Your hand is fine, and the lights can stay on. Hold still for a few seconds while the pattern shows.</p>
     <div class="row"><button id="scan-cancel">Cancel</button><button class="main" id="scan-start">Scan</button></div>
   </div>
   <canvas id="dots" hidden></canvas>
@@ -87,6 +87,6 @@
 
 <input type="file" id="photo-file" accept="image/*" hidden>
 <input type="file" id="media-file" accept="image/*,video/*" hidden>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

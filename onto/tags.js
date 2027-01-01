@@ -1,6 +1,6 @@
 // The scan's markers. Each is a 6 x 6 cell square with a solid rim and 16 cells inside that spell its number, so a single
 // photo is enough to know which marker it is and where its four corners landed. Maths only: runs in Node too.
-import { mul, homography, robustHomography, apply, invert } from './geom.js?v=4';
+import { mul, homography, robustHomography, apply, invert } from './geom.js?v=5';
 
 const PITCH = 7; // cells from one marker to the next: 6 and a gap
 // Extended BCH(16,7): any two numbers differ in at least 6 of 16 cells, so one misread cell is put right.
