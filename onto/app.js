@@ -1,6 +1,6 @@
-import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, hug, settle } from './geom.js?v=5';
-import { sheet, dark, locate, toPlain, carry, expect, bridge, ghost } from './tags.js?v=5';
-import { Light, LOOKS, MEDIA } from './render.js?v=5';
+import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, hug, settle } from './geom.js?v=6';
+import { sheet, dark, locate, toPlain, carry, expect, bridge, ghost } from './tags.js?v=6';
+import { Light, LOOKS, MEDIA } from './render.js?v=6';
 import { sample } from './sample.js';
 
 const $ = id => document.getElementById(id);
@@ -101,7 +101,7 @@ async function sound() {
 /* ---------- finding objects ---------- */
 let reader = null, tracer = null, finder = 'off', run = 0, later = null;
 function hire() {
-  const w = new Worker('segment.js?v=5', { type: 'module' }), calls = new Map(); let n = 0;
+  const w = new Worker('segment.js?v=6', { type: 'module' }), calls = new Map(); let n = 0;
   const fail = t => { calls.forEach(c => c.no(Error(t))); calls.clear(); };
   w.onmessage = ({ data: m }) => {
     if (m.type === 'progress') { if (finder === 'busy') say(`Getting the object finder, ${Math.round(m.part * 100)}%. This happens once.`); }

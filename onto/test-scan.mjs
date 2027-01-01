@@ -1,6 +1,6 @@
 // The scan, in a pretend room. Cases run side by side: node test-scan.mjs
 import assert from 'node:assert'; import { spawn } from 'node:child_process';
-import * as g from './geom.js?v=5'; import { sheet, dark, locate, toPlain, carry, expect, bridge, ghost } from './tags.js?v=5'; import { shoot, reseed, sheetLight, truth, things, wall } from './sim.mjs';
+import * as g from './geom.js?v=6'; import { sheet, dark, locate, toPlain, carry, expect, bridge, ghost } from './tags.js?v=6'; import { shoot, reseed, sheetLight, truth, things, wall } from './sim.mjs';
 const CASES = {
   'dark room, still': {}, 'lamp on, handheld': { room: .5, shake: .02 }, 'bright room': { room: 5, shake: .01 }, 'shaky hand': { room: .5, shake: .06 },
   'phone tilted 8 degrees': { room: .5, shake: .01, tilt: .14 }, 'turning while it shoots': { room: .5, shake: .01, turn: .02 }, 'further back': { room: .5, shake: .01, back: 1.5 }, 'grainy camera': { room: 2, shake: .01, noise: 6 }, 'photos swapped by a slow projector': { room: .5, shake: .01, swap: true },

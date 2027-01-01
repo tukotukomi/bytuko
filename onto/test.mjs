@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import * as g from './geom.js?v=5';
+import * as g from './geom.js?v=6';
 const near = (a, b, e) => assert(Math.hypot(a[0] - b[0], a[1] - b[1]) < e, `${a} vs ${b}`);
 // homography, inverse, and one dot knocked off the wall
 const H = [1.3, .1, -.2, .05, 1.2, -.1, .12, -.08, 1];
