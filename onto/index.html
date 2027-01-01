@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body data-mode="home">
 <div id="stage"><canvas id="light"></canvas><svg id="lines"></svg></div>
@@ -68,7 +68,7 @@
 
 <dialog id="how">
   <h2>Line up the light</h2>
-  <p>Turn your phone sideways so the picture fills the projector. Onto can then flash a grid of dots and use the camera to work out where everything is. Or drag the outlines into place yourself.</p>
+  <p>Turn your phone sideways so the picture fills the projector. Onto can then show a pattern for a few seconds and use the camera to work out where everything is. Or drag the outlines into place yourself.</p>
   <div class="stack">
     <button class="main" id="how-scan">Line up with the camera</button>
     <button id="how-eye">Line up by eye</button>
@@ -79,7 +79,7 @@
 <section id="scan" hidden>
   <video id="cam" playsinline muted autoplay></video>
   <div id="scan-help">
-    <p>Turn the phone sideways and get the whole lit area in view. Prop it up so it stays still for about eight seconds.</p>
+    <p>Turn the phone sideways and get the whole lit area in view. Your hand is fine, and the lights can stay on. Hold still for a few seconds while the pattern shows.</p>
     <div class="row"><button id="scan-cancel">Cancel</button><button class="main" id="scan-start">Scan</button></div>
   </div>
   <canvas id="dots" hidden></canvas>
@@ -87,6 +87,6 @@
 
 <input type="file" id="photo-file" accept="image/*" hidden>
 <input type="file" id="media-file" accept="image/*,video/*" hidden>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

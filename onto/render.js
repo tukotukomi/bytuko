@@ -1,5 +1,5 @@
 // Draws light. Every lit thing is one rectangle whose distance field says where its edges are.
-import { mul, bounds, field, homography } from './geom.js?v=2';
+import { mul, bounds, field, homography } from './geom.js?v=3';
 
 export const LOOKS = ['Flow', 'Trace', 'Ripple', 'Fractal', 'Awaken', 'Relief', 'Caustics', 'Sparks', 'Scan', 'Glow'];
 export const MEDIA = 10;

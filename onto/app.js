@@ -1,5 +1,6 @@
-import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, BITS, dotGrid, litIn, readDots, settle } from './geom.js?v=2';
-import { Light, LOOKS, MEDIA } from './render.js?v=2';
+import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, settle } from './geom.js?v=3';
+import { sheet, dark, locate, ghost } from './tags.js?v=3';
+import { Light, LOOKS, MEDIA } from './render.js?v=3';
 import { sample } from './sample.js';
 
 const $ = id => document.getElementById(id);
@@ -100,7 +101,7 @@ async function sound() {
 /* ---------- finding objects ---------- */
 let reader = null, tracer = null, finder = 'off', run = 0, later = null;
 function hire() {
-  const w = new Worker('segment.js?v=2', { type: 'module' }), calls = new Map(); let n = 0;
+  const w = new Worker('segment.js?v=3', { type: 'module' }), calls = new Map(); let n = 0;
   const fail = t => { calls.forEach(c => c.no(Error(t))); calls.clear(); };
   w.onmessage = ({ data: m }) => {
     if (m.type === 'progress') { if (finder === 'busy') say(`Getting the object finder, ${Math.round(m.part * 100)}%. This happens once.`); }
@@ -376,7 +377,7 @@ function lineup(on = !lining) {
 }
 function leave() { awake?.release(); awake = null; if (document.fullscreenElement) document.exitFullscreen(); lining = false; $('lineup').textContent = 'Line up'; setMode('scene'); hint(); save(); }
 
-/* ---------- scanning: many dots, one camera ---------- */
+/* ---------- scanning: a sheet of markers, one camera ---------- */
 let stream = null;
 async function openScan() {
   $('how').close(); setNote();
@@ -386,43 +387,70 @@ async function openScan() {
   $('cam').srcObject = stream; $('cam').play().catch(() => {}); $('scan').hidden = false;
 }
 function closeScan() { stream?.getTracks().forEach(t => t.stop()); stream = null; $('cam').srcObject = null; $('scan').hidden = true; $('scan').classList.remove('running'); $('dots').hidden = true; $('scan-help').hidden = false; }
-const setNote = t => { $('scan-help').firstElementChild.textContent = t || 'Turn the phone sideways and get the whole lit area in view. Prop it up so it stays still for about eight seconds.'; };
+const setNote = t => { $('scan-help').firstElementChild.textContent = t || 'Turn the phone sideways and get the whole lit area in view. Your hand is fine, and the lights can stay on. Hold still for a few seconds while the pattern shows.'; };
 const alertBox = t => { if (mode === 'home') $('home').querySelector('p').textContent = t; else say(t); };
 const eye = document.createElement('canvas'); // one canvas for every frame: phones are slow to give canvas memory back
-const camera = wide => {
-  const v = $('cam'); if (!wide) return shrink(v, v.videoWidth, v.videoHeight);
-  const h = Math.round(wide * v.videoHeight / v.videoWidth); if (eye.width !== wide || eye.height !== h) { eye.width = wide; eye.height = h; }
+const camera = (wide = Math.min(1600, $('cam').videoWidth)) => {
+  const v = $('cam'), h = Math.round(wide * v.videoHeight / v.videoWidth); if (eye.width !== wide || eye.height !== h) { eye.width = wide; eye.height = h; }
   eye.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, wide, h); return eye;
 };
 
-// show(list of dots | 'light') changes the projector; grab(width) photographs the room. Both are swapped out in tests.
-export async function measure(show, grab, dots, pause = 420) {
-  const gray = () => {
-    const c = grab(960), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, o = new Float32Array(c.width * c.height);
+// A photo of the room only counts once the camera has delivered a frame newer than the change on the wall.
+const fresh = () => new Promise((ok, no) => {
+  const v = $('cam'); if (!v.requestVideoFrameCallback) return ok();
+  const t = setTimeout(() => no(Error('stalled')), 2500); v.requestVideoFrameCallback(() => { clearTimeout(t); ok(); });
+});
+
+// Shows the sheet, plain light, then the sheet's opposite, and repeats until one round is good. Every round stands alone,
+// so the phone may drift: the plain photo is taken between the other two and the markers are placed halfway.
+// show('sheet' | 'plain' | 'opposite') changes the projector; grab() photographs the room. Both are swapped out in tests.
+export async function measure(show, grab, marks, hold = 480, newest = fresh) {
+  const keep = document.createElement('canvas'), began = performance.now(); let best = null, seen = 0, w, h; const log = measure.log = []; // markers, movement, leftover pattern, time: for ?debug
+  const gray = async what => {
+    show(what); await wait(hold); await newest();
+    const c = grab(), d = c.getContext('2d').getImageData(0, 0, w = c.width, h = c.height).data, o = new Float32Array(w * h);
     for (let i = 0; i < o.length; i++) o[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
-    gray.w = c.width; gray.h = c.height; return o;
+    return { o, c };
   };
-  show([]); await wait(pause * 2); const dark = gray();
-  show(dots); await wait(pause * 1.5); const all = gray(), bits = [];
-  for (let b = 0; b < BITS; b++) { const pair = []; for (const flip of [false, true]) { show(litIn(dots, b, flip)); await wait(pause); pair.push(gray()); } bits.push(pair); }
-  show('light'); await wait(pause * 2.2);
-  const full = gray(), photo = grab(), { w, h } = gray;
-  const seen = readDots({ dark, all, full, bits }, w, h, dots).map(d => ({ ...d, at: [d.at[0] * w / h, d.at[1]] }));
-  return { photo, dots: seen, fit: robustHomography(seen.map(d => d.at), seen.map(d => d.to), .012) };
+  let one = (await gray('sheet')).o, turn = 'opposite';
+  for (let round = 0; round < 7 && performance.now() - began < 22000; round++) {
+    const mid = await gray('plain'), photo = mid.c, plain = mid.o;
+    const spare = document.createElement('canvas'); spare.width = w; spare.height = h; spare.getContext('2d').drawImage(photo, 0, 0);
+    const two = (await gray(turn)).o, got = locate(one, two, w, h, marks), stain = got.tags.size > 11 ? ghost(plain, w, h, marks) : 0;
+    seen = Math.max(seen, got.tags.size);
+    log.push([got.tags.size, +got.moved.toFixed(3), +stain.toFixed(2), Math.round(performance.now() - began)]);
+    if (got.tags.size > 11 && stain < .05) {
+      const score = got.tags.size / marks.length - got.moved * 12;
+      if (!best || score > best.score) { best = { ...got, score, w, h }; keep.width = w; keep.height = h; keep.getContext('2d').drawImage(spare, 0, 0); }
+    } else hold = Math.min(1100, hold + 200); // the wall may be showing things later than we think
+    spare.width = spare.height = 0;
+    if (best && best.score > (round < 2 ? .4 : .2)) break;
+    one = two; turn = turn === 'sheet' ? 'opposite' : 'sheet';
+  }
+  if (!best) return { seen };
+  const dots = [...best.tags].map(([id, q]) => ({ at: q.map(([x, y]) => [x / best.h, y / best.h]), to: marks[id].corners }));
+  return { photo: keep, dots, seen: dots.length, moved: best.moved, fit: robustHomography(dots.flatMap(d => d.at), dots.flatMap(d => d.to), .012) };
 }
-function paintDots(what) {
-  const c = $('dots'), g = c.getContext('2d'), q = Math.min(2, devicePixelRatio || 1), w = innerWidth * q, h = innerHeight * q;
+function paintSheet(what, marks) {
+  const c = $('dots'), g = c.getContext('2d'), q = Math.min(2, devicePixelRatio || 1), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q);
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  g.fillStyle = what === 'light' ? '#d8d8d8' : '#000'; g.fillRect(0, 0, w, h);
-  if (what !== 'light') { g.fillStyle = '#fff'; for (const [x, y] of what) { g.beginPath(); g.arc(x * w, y * h, Math.min(w, h) * .026, 0, 7); g.fill(); } }
+  g.fillStyle = what === 'opposite' ? '#000' : '#fff'; g.fillRect(0, 0, w, h);
+  if (what === 'plain') return;
+  g.fillStyle = what === 'opposite' ? '#fff' : '#000';
+  for (const m of marks) for (let r = 0; r < 6; r++) for (let k = 0; k < 6; k++) if (dark(m.id, k, r)) {
+    const x = Math.round((m.x + k * m.cell) * h), y = Math.round((m.y + r * m.cell) * h); g.fillRect(x, y, Math.round((m.x + (k + 1) * m.cell) * h) - x, Math.round((m.y + (r + 1) * m.cell) * h) - y);
+  }
 }
 async function runScan() {
   const size = [innerWidth, innerHeight].join();
   $('scan').classList.add('running'); $('scan-help').hidden = true; $('dots').hidden = false;
-  const got = await measure(paintDots, camera, dotGrid(upright()));
+  const marks = sheet(innerWidth / innerHeight);
+  let got; try { got = await measure(what => paintSheet(what, marks), camera, marks); } catch (e) { console.warn('scan', e); got = { stalled: true }; }
   const again = t => { $('scan').classList.remove('running'); $('scan-help').hidden = false; $('dots').hidden = true; setNote(t); };
   if (size !== [innerWidth, innerHeight].join()) return again('The phone turned during the scan. Keep it on its side and try again.');
-  if (!got.fit || got.fit.inliers < 8) return again(`Only ${got.dots.length} of 54 dots were clear. Dim the room, check that the camera sees all of the lit area, and keep the phone still.`);
+  if (got.stalled) return again('The camera stopped sending pictures. Tap Cancel, then start the scan again.');
+  if (!got.fit && got.seen < 3) return again('The camera could not see the pattern. Check that the wall shows the same picture as your phone, and that the camera is pointed at it.');
+  if (!got.fit || got.fit.inliers < 24) return again(`Only ${got.seen} of ${marks.length} markers were readable. Move closer, so the lit area nearly fills the picture, and face it more directly.`);
   closeScan();
   await start(got.photo, { H: got.fit.m, dots: got.dots, upright: upright() });
 }
@@ -446,7 +474,7 @@ async function loadLast() {
   const photo = await readPhoto(d.photo), objects = [];
   for (const { blob, ...o } of d.objects) objects.push({ ...o, media: blob ? await loadMedia(blob).catch(() => null) : null });
   serial = Math.max(0, ...objects.map(o => o.id)) + 1; S.mood = d.mood; S.wall = d.wall;
-  start(photo, { found: d.maybe, objects, H: d.H, dots: d.dots || [], upright: d.upright });
+  start(photo, { found: d.maybe, objects, H: d.H, dots: (d.dots || []).filter(m => m.at.length === 4), upright: d.upright });
   finder = 'warming'; const me = run; // get the finder ready again so taps work
   study(me).then(ok => { if (ok) { finder = 'on'; hint(); if (later) askAt(later); later = null; } }, () => { if (me === run) { finder = 'failed'; hint(); } });
 }
