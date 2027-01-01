@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Onto</title>
+<meta name="description" content="Point a projector at your room, tap real objects, and light them up. Runs in the browser.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Onto">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body data-mode="home">
+<div id="stage"><canvas id="light"></canvas><svg id="lines"></svg></div>
+
+<section id="home">
+  <h1>Onto</h1>
+  <p>Point your projector at the room. Tap real things to light them up.</p>
+  <div class="stack">
+    <button class="main" id="go-scan">Scan with the projector</button>
+    <button id="go-photo">Use a photo</button>
+    <button id="go-sample">Try this scene</button>
+    <button id="go-last" hidden>Open your last scene</button>
+  </div>
+</section>
+
+<header id="top">
+  <button id="back" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a6 6 0 010 12"  transform="translate(0 -3)"/></svg></button>
+  <p id="say" role="status"></p>
+  <button class="main" id="project">Project</button>
+</header>
+
+<aside id="tray">
+  <div id="tray-scene">
+    <div class="row tools">
+      <button id="all">Light all</button>
+      <button id="draw" aria-pressed="false">Draw</button>
+      <button id="wall" aria-pressed="false">Wall</button>
+      <button id="sound" aria-pressed="false">Sound</button>
+    </div>
+    <div class="row moods" id="moods" role="group" aria-label="Mood"></div>
+  </div>
+  <div id="tray-object" hidden>
+    <div class="row tools">
+      <button id="done">Done</button>
+      <button id="media">Photo or video</button>
+      <button id="remove">Remove</button>
+    </div>
+    <div class="row looks" id="looks" role="group" aria-label="Look"></div>
+    <div class="row pals" id="pals" role="group" aria-label="Colors"></div>
+    <label class="fit">Edge <input type="range" id="grow" min="-30" max="30" value="0" aria-label="Move the edge in or out"></label>
+  </div>
+</aside>
+
+<nav id="bar">
+  <button id="exit">Exit</button>
+  <button id="prev" aria-label="Previous mood"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <span id="mood-name"></span>
+  <button id="next" aria-label="Next mood"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="sound2" aria-pressed="false">Sound</button>
+  <button id="lineup" aria-pressed="false">Line up</button>
+</nav>
+
+<dialog id="how">
+  <h2>Line up the light</h2>
+  <p>Turn your phone sideways so the picture fills the projector. Onto can then flash nine dots and use the camera to work out where everything is. Or drag the outlines into place yourself.</p>
+  <div class="stack">
+    <button class="main" id="how-scan">Line up with the camera</button>
+    <button id="how-eye">Line up by eye</button>
+    <button id="how-close">Not now</button>
+  </div>
+</dialog>
+
+<section id="scan" hidden>
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="scan-help">
+    <p>Turn the phone sideways and get the whole lit area in view. Prop it up so it stays still for about seven seconds.</p>
+    <div class="row"><button id="scan-cancel">Cancel</button><button class="main" id="scan-start">Scan</button></div>
+  </div>
+  <canvas id="dots" hidden></canvas>
+</section>
+
+<input type="file" id="photo-file" accept="image/*" hidden>
+<input type="file" id="media-file" accept="image/*,video/*" hidden>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
