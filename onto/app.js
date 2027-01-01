@@ -1,5 +1,5 @@
-import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, findDot } from './geom.js';
-import { Light, LOOKS, MEDIA } from './render.js';
+import { IDENT, mul, apply, invert, homography, robustHomography, area, bounds, inside, iou, contour, simplify, tidy, BITS, dotGrid, litIn, readDots, settle } from './geom.js?v=2';
+import { Light, LOOKS, MEDIA } from './render.js?v=2';
 import { sample } from './sample.js';
 
 const $ = id => document.getElementById(id);
@@ -12,7 +12,7 @@ const MOODS = [
   { name: 'Ghost', colors: ['#33457d', '#b9c6ff', '#ffffff'], looks: [4, 1, 7, 4, 5], wall: 7 },
   { name: 'Parade', colors: ['#ffb000', '#ff2f5e', '#2de0a5'], looks: [5, 3, 8, 1, 6], wall: 2 }
 ];
-const S = { photo: null, aspect: 16 / 9, objects: [], maybe: [], mood: 2, wall: false, H: null, upright: false, picked: null, isSample: false };
+const S = { photo: null, aspect: 16 / 9, objects: [], maybe: [], mood: 2, wall: false, H: null, dots: [], upright: false, picked: null, isSample: false };
 const past = [];
 let mode = 'home', drawing = null, lining = false, drag = null, hold = 0, drawMode = false, serial = 1;
 
@@ -24,6 +24,9 @@ let wallShape = null;
 light.onrestore = () => { light.setPhoto(S.photo); S.objects.forEach(o => { o.shape = null; if (o.media) { o.media.tex = null; } }); wallShape = null; };
 
 const outline = o => o.poly;
+// On the projector, an object sits where the scan saw it, plus any nudge by hand.
+const shift = o => { const n = o.nudge && [1, 0, o.nudge[0], 0, 1, o.nudge[1], 0, 0, 1]; return n && o.fit ? mul(n, o.fit) : n || o.fit || null; };
+const refit = o => { o.fit = S.H && S.dots.length ? settle(o.poly, S.dots, S.H) : null; };
 function prepare(o) {
   o.shape ||= light.shape([o.poly], { kind: o.kind });
   if (o.media && !o.media.tex) { o.media.tex = light.texture(); o.media.fresh = true; }
@@ -37,7 +40,7 @@ const colorsOf = o => MOODS[o.pal ?? S.mood].colors;
 function items() {
   const list = S.objects.map((o, i) => {
     prepare(o);
-    return { shape: o.shape, look: lookOf(o, i), colors: colorsOf(o), grow: o.grow, seed: o.id, media: o.media, size: Math.abs(area(o.poly)), warp: o.nudge && mode === 'project' ? [1, 0, o.nudge[0], 0, 1, o.nudge[1], 0, 0, 1] : null };
+    return { shape: o.shape, look: lookOf(o, i), colors: colorsOf(o), grow: o.grow, seed: o.id, media: o.media, size: Math.abs(area(o.poly)), warp: mode === 'project' ? shift(o) : null };
   }).sort((a, b) => b.size - a.size);
   if (S.wall) {
     wallShape ||= light.shape(S.objects.map(outline), { wall: [0, 0, S.aspect, 1] });
@@ -95,21 +98,41 @@ async function sound() {
 }
 
 /* ---------- finding objects ---------- */
-let worker, calls = new Map(), callId = 0, finder = 'off', run = 0;
-function brain(type, data = {}, transfer = []) {
-  if (!worker) {
-    worker = new Worker('segment.js?v=1', { type: 'module' });
-    const files = {};
-    worker.onmessage = ({ data: m }) => {
-      if (m.type === 'progress') {
-        files[m.file] = m; const f = Object.values(files), part = f.reduce((s, x) => s + x.loaded, 0) / f.reduce((s, x) => s + x.total, 0);
-        if (finder === 'busy') say(`Getting the object finder, ${Math.round(part * 100)}%. This happens once.`);
-      } else if (m.type === 'looking') { if (finder === 'busy') say('Looking for objects'); }
-      else { const c = calls.get(m.id); calls.delete(m.id); m.error ? c?.reject(Error(m.error)) : c?.resolve(m.result); }
-    };
-    worker.onerror = e => { calls.forEach(c => c.reject(Error(e.message || 'worker'))); calls.clear(); worker = null; };
-  }
-  return new Promise((resolve, reject) => { calls.set(++callId, { resolve, reject }); worker.postMessage({ id: callId, type, ...data }, transfer); });
+let reader = null, tracer = null, finder = 'off', run = 0, later = null;
+function hire() {
+  const w = new Worker('segment.js?v=2', { type: 'module' }), calls = new Map(); let n = 0;
+  const fail = t => { calls.forEach(c => c.no(Error(t))); calls.clear(); };
+  w.onmessage = ({ data: m }) => {
+    if (m.type === 'progress') { if (finder === 'busy') say(`Getting the object finder, ${Math.round(m.part * 100)}%. This happens once.`); }
+    else if (m.type === 'looking') { if (finder === 'busy') say('Looking for objects'); }
+    else { const c = calls.get(m.id); calls.delete(m.id); m.error ? c?.no(Error(m.error)) : c?.ok(m.result); }
+  };
+  w.onerror = e => fail(e.message || 'worker');
+  return {
+    ask: (type, data = {}, move = []) => new Promise((ok, no) => { calls.set(++n, { ok, no }); w.postMessage({ id: n, type, ...data }, move); }),
+    quit() { w.terminate(); fail('stopped'); }
+  };
+}
+// If the phone closes the page while a photo is being read, the note is still there next time, and that visit goes without.
+const NOTE = 'onto-reading', note = v => { try { v ? localStorage.setItem(NOTE, v) : localStorage.removeItem(NOTE); } catch { /* private mode */ } };
+let crashed = false; try { crashed = !!localStorage.getItem(NOTE); } catch { /* private mode */ }
+note('');
+addEventListener('pagehide', () => note('')); // leaving on purpose is not a crash, nor is being closed in the background
+document.addEventListener('visibilitychange', () => note(!document.hidden && reader ? '1' : ''));
+
+// Reads the photo, then closes the worker that did it before opening the one that traces.
+async function study(me) {
+  if (crashed) throw Error('closed the page last time');
+  reader?.quit(); tracer?.quit(); tracer = null;
+  const k = Math.min(1, 1024 / Math.max(S.photo.width, S.photo.height)), c = document.createElement('canvas'), w = c.width = Math.round(S.photo.width * k), h = c.height = Math.round(S.photo.height * k);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(S.photo, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data.buffer; c.width = c.height = 0;
+  const mine = reader = hire(); let seen;
+  note('1');
+  try { seen = await mine.ask('read', { pixels: px, w, h }, [px]); } finally { mine.quit(); if (reader === mine) { reader = null; note(''); } }
+  if (me !== run) return false;
+  const t = tracer = hire(); await t.ask('hold', { seen, w, h }, [seen.buffer]);
+  return me === run;
 }
 const toScene = p => p.map(([x, y]) => [x * S.aspect, y]);
 const clean = raw => tidy(toScene(raw));
@@ -124,27 +147,25 @@ function backdrop(p) {
   return out > .5 || iou(p, lit) > .6;
 }
 async function findAll() {
-  const me = ++run; S.maybe = []; finder = 'busy'; say('Getting the object finder'); lines();
+  const me = ++run; S.maybe = []; finder = 'busy'; later = null; say('Getting the object finder'); ready(); lines();
   try {
-    const k = Math.min(1, 1024 / Math.max(S.photo.width, S.photo.height)), c = document.createElement('canvas');
-    c.width = Math.round(S.photo.width * k); c.height = Math.round(S.photo.height * k);
-    const g = c.getContext('2d'); g.drawImage(S.photo, 0, 0, c.width, c.height);
-    const px = g.getImageData(0, 0, c.width, c.height).data.buffer;
-    await brain('look', { pixels: px, w: c.width, h: c.height }, [px]);
-    if (me !== run) return;
+    if (!await study(me)) return;
     finder = 'on';
-    const nx = S.aspect > 1 ? 9 : 6, ny = S.aspect > 1 ? 6 : 9, grid = [];
+    if (later) { const p = later; later = null; await askAt(p); }
+    const nx = S.aspect > 1 ? 9 : 5, ny = S.aspect > 1 ? 5 : 9, grid = [];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) grid.push([(i + .5) / nx, (j + .5) / ny]);
-    const spread = grid.map((_, i) => grid[i * 23 % grid.length]); // jump around, so the first results cover the whole photo
+    for (let j = 1; j < ny; j++) for (let i = 1; i < nx; i++) grid.push([i / nx, j / ny]); // and between those, so nothing small hides between rows
+    let spread = grid.map((_, i) => grid[i * 30 % grid.length]); // jump around, so the first results cover the whole photo
     let kept = [];
-    for (let i = 0; i < grid.length; i += 9) {
-      const got = await brain('points', { points: spread.slice(i, i + 9) });
+    while (spread.length) {
+      const got = await tracer.ask('trace', { points: spread.splice(0, 3) });
       if (me !== run) return;
-      kept = kept.concat(got.filter(f => f.score > .84 && f.steady > .8 && f.size > .003 && f.size < .45 && f.solid > .75).map(f => ({ ...f, rough: simplify(f.poly, .004) })));
+      kept = kept.concat(got.filter(f => f.score > .84 && f.steady > (f.size < .02 ? .62 : .8) && f.size > .0015 && f.size < .45 && f.solid > .75).map(f => ({ ...f, rough: simplify(f.poly, .004) })));
       kept.sort((a, b) => b.score * b.steady - a.score * a.steady);
       const pick = [];
-      for (const f of kept) if (pick.length < 16 && !pick.some(p => iou(p.rough, f.rough, 24) > .6)) pick.push(f);
+      for (const f of kept) if (pick.length < 32 && !pick.some(p => iou(p.rough, f.rough, 24) > .6)) pick.push(f);
       kept = pick;
+      spread = spread.filter(p => !kept.some(f => f.size < .06 && inside(f.rough, ...p))); // already have what is there
       S.maybe = kept.map(f => f.neat ??= clean(f.poly)).filter(m => !backdrop(m.poly) && !S.objects.some(o => iou(o.poly, m.poly, 32) > .7));
       say(`Found ${S.maybe.length} so far`); ready(); lines();
     }
@@ -152,7 +173,8 @@ async function findAll() {
   } catch (e) {
     console.warn('object finder', e);
     if (me !== run) return;
-    finder = 'failed'; say('The object finder could not load. Tap something to trace it by color, or use Draw.');
+    finder = 'failed';
+    say(crashed ? 'Onto closed while finding objects last time, so that is off for now. Tap something to trace it by color, or use Draw.' : 'The object finder could not load. Tap something to trace it by color, or use Draw.');
   }
 }
 // No model: grow outwards from the tap through similar color.
@@ -173,9 +195,9 @@ function byColor([x, y]) {
 }
 async function askAt(p) {
   const uv = [p[0] / S.aspect, p[1]]; let raw = null;
-  if (finder === 'busy' || finder === 'warming') return say('Still looking. Try again in a moment, or use Draw.');
+  if (finder === 'busy' || finder === 'warming') { later = p; return say('Almost ready. That one is next.'); }
   if (finder === 'on') try {
-    const got = (await brain('points', { points: [uv] })).filter(f => f.size < .7 && f.size > .0008);
+    const got = (await tracer.ask('trace', { points: [uv] })).filter(f => f.size < .7 && f.size > .0008);
     got.sort((a, b) => b.score + b.steady - a.score - a.steady); raw = got[0]?.poly;
   } catch { /* fall through to color */ }
   raw ||= byColor(uv);
@@ -187,7 +209,7 @@ async function askAt(p) {
 const snap = () => { past.push(S.objects.map(o => ({ ...o, shape: null }))); if (past.length > 40) past.shift(); $('undo').disabled = false; };
 function add(list) {
   snap();
-  for (const m of list) S.objects.push({ id: serial++, poly: m.poly, kind: m.kind, look: null, pal: null, grow: 0, nudge: null, media: null });
+  for (const m of list) { const o = { id: serial++, poly: m.poly, kind: m.kind, look: null, pal: null, grow: 0, nudge: null, media: null }; refit(o); S.objects.push(o); }
   S.maybe = S.maybe.filter(m => !list.includes(m)); touched(); hint(); lines(); save();
 }
 const ready = () => { $('all').disabled = !S.maybe.length; $('project').disabled = !S.objects.length && !S.wall; };
@@ -202,9 +224,9 @@ function setMode(m) {
   mode = m; document.body.dataset.mode = m; lining = false; drawMode = false; drag = drawing = null; S.picked = null;
   $('draw').setAttribute('aria-pressed', false); $('lineup').setAttribute('aria-pressed', false); tray(); lines();
 }
-function open(photo, { found = [], objects = [], H = null, upright = false, isSample = false } = {}) {
-  run++; S.objects.forEach(reshape); past.length = 0; $('undo').disabled = true;
-  Object.assign(S, { photo, aspect: photo.width / photo.height, objects, maybe: found, H, upright, picked: null, isSample });
+function open(photo, { found = [], objects = [], H = null, dots = [], upright = false, isSample = false } = {}) {
+  run++; later = null; reader?.quit(); S.objects.forEach(reshape); past.length = 0; $('undo').disabled = true;
+  Object.assign(S, { photo, aspect: photo.width / photo.height, objects, maybe: found, H, dots, upright, picked: null, isSample });
   light.setPhoto(photo); touched(); thumbsSoon();
 }
 async function start(photo, opts) { open(photo, opts); setMode('scene'); hint(); save(); if (!opts?.found) await findAll(); }
@@ -221,7 +243,7 @@ function shrink(src, w, h) {
 const px = ([x, y]) => [x * canvas.clientWidth, y * canvas.clientHeight];
 const path = (poly, m) => 'M' + poly.map(p => px(apply(m, p)).map(v => v.toFixed(1)).join(' ')).join('L') + 'Z';
 const grips = () => { const o = S.picked; return mode === 'scene' && o && o.poly.length <= 10 ? o.poly : []; };
-const withNudge = o => (o.nudge ? mul([1, 0, o.nudge[0], 0, 1, o.nudge[1], 0, 0, 1], view()) : view());
+const withNudge = o => { const s = shift(o); return s ? mul(s, view()) : view(); };
 function lineupGrips() {
   const pts = S.objects.flatMap(o => o.poly.map(p => apply(view(), p)));
   const b = pts.length ? bounds(pts) : [.2, .2, .8, .8], c = (v, top) => Math.min(top, Math.max(.06, v));
@@ -258,7 +280,7 @@ $('stage').addEventListener('pointerdown', e => {
     if (g >= 0) { snap(); drag.grip = g; }
   } else if (lining) {
     const g = near(lining, at, 34);
-    if (g >= 0) { drag.corner = g; drag.H = view(); drag.base = lining.map(p => [...p]); }
+    if (g >= 0) { drag.corner = g; drag.H = view(); drag.base = lining.map(p => [...p]); drag.fits = S.objects.map(o => o.fit); }
     else if ((S.picked = under(S.objects, at, withNudge) || null)) { drag.obj = S.picked; drag.was = S.picked.nudge || [0, 0]; }
     lines();
   }
@@ -274,7 +296,10 @@ $('stage').addEventListener('pointermove', e => {
   } else if (drag.corner >= 0) {
     const to = drag.base.map((p, i) => (i === drag.corner ? at : p)), g = homography(drag.base, to);
     const turns = to.map((p, i) => { const q = to[(i + 1) % 4], r = to[(i + 2) % 4]; return (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); });
-    if (g && turns.every(v => v > .002)) { S.H = mul(g, drag.H); lining = to; lines(); } // never let the corners cross
+    if (g && turns.every(v => v > .002)) {
+      const back = invert(g); S.H = mul(g, drag.H); S.dots = []; lining = to; // the scan's dots no longer apply, but what they taught us does
+      S.objects.forEach((o, i) => { o.fit = drag.fits[i] && mul(mul(g, drag.fits[i]), back); }); lines();
+    } // never let the corners cross
   } else if (drag.obj && drag.moved) { drag.obj.nudge = [drag.was[0] + at[0] - drag.from[0], drag.was[1] + at[1] - drag.from[1]]; lines(); }
 });
 const lift = e => {
@@ -286,7 +311,7 @@ const lift = e => {
       if (p.length > 6 && Math.abs(area(p)) > .0008) { toggleDraw(false); add([tidy(simplify(p, .002))]); } else { say('Draw all the way around the object.'); lines(); }
       return;
     }
-    if (d.grip >= 0) return save();
+    if (d.grip >= 0) { if (S.dots.length) refit(S.picked); return save(); }
     if (e.type === 'pointercancel' || d.moved) return;
     const hit = under([...S.objects, ...S.maybe], d.at, view), p = apply(invert(view()), d.at);
     if (!hit) { if (S.picked) return pick(null); if (p[0] > 0 && p[0] < S.aspect && p[1] > 0 && p[1] < 1) { say('Tracing it'); askAt(p); } return; }
@@ -342,8 +367,7 @@ async function keepAwake() { try { awake = await navigator.wakeLock?.request('sc
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'project') keepAwake(); });
 function showBar(on, ms = 4000) { $('bar').classList.toggle('away', !on); hold = on ? performance.now() + ms : 0; }
 function project(byEye = false) {
-  if (!S.H) S.H = fitView();
-  setMode('project'); keepAwake(); S.upright = upright();
+  setMode('project'); if (!S.H) S.H = fitView(); keepAwake(); S.upright = upright();
   document.documentElement.requestFullscreen?.().catch(() => {});
   if (byEye) lineup(true); else showBar(true, 2500);
 }
@@ -352,8 +376,7 @@ function lineup(on = !lining) {
 }
 function leave() { awake?.release(); awake = null; if (document.fullscreenElement) document.exitFullscreen(); lining = false; $('lineup').textContent = 'Line up'; setMode('scene'); hint(); save(); }
 
-/* ---------- scanning: nine dots, one camera ---------- */
-const DOTS = [.12, .5, .88].flatMap(y => [.08, .5, .92].map(x => [x, y]));
+/* ---------- scanning: many dots, one camera ---------- */
 let stream = null;
 async function openScan() {
   $('how').close(); setNote();
@@ -363,42 +386,45 @@ async function openScan() {
   $('cam').srcObject = stream; $('cam').play().catch(() => {}); $('scan').hidden = false;
 }
 function closeScan() { stream?.getTracks().forEach(t => t.stop()); stream = null; $('cam').srcObject = null; $('scan').hidden = true; $('scan').classList.remove('running'); $('dots').hidden = true; $('scan-help').hidden = false; }
-const setNote = t => { $('scan-help').firstElementChild.textContent = t || 'Turn the phone sideways and get the whole lit area in view. Prop it up so it stays still for about seven seconds.'; };
+const setNote = t => { $('scan-help').firstElementChild.textContent = t || 'Turn the phone sideways and get the whole lit area in view. Prop it up so it stays still for about eight seconds.'; };
 const alertBox = t => { if (mode === 'home') $('home').querySelector('p').textContent = t; else say(t); };
-const camera = () => shrink($('cam'), $('cam').videoWidth, $('cam').videoHeight);
+const eye = document.createElement('canvas'); // one canvas for every frame: phones are slow to give canvas memory back
+const camera = wide => {
+  const v = $('cam'); if (!wide) return shrink(v, v.videoWidth, v.videoHeight);
+  const h = Math.round(wide * v.videoHeight / v.videoWidth); if (eye.width !== wide || eye.height !== h) { eye.width = wide; eye.height = h; }
+  eye.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, wide, h); return eye;
+};
 
-// show(dot | 'dark' | 'light') changes the projector; grab() photographs the room. Both are swapped out in tests.
-export async function measure(show, grab, settle = 420) {
-  const gray = c => {
-    const w = 480, h = Math.round(w * c.height / c.width), s = document.createElement('canvas'); s.width = w; s.height = h;
-    const g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, o = new Float32Array(w * h);
+// show(list of dots | 'light') changes the projector; grab(width) photographs the room. Both are swapped out in tests.
+export async function measure(show, grab, dots, pause = 420) {
+  const gray = () => {
+    const c = grab(960), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, o = new Float32Array(c.width * c.height);
     for (let i = 0; i < o.length; i++) o[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
-    return { o, w, h };
+    gray.w = c.width; gray.h = c.height; return o;
   };
-  show('dark'); await wait(settle * 2); const dark = gray(grab()), lit = [], from = [], to = [];
-  for (const d of DOTS) { show(d); await wait(settle); lit.push(gray(grab()).o); }
-  show('light'); await wait(settle * 2.2);
-  const photo = grab(), full = gray(photo).o;
-  DOTS.forEach((d, i) => {
-    const hit = findDot(dark.o, lit[i], dark.w, dark.h, full);
-    if (hit) { from.push([hit[0] * dark.w / dark.h, hit[1]]); to.push(d); }
-  });
-  return { photo, seen: from.length, fit: robustHomography(from, to, .025) };
+  show([]); await wait(pause * 2); const dark = gray();
+  show(dots); await wait(pause * 1.5); const all = gray(), bits = [];
+  for (let b = 0; b < BITS; b++) { const pair = []; for (const flip of [false, true]) { show(litIn(dots, b, flip)); await wait(pause); pair.push(gray()); } bits.push(pair); }
+  show('light'); await wait(pause * 2.2);
+  const full = gray(), photo = grab(), { w, h } = gray;
+  const seen = readDots({ dark, all, full, bits }, w, h, dots).map(d => ({ ...d, at: [d.at[0] * w / h, d.at[1]] }));
+  return { photo, dots: seen, fit: robustHomography(seen.map(d => d.at), seen.map(d => d.to), .012) };
 }
 function paintDots(what) {
-  const c = $('dots'), g = c.getContext('2d'), q = devicePixelRatio || 1; c.width = innerWidth * q; c.height = innerHeight * q;
-  g.fillStyle = what === 'light' ? '#d8d8d8' : '#000'; g.fillRect(0, 0, c.width, c.height);
-  if (Array.isArray(what)) { g.fillStyle = '#fff'; g.beginPath(); g.arc(what[0] * c.width, what[1] * c.height, c.height * .045, 0, 7); g.fill(); }
+  const c = $('dots'), g = c.getContext('2d'), q = Math.min(2, devicePixelRatio || 1), w = innerWidth * q, h = innerHeight * q;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  g.fillStyle = what === 'light' ? '#d8d8d8' : '#000'; g.fillRect(0, 0, w, h);
+  if (what !== 'light') { g.fillStyle = '#fff'; for (const [x, y] of what) { g.beginPath(); g.arc(x * w, y * h, Math.min(w, h) * .026, 0, 7); g.fill(); } }
 }
 async function runScan() {
   const size = [innerWidth, innerHeight].join();
   $('scan').classList.add('running'); $('scan-help').hidden = true; $('dots').hidden = false;
-  const got = await measure(paintDots, camera);
+  const got = await measure(paintDots, camera, dotGrid(upright()));
   const again = t => { $('scan').classList.remove('running'); $('scan-help').hidden = false; $('dots').hidden = true; setNote(t); };
   if (size !== [innerWidth, innerHeight].join()) return again('The phone turned during the scan. Keep it on its side and try again.');
-  if (!got.fit || got.fit.inliers < 5) return again(`Only ${got.fit?.inliers ?? got.seen} of 9 dots were clear. Dim the room, check that the camera sees all of the lit area, and keep the phone still.`);
+  if (!got.fit || got.fit.inliers < 8) return again(`Only ${got.dots.length} of 54 dots were clear. Dim the room, check that the camera sees all of the lit area, and keep the phone still.`);
   closeScan();
-  await start(got.photo, { H: got.fit.m, upright: upright() });
+  await start(got.photo, { H: got.fit.m, dots: got.dots, upright: upright() });
 }
 
 /* ---------- saving, on this device only ---------- */
@@ -411,7 +437,7 @@ function save() {
   saveTimer = setTimeout(async () => {
     try {
       const photo = await new Promise(r => S.photo.toBlob(r, 'image/jpeg', .88));
-      await store('readwrite', s => s.put({ photo, mood: S.mood, wall: S.wall, H: S.H, upright: S.upright, maybe: S.maybe, objects: S.objects.map(({ shape, media, ...o }) => ({ ...o, blob: media?.blob })) }, 'last'));
+      await store('readwrite', s => s.put({ photo, mood: S.mood, wall: S.wall, H: S.H, dots: S.dots, upright: S.upright, maybe: S.maybe, objects: S.objects.map(({ shape, media, ...o }) => ({ ...o, blob: media?.blob })) }, 'last'));
     } catch (e) { console.warn('save', e); }
   }, 500);
 }
@@ -420,10 +446,9 @@ async function loadLast() {
   const photo = await readPhoto(d.photo), objects = [];
   for (const { blob, ...o } of d.objects) objects.push({ ...o, media: blob ? await loadMedia(blob).catch(() => null) : null });
   serial = Math.max(0, ...objects.map(o => o.id)) + 1; S.mood = d.mood; S.wall = d.wall;
-  start(photo, { found: d.maybe, objects, H: d.H, upright: d.upright });
+  start(photo, { found: d.maybe, objects, H: d.H, dots: d.dots || [], upright: d.upright });
   finder = 'warming'; const me = run; // get the finder ready again so taps work
-  const c = shrink(photo, photo.width, photo.height), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer;
-  brain('look', { pixels: px, w: c.width, h: c.height }, [px]).then(() => { if (me === run) { finder = 'on'; hint(); } }, () => { if (me === run) { finder = 'failed'; hint(); } });
+  study(me).then(ok => { if (ok) { finder = 'on'; hint(); if (later) askAt(later); later = null; } }, () => { if (me === run) { finder = 'failed'; hint(); } });
 }
 async function loadMedia(blob) {
   const url = URL.createObjectURL(blob);
@@ -465,5 +490,6 @@ function showSample(enter) {
 }
 showSample(false);
 store('readonly', s => s.get('last')).then(d => { $('go-last').hidden = !d; }, () => {});
+if (crashed) $('home').querySelector('p').textContent = 'Onto closed while reading your photo last time. Your scene is saved, and finding objects is off for this visit.';
 requestAnimationFrame(tick);
-if (new URLSearchParams(location.search).has('debug')) window.onto = { S, light, measure, findAll, start, project, view, readPhoto };
+if (new URLSearchParams(location.search).has('debug')) window.onto = { S, shift, light, measure, findAll, start, project, view, readPhoto };

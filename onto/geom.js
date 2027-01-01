@@ -51,9 +51,11 @@ export function homography(src, dst) {
 export function robustHomography(src, dst, tol) {
   const n = src.length;
   if (n < 4) return null;
-  let best = null;
-  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) {
-    const ids = [a, b, c, d];
+  let best = null, roll = 7;
+  const next = () => (roll = roll * 16807 % 2147483647) % n; // repeatable random picks
+  for (let t = 0; t < 1500; t++) {
+    const ids = [next(), next(), next(), next()];
+    if (new Set(ids).size < 4) continue;
     const m = homography(ids.map(i => src[i]), ids.map(i => dst[i]));
     if (!m) continue;
     const good = [];
@@ -186,28 +188,72 @@ export function field(polys, box, n) {
   return { data: out, max };
 }
 
-// Where a projected dot landed: brightest change between a dark frame and a lit one.
-// full is the same view with everything lit; dividing by it stops pale surfaces from pulling the centre their way.
-export function findDot(dark, lit, w, h, full = null) {
-  const d = new Float32Array(w * h);
-  let top = 0, ti = 0;
+/* ---------- the scan ----------
+   All dots light at once, then blink: in frame b, a dot is lit if bit b of its number is 1, and the next frame shows the
+   opposite. Comparing the two names every dot, whatever it landed on. */
+export const BITS = 6;
+export function dotGrid(upright) {
+  const nx = upright ? 6 : 9, ny = upright ? 9 : 6, at = (i, n, m) => m + (1 - 2 * m) * i / (n - 1);
+  return Array.from({ length: nx * ny }, (_, i) => [at(i % nx, nx, .06), at(i / nx | 0, ny, .09)]);
+}
+export const litIn = (dots, bit, flip) => dots.filter((_, i) => !!((i + 1) >> bit & 1) !== flip);
+
+// dark, all, full: grey frames with nothing, every dot, and everything lit. bits: BITS pairs of [lit, opposite].
+// Returns { at: 0..1 in the frame, r: size in frame heights, to: where it was on the projector }.
+export function readDots({ dark, all, full, bits }, w, h, dots) {
+  const gain = new Float32Array(w * h), seen = new Uint8Array(w * h), list = [];
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const k = y * w + x;
     let s = 0;
-    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const k = (y + j) * w + x + i; s += lit[k] - dark[k]; }
-    s /= 9; d[y * w + x] = s;
-    if (s > top) { top = s; ti = y * w + x; }
+    for (let j = -w; j <= w; j += w) for (let i = -1; i < 2; i++) s += all[k + j + i] - dark[k + j + i];
+    // Dividing by the lit view stops pale surfaces from pulling a dot's centre their way.
+    if ((s /= 9) > 9) { gain[k] = s / (Math.max(0, full[k] - dark[k]) + 12); list.push(gain[k]); }
   }
-  if (top < 14) return null;
-  if (full) for (let k = 0; k < d.length; k++) d[k] /= Math.max(0, full[k] - dark[k]) + 12;
-  top = d[ti];
-  const cut = top * .5, seen = new Uint8Array(w * h), stack = [ti];
-  seen[ti] = 1;
-  let sx = 0, sy = 0, sw = 0, count = 0;
-  while (stack.length) {
-    const k = stack.pop(), x = k % w, y = (k / w) | 0, v = d[k];
-    sx += x * v; sy += y * v; sw += v; count++;
-    for (const q of [k - 1, k + 1, k - w, k + w]) if (q >= 0 && q < w * h && !seen[q] && d[q] > cut) { seen[q] = 1; stack.push(q); }
+  if (list.length < 20) return [];
+  const cut = list.sort((a, b) => a - b)[list.length * .9 | 0] * .45;
+  const blobs = [];
+  for (let k0 = 0; k0 < w * h; k0++) {
+    if (seen[k0] || gain[k0] < cut) continue;
+    const stack = [k0], cells = []; seen[k0] = 1;
+    let sx = 0, sy = 0, sw = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    while (stack.length) {
+      const k = stack.pop(), x = k % w, y = k / w | 0, v = Math.min(gain[k], cut * 2);
+      cells.push(k); sx += x * v; sy += y * v; sw += v;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      for (const q of [k - 1, k + 1, k - w, k + w]) if (!seen[q] && gain[q] >= cut) { seen[q] = 1; stack.push(q); }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (cells.length >= 9 && Math.max(bw, bh) < 2.6 * Math.min(bw, bh) && cells.length > bw * bh * .5) blobs.push({ cells, x: sx / sw, y: sy / sw });
   }
-  if (count > w * h * .06) return null; // the whole room changed, not a dot
-  return [(sx / sw + .5) / w, (sy / sw + .5) / h];
+  if (!blobs.length) return [];
+  const mid = blobs.map(b => b.cells.length).sort((a, b) => a - b)[blobs.length >> 1], named = new Map();
+  for (const b of blobs) {
+    const n = b.cells.length;
+    if (n < mid * .35 || n > mid * 3) continue; // a dot split by an edge, or two run together
+    let id = 0, sure = true;
+    const mean = (p, q) => b.cells.reduce((s, k) => s + p[k] - q[k], 0) / n, height = mean(all, dark);
+    bits.forEach(([p, q], i) => { const d = mean(p, q); if (Math.abs(d) < height * .3) sure = false; if (d > 0) id |= 1 << i; });
+    if (!sure || id < 1 || id > dots.length) continue;
+    named.set(id, named.has(id) ? null : { at: [(b.x + .5) / w, (b.y + .5) / h], r: Math.sqrt(n / Math.PI) / h, to: dots[id - 1] });
+  }
+  return [...named.values()].filter(Boolean);
+}
+
+// How the dots on one object differ from the flat wall: a small correction on the projector, or null if there is none.
+// dots: { at: scene units, r, to }
+export function settle(poly, dots, H) {
+  const on = dots.filter(({ at: [x, y], r }) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([i, j]) => inside(poly, x + i, y + j)))
+    .map(d => { const from = apply(H, d.at); return { from, to: d.to, off: [d.to[0] - from[0], d.to[1] - from[1]] }; }).filter(d => Math.hypot(...d.off) < .2);
+  if (!on.length) return null;
+  const mid = i => on.map(d => d.off[i]).sort((a, b) => a - b)[on.length >> 1], m = [mid(0), mid(1)];
+  const good = on.filter(d => Math.hypot(d.off[0] - m[0], d.off[1] - m[1]) < .03);
+  if (!good.length) return null;
+  const avg = g => good.reduce((s, d) => s + g(d), 0) / good.length;
+  const cx = avg(d => d.from[0]), cy = avg(d => d.from[1]), ox = avg(d => d.off[0]), oy = avg(d => d.off[1]);
+  if (Math.hypot(ox, oy) < .003 && good.every(d => Math.hypot(...d.off) < .006)) return null;
+  const X = d => d.from[0] - cx, Y = d => d.from[1] - cy, xx = avg(d => X(d) ** 2), yy = avg(d => Y(d) ** 2), xy = avg(d => X(d) * Y(d)), det = xx * yy - xy * xy;
+  if (good.length < 4 || Math.min(xx, yy) < .0015 || det < .2 * xx * yy) return [1, 0, ox, 0, 1, oy, 0, 0, 1];
+  const fit = i => { const a = avg(d => X(d) * d.off[i]), b = avg(d => Y(d) * d.off[i]); return [(a * yy - b * xy) / det, (b * xx - a * xy) / det]; };
+  const [a, b] = fit(0), [c, d] = fit(1);
+  return [1 + a, b, ox - a * cx - b * cy, c, 1 + d, oy - c * cx - d * cy, 0, 0, 1];
 }

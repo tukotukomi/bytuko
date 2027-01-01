@@ -1,5 +1,5 @@
 // Draws light. Every lit thing is one rectangle whose distance field says where its edges are.
-import { mul, bounds, field, homography } from './geom.js';
+import { mul, bounds, field, homography } from './geom.js?v=2';
 
 export const LOOKS = ['Flow', 'Trace', 'Ripple', 'Fractal', 'Awaken', 'Relief', 'Caustics', 'Sparks', 'Scan', 'Glow'];
 export const MEDIA = 10;
@@ -75,7 +75,7 @@ const SIZE = 160;
 export class Light {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: true });
+    const gl = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
     if (!gl) throw new Error('This browser has no WebGL 2.');
     this.setup();
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
