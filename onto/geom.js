@@ -146,11 +146,11 @@ function segDist(x, y, a, b) {
 // Clean up a traced outline: a nearly straight-sided thing becomes four corners, a nearly round one an ellipse.
 export function tidy(raw) {
   const size = Math.sqrt(Math.abs(area(raw)));
-  const line = simplify(raw, size * .012);
+  const line = simplify(raw, size * .006);
   for (let e = .03; e < .22; e += .015) {
     const q = simplify(raw, size * e);
     if (q.length < 4) break;
-    if (q.length === 4) { if (iou(q, line) > .93) return { poly: q, kind: 'quad' }; break; }
+    if (q.length === 4) { if (iou(q, line) > .945) return { poly: q, kind: 'quad' }; break; }
   }
   const [x0, y0, x1, y1] = bounds(line), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const el = Array.from({ length: 40 }, (_, i) => [cx + Math.cos(i / 40 * 2 * Math.PI) * (x1 - x0) / 2, cy + Math.sin(i / 40 * 2 * Math.PI) * (y1 - y0) / 2]);
@@ -202,10 +202,56 @@ export function settle(poly, marks, H) {
   if (!good.length) return null;
   const avg = g => good.reduce((s, d) => s + g(d), 0) / good.length;
   const cx = avg(d => d.from[0]), cy = avg(d => d.from[1]), ox = avg(d => d.off[0]), oy = avg(d => d.off[1]);
-  if (Math.hypot(ox, oy) < .003 && good.every(d => Math.hypot(...d.off) < .006)) return null;
+  if (Math.hypot(ox, oy) < .0015 && good.every(d => Math.hypot(...d.off) < .003)) return null;
   const X = d => d.from[0] - cx, Y = d => d.from[1] - cy, xx = avg(d => X(d) ** 2), yy = avg(d => Y(d) ** 2), xy = avg(d => X(d) * Y(d)), det = xx * yy - xy * xy;
   if (good.length < 4 || Math.min(xx, yy) < .0015 || det < .2 * xx * yy) return [1, 0, ox, 0, 1, oy, 0, 0, 1];
   const fit = i => { const a = avg(d => X(d) * d.off[i]), b = avg(d => Y(d) * d.off[i]); return [(a * yy - b * xy) / det, (b * xx - a * xy) / det]; };
   const [a, b] = fit(0), [c, d] = fit(1);
   return [1 + a, b, ox - a * cx - b * cy, c, 1 + d, oy - c * cx - d * cy, 0, 0, 1];
+}
+
+// Pulls an outline onto the real edges in the photo. The object finder works on a coarse grid, so its outlines can sit a
+// few pixels off. poly is in scene units; g is the grey photo, w x h.
+export function hug(poly, kind, g, w, h) {
+  const reach = Math.max(4, h * .012), P = poly.map(([x, y]) => [x * h, y * h]), turn = area(P) > 0 ? 1 : -1;
+  const val = (x, y) => { x = Math.max(0, Math.min(w - 1.01, x - .5)); y = Math.max(0, Math.min(h - 1.01, y - .5)); const i = x | 0, j = y | 0, a = x - i, b = y - j, k = j * w + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + w] * (1 - a) + g[k + w + 1] * a) * b; };
+  // How far outwards the nearest clear edge is from a point, or null. Averages a little along the side to ignore texture.
+  const seek = (x, y, nx, ny) => {
+    const n = Math.ceil(reach), d = [];
+    for (let o = -n - 1; o <= n + 1; o++) { let s = 0; for (const t of [-2, 0, 2]) s += val(x + nx * o - ny * t, y + ny * o + nx * t); d.push(s / 3); }
+    let best = 0, at = null;
+    for (let o = -n; o <= n; o++) { const e = Math.abs(d[o + n + 2] - d[o + n]), v = e * (1 - .5 * Math.abs(o) / n); if (e > 5 && v > best) { best = v; at = o; } }
+    if (at === null) return null;
+    const e = o => Math.abs((d[o + n + 2] ?? d[o + n + 1]) - (d[o + n] ?? d[o + n + 1])), l = e(Math.max(-n, at - 1)), c = e(at), r = e(Math.min(n, at + 1)), k = l + r - 2 * c;
+    return at + (k < 0 ? Math.max(-.5, Math.min(.5, (l - r) / k / 2)) : 0);
+  };
+  const mid = a => [...a].sort((p, q) => p - q)[a.length >> 1];
+  let out;
+  if (kind === 'quad') {
+    const sides = P.map((a, i) => {
+      const b = P[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), nx = dy / len * turn, ny = -dx / len * turn, pts = [];
+      for (let k = 0; k < 24; k++) { const t = .07 + .86 * k / 23, o = seek(a[0] + dx * t, a[1] + dy * t, nx, ny); if (o !== null) pts.push([t - .5, o]); }
+      let off = 0, lean = 0;
+      if (pts.length > 11) {
+        let bestN = 0; // the straight line most of the edge points agree on
+        for (let p = 0; p < pts.length; p++) for (let q = p + 4; q < pts.length; q++) { const s = (pts[q][1] - pts[p][1]) / (pts[q][0] - pts[p][0]), c = pts[p][1] - s * pts[p][0], n = pts.filter(u => Math.abs(u[1] - c - s * u[0]) < 1).length; if (n > bestN) { bestN = n; off = c; lean = s; } }
+        if (bestN < 10) off = lean = 0;
+      }
+      return [a[0] + nx * (off - lean / 2), a[1] + ny * (off - lean / 2), b[0] + nx * (off + lean / 2), b[1] + ny * (off + lean / 2)];
+    });
+    out = sides.map((s, i) => { const r = sides[(i + 3) % 4], ax = s[2] - s[0], ay = s[3] - s[1], bx = r[2] - r[0], by = r[3] - r[1], det = ax * by - ay * bx; if (Math.abs(det) < 1e-6) return P[i]; const t = ((r[0] - s[0]) * by - (r[1] - s[1]) * bx) / det; return [s[0] + ax * t, s[1] + ay * t]; });
+  } else {
+    let line = P;
+    for (let pass = 0; pass < 2; pass++) { // the second pass has better directions to look in
+      const pts = []; // even steps round the outline
+      line.forEach((a, i) => { const b = line[(i + 1) % line.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 5)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
+      const N = pts.length, at = i => pts[(i + N) % N], nor = pts.map((_, i) => { const a = at(i - 2), b = at(i + 2), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l * turn, -dx / l * turn]; });
+      const off = pts.map((p, i) => seek(p[0], p[1], ...nor[i]));
+      // Trust a point's own edge when its neighbours roughly agree, otherwise go with the neighbours.
+      line = pts.map((p, i) => { const near = [-3, -2, -1, 0, 1, 2, 3].map(k => off[(i + k + N) % N]).filter(v => v !== null), m = near.length > 3 ? mid(near) : 0, o = near.length > 3 && off[i] !== null && Math.abs(off[i] - m) < reach * .5 ? off[i] : m; return [p[0] + nor[i][0] * o, p[1] + nor[i][1] * o]; });
+    }
+    out = simplify(line, 1);
+  }
+  out = out.map(([x, y]) => [Math.max(0, Math.min(w / h, x / h)), Math.max(0, Math.min(1, y / h))]);
+  return out.length > 3 && iou(out, poly) > .8 ? out : poly;
 }

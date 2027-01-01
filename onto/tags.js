@@ -1,6 +1,6 @@
 // The scan's markers. Each is a 6 x 6 cell square with a solid rim and 16 cells inside that spell its number, so a single
 // photo is enough to know which marker it is and where its four corners landed. Maths only: runs in Node too.
-import { homography, robustHomography, apply, invert } from './geom.js?v=3';
+import { mul, homography, robustHomography, apply, invert } from './geom.js?v=4';
 
 const PITCH = 7; // cells from one marker to the next: 6 and a gap
 // Extended BCH(16,7): any two numbers differ in at least 6 of 16 cells, so one misread cell is put right.
@@ -20,13 +20,14 @@ const LOOKUP = new Int16Array(65536).fill(-1);
 CODES.forEach((c, i) => { LOOKUP[c] = i; for (let b = 0; b < 16; b++) LOOKUP[c ^ 1 << b] = i; });
 
 // Where the markers go on a projector picture of this shape. corners: 0..1, clockwise from the top left.
-export function sheet(aspect) {
-  const nx = aspect > 1 ? 14 : 8, ny = aspect > 1 ? 8 : 14; // 112 markers, 448 corners
+// The fine sheet has more markers than there are numbers, so numbers repeat; the first sheet tells us which is which.
+export function sheet(aspect, fine = false) {
+  const [long, short] = fine ? [26, 14] : [14, 8], nx = aspect > 1 ? long : short, ny = aspect > 1 ? short : long;
   const cell = Math.min(aspect / (nx * PITCH + 1), 1 / (ny * PITCH + 1)), gx = (aspect - nx * 6 * cell) / (nx + 1), gy = (1 - ny * 6 * cell) / (ny + 1);
   return Array.from({ length: nx * ny }, (_, i) => {
     const x = gx + (i % nx) * (6 * cell + gx), y = gy + (i / nx | 0) * (6 * cell + gy), s = 6 * cell;
     const at = (a, b) => [(x + a * s) / aspect, y + b * s];
-    return { id: i, x, y, cell, aspect, corners: [at(0, 0), at(1, 0), at(1, 1), at(0, 1)] };
+    return { id: i, code: i % CODES.length, x, y, cell, aspect, corners: [at(0, 0), at(1, 0), at(1, 1), at(0, 1)] };
   });
 }
 export const dark = (id, c, r) => c === 0 || r === 0 || c === 5 || r === 5 || !!(CODES[id] >> ((r - 1) * 4 + c - 1) & 1);
@@ -87,9 +88,9 @@ function read(g, w, h, quad, want = -1) {
   return id < 0 ? null : { id, clean: gap - rim };
 }
 
-// Finds dark markers on a light ground. Returns Map(id -> four corners in pixels, clockwise from the top left).
-export function findTags(src, w, h, count) {
-  const g = new Float32Array(w * h), sum = new Float64Array((w + 1) * (h + 1)), found = new Map();
+// Finds dark markers on a light ground. Returns [{ id: number read, clean, corners: pixels, clockwise from the top left }].
+function scan(src, w, h, count) {
+  const g = new Float32Array(w * h), sum = new Float64Array((w + 1) * (h + 1)), found = [];
   for (let y = 0; y < h; y++) { let run = 0; for (let x = 0; x < w; x++) { run += src[y * w + x]; sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + run; } }
   const mean = (x, y, r) => { const a = Math.max(0, x - r), b = Math.max(0, y - r), c = Math.min(w, x + r + 1), d = Math.min(h, y + r + 1), W = w + 1; return (sum[d * W + c] - sum[b * W + c] - sum[d * W + a] + sum[b * W + a]) / ((c - a) * (d - b)); };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[y * w + x] = mean(x, y, 1);
@@ -111,10 +112,27 @@ export function findTags(src, w, h, count) {
       if (lo < 14 || hi > w / 4 || hi > lo * 2.2 || n < lo * lo * .25) continue;
       const fine = sharpen(g, w, h, q); if (!fine || fine.some(p => !p) || fine.some((p, i) => Math.hypot(p[0] - q[i][0], p[1] - q[i][1]) > hi * .2)) continue;
       const t = read(g, w, h, fine); if (!t || t.id >= count) continue;
-      const was = found.get(t.id); if (!was || t.clean > was.clean) found.set(t.id, { corners: fine, clean: t.clean });
+      const was = found.find(f => f.id === t.id && Math.hypot(f.corners[0][0] - fine[0][0], f.corners[0][1] - fine[0][1]) < lo / 2);
+      if (!was) found.push({ id: t.id, clean: t.clean, corners: fine }); else if (t.clean > was.clean) { was.clean = t.clean; was.corners = fine; }
     }
   }
-  return new Map([...found].map(([id, t]) => [id, t.corners]));
+  return found;
+}
+export function findTags(src, w, h, count) {
+  const best = new Map(); for (const t of scan(src, w, h, count)) if (!(best.get(t.id)?.clean > t.clean)) best.set(t.id, t);
+  return new Map([...best].map(([id, t]) => [id, t.corners]));
+}
+// For the fine sheet: settles which of the same-numbered markers each one is, given roughly where all of them should be.
+// The phone may have moved since, so first find the one shift that most of them agree on.
+function findRepeats(src, w, h, marks, guess) {
+  const list = scan(src, w, h, CODES.length), by = new Map(), votes = new Map(), bin = 14, out = new Map();
+  for (const m of marks) { if (!by.has(m.code)) by.set(m.code, []); by.get(m.code).push([m.id, guess[m.id]]); }
+  const offs = list.flatMap(t => (by.get(t.id) || []).map(([id, q]) => ({ t, id, dx: t.corners[0][0] - q[0][0], dy: t.corners[0][1] - q[0][1] }))).filter(o => Math.hypot(o.dx, o.dy) < h * .2);
+  for (const o of offs) for (const i of [0, 1]) for (const j of [0, 1]) { const k = `${Math.floor(o.dx / bin) + i},${Math.floor(o.dy / bin) + j}`; votes.set(k, (votes.get(k) || 0) + 1); }
+  const top = [...votes].sort((p, q) => q[1] - p[1])[0]; if (!top || top[1] < 8) return out;
+  const [cx, cy] = top[0].split(',').map(v => v * bin), size = Math.abs(guess[0][1][0] - guess[0][0][0]);
+  for (const o of offs.sort((p, q) => Math.hypot(q.dx - cx, q.dy - cy) - Math.hypot(p.dx - cx, p.dy - cy))) if (Math.hypot(o.dx - cx, o.dy - cy) < Math.max(bin, size * 1.5)) out.set(o.id, o.t.corners);
+  return out;
 }
 export const flip = g => g.map(v => 255 - v);
 
@@ -172,7 +190,7 @@ function complete(d, map, w, h, marks) {
       for (const [x, y] of tries) {
         let q = home(id).map(c => [c[0] + x, c[1] + y]); if (q.some(c => c[0] < 2 || c[1] < 2 || c[0] > w - 3 || c[1] > h - 3)) continue;
         const was = q, s = size(id); q = sharpen(d, w, h, q); if (!q || q.some((c, i) => !c || Math.hypot(c[0] - was[i][0], c[1] - was[i][1]) > s * .12)) continue;
-        const t = read(d, w, h, q, id); if (t && (!best || t.clean > best.clean)) best = { ...t, q };
+        const t = read(d, w, h, q, marks[id].code); if (t && (!best || t.clean > best.clean)) best = { ...t, q };
       }
       if (best) { map.set(id, best.q); fresh++; }
     }
@@ -182,36 +200,76 @@ function complete(d, map, w, h, marks) {
 }
 
 // a and b: photos of the sheet and of its opposite, in either order, taken just before and just after the plain one.
-// Returns where each marker was at the moment of the plain photo, halfway between, and how far the phone moved (frame heights).
-export function locate(a, b, w, h, marks) {
+// Returns where each marker is in a, the movement from a to b (M), and how far that is (frame heights).
+// guess: for the fine sheet, roughly where each marker should be.
+export function locate(a, b, w, h, marks, guess = null) {
+  const find = g => (guess ? findRepeats(g, w, h, marks, guess) : findTags(g, w, h, marks.length));
   // Movement: from markers readable in both photos if there are enough, otherwise from the broad light and shade.
-  const moved = (p, q) => {
+  const step = (p, q) => {
     const ids = [...p.keys()].filter(id => q.has(id)); if (ids.length < 5) return null;
     const mid = k => ids.map(id => q.get(id)[0][k] - p.get(id)[0][k]).sort((x, y) => x - y)[ids.length >> 1];
     return [1, 0, mid(0), 0, 1, mid(1), 0, 0, 1];
   };
-  let M = moved(findTags(a, w, h, marks.length), findTags(flip(b), w, h, marks.length)) || moved(findTags(flip(a), w, h, marks.length), findTags(b, w, h, marks.length));
+  let M = step(find(a), find(flip(b))) || step(find(flip(a)), find(b));
   if (!M) { const [dx, dy] = drift(a, b, w, h); M = [1, 0, dx, 0, 1, dy, 0, 0, 1]; }
-  let d = contrast(a, b, M, w, h), map = findTags(d, w, h, marks.length), other = null;
-  if (map.size < 8) { other = flip(d); const m = findTags(other, w, h, marks.length); if (m.size > map.size) map = m; else other = null; }
+  let d = contrast(a, b, M, w, h), map = find(d), other = null;
+  if (map.size < 8) { other = flip(d); const m = find(other); if (m.size > map.size) map = m; else other = null; }
   const turned = !!other, nothing = { tags: new Map(), moved: Infinity }; if (other) d = other;
   if (map.size < 5) return nothing;
   const second = turned ? b : flip(b), first = turned ? flip(a) : a;
   // Find the same markers in the other photo, which gives the exact movement; then take the difference again, properly lined up.
-  const follow = from => { const to = new Map(); for (const [id, q] of from) { const p = q.map(c => apply(M, c)), s = sharpen(second, w, h, p), size = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); if (s && s.every((c, i) => c && Math.hypot(c[0] - p[i][0], c[1] - p[i][1]) < size * .2) && read(second, w, h, s, id)) to.set(id, s); } return to; };
-  let to = follow(map);
-  const ids = [...to.keys()], better = ids.length > 7 && robustHomography(ids.flatMap(id => map.get(id)).map(p => [p[0] / h, p[1] / h]), ids.flatMap(id => to.get(id)).map(p => [p[0] / h, p[1] / h]), .003);
+  const to = new Map();
+  for (const [id, q] of map) { const p = q.map(c => apply(M, c)), s = sharpen(second, w, h, p), size = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); if (s && s.every((c, i) => c && Math.hypot(c[0] - p[i][0], c[1] - p[i][1]) < size * .2) && read(second, w, h, s, marks[id].code)) to.set(id, s); }
+  const ids = [...to.keys()], better = ids.length > 7 && fitPixels(ids.flatMap(id => map.get(id)), ids.flatMap(id => to.get(id)), h);
   if (better && better.inliers > 20) {
-    const m = better.m; M = [m[0], m[1], m[2] * h, m[3], m[4], m[5] * h, m[6] / h, m[7] / h, m[8]];
-    d = contrast(a, b, M, w, h); if (turned) d = flip(d);
-    const again = findTags(d, w, h, marks.length); if (again.size >= map.size) map = again;
+    M = better.m; d = contrast(a, b, M, w, h); if (turned) d = flip(d);
+    const again = find(d); if (again.size >= map.size) map = again;
   }
-  for (const [id, q] of findTags(first, w, h, marks.length)) if (!map.has(id)) map.set(id, q);
+  for (const [id, q] of find(first)) if (!map.has(id)) map.set(id, q);
   if (!complete(d, map, w, h, marks)) return nothing;
-  to = follow(map);
-  const tags = new Map([...map].map(([id, q]) => [id, q.map((c, i) => { const e = to.get(id)?.[i] || apply(M, c); return [(c[0] + e[0]) / 2, (c[1] + e[1]) / 2]; })]));
   const c = [w / 2, h / 2], e = apply(M, c);
-  return { tags, moved: Math.hypot(e[0] - c[0], e[1] - c[1]) / h };
+  return { tags: map, M, moved: Math.hypot(e[0] - c[0], e[1] - c[1]) / h };
+}
+function fitPixels(from, to, h, tol = .003) {
+  const s = p => [p[0] / h, p[1] / h], f = robustHomography(from.map(s), to.map(s), tol); if (!f) return null;
+  const m = f.m; return { inliers: f.inliers, m: [m[0], m[1], m[2] * h, m[3], m[4], m[5] * h, m[6] / h, m[7] / h, m[8]] };
+}
+
+// The movement from photo a to the plain photo. The sheet and its opposite add up to an evenly lit room, which can be
+// matched to the plain photo patch by patch. Without this we would have to assume the phone moved at a steady speed.
+// about: a good first guess, if there is one; otherwise halfway between the two.
+export function toPlain(a, b, M, plain, w, h, about = null) {
+  const half = about || M.map((v, i) => (v + [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) / 2), even = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [u, v] = apply(M, [x + .5, y + .5]); even[y * w + x] = u > 1 && v > 1 && u < w - 2 && v < h - 2 ? (a[y * w + x] + pick(b, w, h, u, v)) / 2 : a[y * w + x]; }
+  const R = 22, S = 3, side = R * 2 / S + 1 | 0, n = side * side, from = [], to = [], reach = about ? 9 : Math.ceil(Math.hypot(M[2] + (M[0] - 1) * w / 2 + M[1] * h / 2, M[5] + M[3] * w / 2 + (M[4] - 1) * h / 2) * .6) + 5;
+  const patch = (g, cx, cy, out) => { let s = 0, k = 0; for (let j = -R; j <= R; j += S) for (let i = -R; i <= R; i += S) s += out[k++] = pick(g, w, h, cx + i, cy + j); s /= k; let v = 0; for (let i = 0; i < k; i++) { out[i] -= s; v += out[i] ** 2; } return Math.sqrt(v); };
+  const p = new Float32Array(n + side * 2), q = new Float32Array(n + side * 2), edge = R + 3;
+  for (let gy = 0; gy < 9; gy++) for (let gx = 0; gx < 16; gx++) {
+    const x = edge + (w - 2 * edge) * (gx + .5) / 16, y = edge + (h - 2 * edge) * (gy + .5) / 9, pv = patch(even, x, y, p); if (pv < 3 * side) continue; // too smooth to match
+    const [x0, y0] = apply(half, [x, y]), like = (dx, dy) => { const X = x0 + dx, Y = y0 + dy; if (X < edge || Y < edge || X > w - edge || Y > h - edge) return -1; const qv = patch(plain, X, Y, q); let s = 0; for (let i = 0; i < n; i++) s += p[i] * q[i]; return s / (pv * qv + 1); };
+    let best = [-1, 0, 0]; const at = (dx, dy) => { const c = like(dx, dy); if (c > best[0]) best = [c, dx, dy]; };
+    for (let dy = -reach; dy <= reach; dy += 4) for (let dx = -reach; dx <= reach; dx += 4) at(dx, dy);
+    for (const s of [2, 1]) { const [, bx, by] = best; for (const i of [-s, 0, s]) for (const j of [-s, 0, s]) if (i || j) at(bx + i, by + j); }
+    if (best[0] < .85) continue;
+    const [c, dx, dy] = best, part = (l, r) => { const k = l + r - 2 * c; return k < 0 ? Math.max(-.5, Math.min(.5, (l - r) / k / 2)) : 0; };
+    from.push([x, y]); to.push([x0 + dx + part(like(dx - 1, dy), like(dx + 1, dy)), y0 + dy + part(like(dx, dy - 1), like(dx, dy + 1))]);
+  }
+  // Few patches can fix a shift but not a tilt.
+  const fit = from.length > 11 && fitPixels(from, to, h); if (fit && fit.inliers > 9 && fit.inliers > from.length * .4) return { m: fit.m, sure: true };
+  if (from.length < 4) return { m: half, sure: false };
+  const gap = k => from.map((f, i) => to[i][k] - apply(half, f)[k]).sort((x, y) => x - y)[from.length >> 1];
+  return { m: mul([1, 0, gap(0), 0, 1, gap(1), 0, 0, 1], half), sure: true };
+}
+// The same movement worked out from two sets of markers, by way of the projector: from photo one to photo two.
+export function bridge(one, marks1, two, marks2) {
+  const f = robustHomography(...pairs(one, marks1), .012), t = robustHomography(...pairs(two, marks2), .012), back = t && invert(t.m); return f && back ? mul(back, f.m) : null;
+}
+export const carry = (tags, m) => new Map([...tags].map(([id, q]) => [id, q.map(c => apply(m, c))]));
+// Where the fine sheet's markers should be, going by the first sheet: the main surface, plus what the nearest marker shows.
+export function expect(fine, tags, marks) {
+  const fit = robustHomography([...tags.values()].flat(), [...tags.keys()].flatMap(id => marks[id].corners), .012), main = fit && invert(fit.m); if (!main) return null;
+  const known = [...tags].map(([id, q]) => { const s = centre(marks[id].corners), c = centre(q), e = apply(main, s); return { s, off: [c[0] - e[0], c[1] - e[1]] }; });
+  return fine.map(m => { const s = centre(m.corners); let best = null, bd = 9; for (const k of known) { const d = Math.hypot((k.s[0] - s[0]) * m.aspect, k.s[1] - s[1]); if (d < bd) { bd = d; best = k; } } return m.corners.map(c => { const e = apply(main, c); return [e[0] + best.off[0], e[1] + best.off[1]]; }); });
 }
 
 // The share of the sheet still readable in the plain photo: near 0 when the wall had really changed by then.

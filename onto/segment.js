@@ -1,7 +1,7 @@
 // Finds objects in the photo, on this device. The model (MobileSAM, MIT) downloads once; the photo is never sent anywhere.
 // Two jobs, each in its own worker. Reading the photo needs about 300 MB, so that worker is closed as soon as it is
 // done. Tracing is small and stays. Keep it this way: phones close a page that uses too much memory.
-import { contour, area } from './geom.js?v=3';
+import { contour, area } from './geom.js?v=4';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 const MODEL = 'https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/';
