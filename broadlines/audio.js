@@ -1,5 +1,5 @@
 // The river, the reel and a slow guitar, all made in the browser. Nothing plays until the first touch.
-import { CHORDS, NECK } from './guitar.js';
+import { TUNINGS, notesIn } from './guitar.js';
 let ac, out, musicG, soundG, birdG, guitarG, natureG, water, flow = 0, solo = null, reelT = 0, birdT = 3, step = 0, next = 0, strings = {};
 const level = { music: .6, sound: .8 };                                         // the two sliders, 0 to 1
 // Sounds start a moment from now, never "now": by the time the sound card gets to "now" it has already passed, and a sound that starts late skips its soft beginning and pops.
@@ -27,7 +27,7 @@ function tone(f0, f1, len, vol, type = 'sine', t = soon(), to = soundG) { const 
 const CH = [[43, 55, 59, 62], [43, 55, 59, 62], [48, 55, 60, 64], [43, 55, 59, 62], [40, 55, 59, 64], [40, 55, 59, 64], [50, 57, 62, 66], [50, 57, 60, 66], [43, 55, 59, 62], [47, 54, 59, 62], [48, 55, 60, 64], [48, 55, 60, 64], [43, 55, 59, 62], [50, 57, 60, 66], [43, 55, 59, 62], [43, 55, 59, 62]];
 const TUNE = { 0: 71, 3: 74, 6: 71, 8: 69, 11: 67, 16: 72, 19: 71, 22: 69, 24: 67, 32: 67, 35: 71, 38: 74, 40: 76, 44: 74, 48: 74, 52: 69, 56: 72, 60: 69, 64: 71, 67: 74, 70: 79, 72: 78, 75: 74, 80: 76, 84: 72, 88: 67, 91: 69, 96: 71, 100: 67, 104: 69, 107: 66, 112: 67 };
 // Every string the guitar uses. They're plucked one a frame ahead of time, so making them never holds up the game or the sound.
-const ALL = [...new Set([...CH.flat(), ...Object.values(TUNE), 55, 62, 67, 71, 74, 79, ...NECK, ...CHORDS.flatMap(c => c[1])])];
+const ALL = [...new Set([...CH.flat(), ...Object.values(TUNE), 55, 62, 67, 71, 74, 79, ...notesIn(TUNINGS.key)])];
 function play(n, t, v, to = musicG) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = pluck(n); s.playbackRate.value = s.buffer.tune; g.gain.value = v; s.connect(g).connect(to); s.start(t); return { n, s, g }; }
 // The chord in each bar, and the bars on their way to the speakers.
 const NAMES = ['G', 'G', 'C', 'G', 'Em', 'Em', 'D', 'D', 'G', 'Bm', 'C', 'C', 'G', 'D', 'G', 'G'], bars = [];
@@ -56,6 +56,8 @@ export const audio = {
     ringing.set(by, notes.map((n, i) => play(n, i ? ac.currentTime + i * .017 : 0, (notes.length > 1 ? .2 : .42) * k, guitarG)));
   },
   rest(by, slow = .5) { const vs = ringing.get(by); if (!vs || !ac) return; ringing.delete(by); for (const v of vs) damp(v, slow); },
+  // More strings to make ahead of time, for a tuning that needs them
+  want(notes) { for (const n of notes) if (!ALL.includes(n)) ALL.push(n); },
   // The chord you can hear in the river's song right now, or nothing when it isn't playing
   chord() { if (!ac || ac.state !== 'running' || !(solo ?? level.music)) return ''; const t = ac.currentTime - (ac.outputLatency || ac.baseLatency || 0); return bars.findLast?.(b => b[0] <= t)?.[1] || ''; },
   // The rapids are loud enough to hear, but never so loud that the limiter squeezes everything else.

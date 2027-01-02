@@ -50,14 +50,17 @@ nav { display: flex; gap: 10px; } nav button { min-width: 116px; min-height: 72p
 /* the guitar: paper chords for one thumb, a dark fretboard for the other */
 #jam { position: fixed; inset: 0; display: none; pointer-events: none; } .guitar #jam { display: block; } #jam button { pointer-events: auto; } .guitar #top, .guitar #acts, .guitar #marks { display: none; }
 #bGtr svg, #bGtr2 svg { display: block; width: 42px; height: 35px; margin: auto; } #bGtr path, #bGtr circle, #bGtr2 path, #bGtr2 circle { fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linejoin: round; } #bGtr { min-width: 84px; }
-#jAway, #jSong { position: absolute; top: calc(16px + env(safe-area-inset-top)); min-height: 62px; padding: 6px 24px; font-weight: 700; font-size: 21px; } #jAway { left: calc(20px + env(safe-area-inset-left)); } #jSong { right: calc(20px + env(safe-area-inset-right)); }
-.guitar #hint { top: calc(16px + env(safe-area-inset-top)); bottom: auto; font-size: 20px; padding: 12px 20px; max-width: calc(100vw - 600px); }
+#jAway, #jSet { position: absolute; top: calc(16px + env(safe-area-inset-top)); } #jAway, #jSet button { min-height: 62px; padding: 6px 24px; font-weight: 700; font-size: 21px; } #jAway { left: calc(20px + env(safe-area-inset-left)); } #jSet { right: calc(20px + env(safe-area-inset-right)); display: flex; gap: 10px; }
+.guitar #hint { top: calc(90px + env(safe-area-inset-top)); bottom: auto; font-size: 20px; padding: 12px 20px; max-width: 88vw; }
 #deck { position: absolute; left: calc(20px + env(safe-area-inset-left)); right: calc(20px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: stretch; gap: 22px; --cell: 66px; }
 #chords, #neck { display: grid; pointer-events: auto; touch-action: none; } #chords { flex: 0 1 380px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } #neck { flex: 0 1 690px; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: var(--cell); border: 4px solid #2a1a12; border-left: 12px solid #f2e6c8; border-radius: 5px; background: linear-gradient(#4d3122, #3a2418); box-shadow: 0 5px 18px rgba(30, 26, 16, .4); overflow: hidden; }
 .pad { position: relative; min-width: 0; padding: 0; border: 0; touch-action: none; } .pad * { pointer-events: none; } .pad b { position: relative; } .pad kbd { position: absolute; right: 9px; bottom: 5px; font: 600 15px/1 'Libre Franklin', Arial, sans-serif; opacity: .72; }
 #chords .pad { background: var(--paper); border-radius: 4px; box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px #b3a583, 0 4px 14px rgba(30, 20, 14, .3); font: 400 34px/1 var(--display); } #chords .pad b { font-weight: 400; } #chords .now { box-shadow: inset 0 0 0 5px var(--gold), 0 0 0 3px var(--gold), 0 4px 14px rgba(30, 20, 14, .3); } #chords .held { background: var(--wine); color: #fbf4e4; }
 #neck .pad { display: grid; place-items: center; background: none; border-right: 4px solid #c9a45a; color: #3a2418; } #neck .pad:nth-child(6n) { border-right: 0; } #neck .pad::before { content: ''; position: absolute; left: 0; right: -4px; top: 50%; height: var(--s, 3px); margin-top: calc(var(--s, 3px) / -2); background: #e6dcc4; box-shadow: 0 2px 2px rgba(0, 0, 0, .45); } #neck .pad:nth-child(n+7) { --s: 4px; } #neck .pad:nth-child(n+13) { --s: 6px; } #neck .pad:nth-child(n+7)::before { background: #d0a65a; }
 #neck .pad b { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #f2e6c8; font-size: 21px; font-weight: 700; } #neck kbd { color: #f2e6c8; } #neck .held b { background: var(--gold); } #neck .hit::before { animation: twang .5s; } @keyframes twang { 0%, 30%, 60% { transform: translateY(3px); } 15%, 45%, 75% { transform: translateY(-3px); } } .pad.live kbd { opacity: 1; } #neck .live b { box-shadow: 0 0 0 4px var(--teal); } #chords .live { outline: 4px solid var(--teal); outline-offset: 1px; }
+/* every note: six strings, the open ones left of the nut, and dark dots for notes outside the river's key */
+.all #deck { --cell: 46px; } .all #neck { border-left-width: 4px; border-left-color: #2a1a12; } .all #neck .pad:nth-child(6n+1) { border-right: 10px solid #f2e6c8; } .all #neck .pad b { width: 36px; height: 36px; font-size: 18px; } #neck .out b { background: #6d4a35; color: #f2e6c8; } #neck .out.held b { background: var(--gold); color: #3a2418; } .all #chords .pad { font-size: 29px; }
+.all #neck .pad:nth-child(-n+18) { --s: 2px; } .all #neck .pad:nth-child(-n+18)::before { background: #e6dcc4; } .all #neck .pad:nth-child(n+19) { --s: 4px; } .all #neck .pad:nth-child(n+31) { --s: 6px; }
 
 /* the camera: a dark mask round the picture, bright lines, and big dials */
 #bCam svg, #bCam2 svg { display: block; width: 42px; height: 35px; margin: auto; } #bCam path, #bCam circle, #bCam2 path, #bCam2 circle { fill: none; stroke: var(--ink); stroke-width: 3.6; stroke-linejoin: round; } #bCam { min-width: 84px; }
@@ -146,7 +149,7 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 @media (max-height: 720px) { .sheet { padding-block: 16px; } .sheet header { top: -16px; } #title .sheet { padding: 22px 30px 14px; } #title .gBtn { min-height: 54px; margin-top: 10px; font-size: 19px; } #title .sheet img { display: none; } #title p { margin: 6px 0 14px; } .plate canvas { max-height: 40vh; object-fit: contain; } .btn { min-height: 60px; } #rail { height: 86vh; top: 5vh; } .tally { left: calc(max(5vw, env(safe-area-inset-left)) + 170px); } .size b { font-size: 30px; } #catch h2 { font-size: 26px; } }
 @media (orientation: portrait) { #whole { grid-template-columns: 1fr; gap: 14px; } #pic { width: 88%; margin: auto; } #cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { #bTie { width: 168px; height: 80px; } #trays { gap: 6px; } #trays button { min-width: 30%; min-height: 54px; font-size: 18px; } #whole { gap: 14px; } .cell, .few .cell { font-size: 17px; } #tied { gap: 14px; } #tied img { width: 150px; } }
-@media (orientation: portrait) { #deck { flex-direction: column; gap: 14px; } #chords, #neck { flex: none; } #chords { order: 1; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 74px; } .guitar #hint { top: calc(90px + env(safe-area-inset-top)); max-width: 88vw; } }
+@media (orientation: portrait) { #deck { flex-direction: column; gap: 14px; } #chords, #neck { flex: none; } #chords { order: 1; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 74px; } .all #deck { --cell: 52px; } .all #chords { grid-auto-rows: 58px; } }
 @media (max-width: 900px) { #bGtr { min-width: 60px; } #bGtr svg { width: 32px; } }
 @media (prefers-reduced-motion: reduce) { #neck .hit::before { animation: none; } .turn, .door { animation: none; } #swipe path { animation-duration: 6s; } #rail.miss { animation: none; } }
 
@@ -187,7 +190,7 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 
   /* the guitar */
   #bGtr { min-width: 44px; } #bGtr svg, #bGtr2 svg { width: 27px; height: 23px; } #turn { flex-direction: column; gap: 8px; }
-  #jAway, #jSong { top: var(--t); min-height: 44px; padding: 2px 13px; font-size: 14px; } #jAway { left: var(--l); } #jSong { right: var(--r); } .guitar #hint { font-size: 14px; padding: 7px 12px; }
+  #jAway, #jSet { top: var(--t); } #jAway, #jSet button { min-height: 44px; padding: 2px 13px; font-size: 14px; } #jAway { left: var(--l); } #jSet { right: var(--r); gap: 7px; } .guitar #hint { top: calc(58px + env(safe-area-inset-top)); font-size: 14px; padding: 7px 12px; }
   #deck { left: var(--l); right: var(--r); bottom: var(--b); gap: 14px; --cell: 46px; } #chords { gap: 7px; } #chords .pad { font-size: 24px; border-radius: 3px; box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px #b3a583, 0 3px 8px rgba(30, 20, 14, .28); } #chords .now { box-shadow: inset 0 0 0 4px var(--gold), 0 0 0 2px var(--gold); } #neck { border-width: 3px; border-left-width: 8px; } #neck .pad { border-right-width: 3px; } #neck .pad b { width: 30px; height: 30px; font-size: 15px; } .pad kbd { right: 5px; bottom: 3px; font-size: 11px; }
 
   /* reeling and the catch */
@@ -246,7 +249,8 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 @media (max-width: 560px) and (orientation: portrait) {
   .over { place-items: center stretch; } .mat, #title .sheet { width: 100%; } .sheet { width: 100% !important; } #title .mat { width: min(300px, 84vw); } #title { justify-items: center; }
   #top { flex-wrap: wrap; } #guide { flex: 1; } nav { order: 3; flex: 1 0 100%; } nav button { flex: 1 1 auto; padding: 0 4px; }
-  #deck { --cell: 54px; gap: 10px; } #chords { grid-auto-rows: 54px; } .guitar #hint { top: calc(60px + env(safe-area-inset-top)); }
+  #deck { --cell: 54px; gap: 10px; } #chords { grid-auto-rows: 54px; } #jSet { flex-direction: column; } .guitar #hint { top: calc(112px + env(safe-area-inset-top)); }
+  .all #deck { --cell: min(44px, 7vh); } .all #chords { grid-auto-rows: min(46px, 7.4vh); } .all #chords .pad { font-size: 20px; } .all #neck .pad b { width: 29px; height: 29px; font-size: 14px; }
   .fishing #hint { top: calc(50px + env(safe-area-inset-top)); } .reeling #hint { left: 62%; top: var(--t); max-width: 64vw; }
   #rail { top: max(6vh, var(--t)); height: 64vh; } .tally { left: var(--l); bottom: var(--b); }
   .fishing #call { top: calc(48px + env(safe-area-inset-top)); width: 88vw; }
@@ -268,7 +272,8 @@ body:has(#twoSaves:not([hidden])) #title { visibility: hidden; }
 
 /* a phone on its side */
 @media (max-height: 560px) {
-  #chords { flex: 0 1 230px; } #neck { flex: 0 1 430px; } #deck { justify-content: space-between; } .guitar #hint { top: 6px; max-width: calc(100vw - 380px); }
+  #chords { flex: 0 1 230px; } #neck { flex: 0 1 430px; } #deck { justify-content: space-between; }
+  .all #deck { --cell: min(36px, 9.6vh); } .all #chords { gap: 5px; } .all #chords .pad { font-size: 20px; } .all #neck { flex-basis: 520px; } .all #neck .pad b { width: 27px; height: 27px; font-size: 13px; } .all #neck .pad:nth-child(6n+1) { border-right-width: 7px; }
   #guide { flex: 0 1 auto; margin-right: auto; } #hint { bottom: calc(66px + env(safe-area-inset-bottom)); } .fishing #hint { top: var(--t); max-width: min(56vw, 460px); }
   #title { padding: 0 calc(5vw + env(safe-area-inset-left)); } #title .sheet { width: 310px; padding: 14px 20px 12px; } #title h1 { font-size: 42px; } #title p { margin: 2px 0 10px; font-size: 17px; }
   .tally { left: calc(max(40px, 26px + env(safe-area-inset-left)) + 116px); bottom: var(--b); } #rail { top: 6vh; height: 86vh; }

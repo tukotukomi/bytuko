@@ -8,7 +8,7 @@ import { buildInk } from './ink.js';
 import { drawChart, place } from './chart.js';
 import { audio } from './audio.js';
 import { feel } from './feel.js';
-import { buildGuitarPads, notesOf, stringsOf } from './guitar.js';
+import { buildGuitarPads, TUNINGS, notesIn } from './guitar.js';
 import { BIRDS, KINDS as WINGED, LOCAL as NEARBY, haunts, Flock, buildPerches, warmBirds, setLens, outline } from './birds.js';
 import { BY, TRAYS, PACKS, EARN, STOCK, SPOT, room, owned, called, match, picks, verdict, drawLure, picture, drawBox } from './tackle.js';
 import { createAccount } from './tuko-account.js';
@@ -360,7 +360,7 @@ function controller() {
   if (picked) pick(null);
   if (mode === 'fight') { if (p.a) pull(); return; } if (mode === 'strike') { if (p.a) hookSet(); return; }
   if (mode === 'photo') { if (p.b || p.cam) return putAway(); if (p.a) snap(); if (p.up || p.down) dial('shut', p.up ? 1 : -1); if (p.left || p.right) dial('stop', p.right ? 1 : -1); if (p.y3) dial('film', 1); return; }
-  if (mode === 'guitar') { if (p.menu) return putDown(); if (p.held[8] && !songKey) songOn(!playAlong); songKey = p.held[8]; glanceBy(-(p.rx || p.x) * .022, -(p.ry || p.y) * .015); return jam.controller(p.held, p.up ? -1 : p.down ? 1 : 0); }
+  if (mode === 'guitar') { if (p.menu) return putDown(); if (p.held[8] && !songKey) songOn(!playAlong); songKey = p.held[8]; if (p.held[6] && !tuneKey) tuneTo(!save.allNotes); tuneKey = p.held[6]; glanceBy(-(p.rx || p.x) * .022, -(p.ry || p.y) * .015); return jam.controller(p.held, p.up ? -1 : p.down ? 1 : 0); }
   if (p.gtr && ['paddle', 'ready'].includes(mode)) return pickUp('pad', p.held); if (p.cam && ['paddle', 'ready'].includes(mode)) return takeOut(); if (p.box && ['paddle', 'ready'].includes(mode)) return show('box');
   if (p.b && (mode === 'ready' || mode === 'wait')) return $('bBack').click();
   if (mode === 'ready' && p.a) $('bMain').click(); if (mode === 'paddle') { if (p.a) $('bMain').click(); if (p.x3) show('book'); if (p.menu) show('opts'); } if (p.y3 && ['paddle', 'ready'].includes(mode)) return show('map');
@@ -370,29 +370,31 @@ function controller() {
 
 // ---------- the guitar ----------
 // Sit down, lay the paddle across the canoe and play. Six chords, three strings, and the river's song to play along with if you like.
-let seat = 'paddle', gazeG = null, lap = 0, nod = 0, playAlong = true, songKey = false, deckH = 0;
+let seat = 'paddle', gazeG = null, lap = 0, nod = 0, playAlong = true, songKey = false, tuneKey = false, deckH = 0, deckAt = 0;
 // Every note goes through here: how it sounds, how the guitar moves, the buzz in the hand. near: 1 in your own lap, less for someone playing further off.
 function perform(e, who = 'me', near = 1) {
-  const by = who + e.by; if (!e.on) return audio.rest(by); audio.strum(by, notesOf(e), near); if (who !== 'me') return;
-  const all = stringsOf(e); for (const i of all) guitar.strings[i].wobble = 1; nod = min(1, nod + (all.length > 1 ? .8 : .35)); feel.do('notch', all.length > 1 ? 1 : .5); if (!save.seen.guitar) { save.seen.guitar = 1; store(); hint(''); }
+  const by = who + e.by; if (!e.on) return audio.rest(by); audio.strum(by, e.notes, near); if (who !== 'me') return;
+  const all = e.strings; for (const i of all) guitar.strings[i].wobble = 1; nod = min(1, nod + (all.length > 1 ? .8 : .35)); feel.do('notch', all.length > 1 ? 1 : .5); if (!save.seen.guitar) { save.seen.guitar = 1; store(); hint(''); }
 }
 const jam = buildGuitarPads($('chords'), $('neck'), e => perform(e));
+// In the river's key, where nothing sounds wrong, or tuned like any guitar, with every note there is.
+function tuneTo(all, first) { const t = TUNINGS[all ? 'all' : 'key']; jam.tune(t); audio.want(notesIn(t)); $('jam').classList.toggle('all', all); $('jTune').textContent = `Notes: ${all ? 'all' : 'in key'}`; $('jTune').setAttribute('aria-pressed', all); deck(); if (first) return; save.allNotes = all; store(); feel.do('tap'); hint(all ? 'Standard tuning: six strings, open to the fifth fret' : 'Back in the river’s key', 4); }
 function pickUp(how = '', down) {
   if (!['paddle', 'ready'].includes(mode)) return; seat = mode; mode = 'guitar'; me.v = 0; hold.id = null; gazeG = null; rising = 0; settle = false; quiet(); $('swipe').classList.remove('on'); buttons(); document.body.classList.remove('busy', 'fishing', 'looking'); document.body.classList.add('guitar');
-  songKey = true; jam.open(how, down); songOn(audio.level.music > 0 && save.playAlong !== false, true); deck(); audio.do('tap'); feel.do('tap'); hint(!audio.level.sound ? 'Sound Effects is off in Settings, so the guitar is silent' : save.seen.guitar ? '' : 'Tap a chord to strum it, or play the strings. Hold on to let it ring.', 8);
+  songKey = tuneKey = true; tuneTo(!!save.allNotes, true); jam.open(how, down); songOn(audio.level.music > 0 && save.playAlong !== false, true); deck(); deckAt = deckH; audio.do('tap'); feel.do('tap'); hint(!audio.level.sound ? 'Sound Effects is off in Settings, so the guitar is silent' : save.seen.guitar ? '' : 'Tap a chord to strum it, or play the strings. Hold on to let it ring.', 8);
 }
 function putDown() { if (mode !== 'guitar') return; jam.letAll(); jam.glow(''); audio.song(null); gazeG = null; store(); document.body.classList.remove('guitar'); hint(''); if (seat === 'ready' && site) { document.body.classList.add('fishing'); ready(); } else { mode = 'paddle'; buttons(); } audio.do('tap'); }
 function songOn(on, first) { playAlong = on; if (!first) { save.playAlong = on; feel.do('tap'); } audio.song(on ? audio.level.music || .6 : 0); $('jSong').textContent = `River song: ${on ? 'on' : 'off'}`; $('jSong').setAttribute('aria-pressed', on); }
 function gtrKey(e) { if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'BUTTON' && ['Space', 'Enter'].includes(e.code)) return; audio.wake(); if (e.code === 'Escape') return putDown(); if (e.code.startsWith('Arrow')) return e.preventDefault(); if (e.repeat ? e.code === 'Space' : jam.key(e.code)) e.preventDefault(); }
 function glanceBy(dx, dy) { if (!dx && !dy) return; me.a += dx; me.twist -= dx; if (canoeTo) canoeTo.a += dx; gaze = clamp(gaze + dy, -.3, HIGH); }
 function deck() { deckH = mode === 'guitar' ? (innerHeight - $('deck').getBoundingClientRect().top) / innerHeight : deckH; }          // how much of the screen the pads cover
-addEventListener('resize', deck); $('bGtr').onclick = $('bGtr2').onclick = () => pickUp(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'keys' : ''); $('jAway').onclick = putDown; $('jSong').onclick = () => songOn(!playAlong);
+addEventListener('resize', deck); $('bGtr').onclick = $('bGtr2').onclick = () => pickUp(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'keys' : ''); $('jAway').onclick = putDown; $('jTune').onclick = () => tuneTo(!save.allNotes); $('jSong').onclick = () => songOn(!playAlong);
 const gE = new THREE.Euler(), gQ = new THREE.Quaternion();
 function playing(dt) {
   const on = mode === 'guitar'; if (on) { glanceBy(((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt, ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * dt * .8); jam.glow(audio.chord()); }
-  lap = toward(lap, on ? 1 : 0, dt * 2.6); guitar.visible = lap > 0; if (!lap) return; nod *= 1 - ease(7, dt); guitar.ring(dt);
+  lap = toward(lap, on ? 1 : 0, dt * 2.6); guitar.visible = lap > 0; if (!lap) return; nod *= 1 - ease(7, dt); deckAt = lerp(deckAt, deckH, ease(8, dt)); guitar.ring(dt);
   // it sits just above the pads, whatever the screen: the neck runs off to the left and the top tips up toward you
-  const D = 1.02, h = tan(camera.fov * PI / 360) * D, tall = clamp(1.3 - camera.aspect, 0, .8), k = ease2(lap); T.set(h * min(camera.aspect, 1.5) * .3, h * (2 * deckH - 1) + .1 + sin(now * 1.1) * .004 - nod * .008 - (1 - k) * .5, -D); guitar.scale.setScalar(1 - tall * .25);
+  const D = 1.02, h = tan(camera.fov * PI / 360) * D, tall = clamp(1.3 - camera.aspect, 0, .8), k = ease2(lap); T.set(h * min(camera.aspect, 1.5) * .3, h * (2 * deckAt - 1) + .1 + sin(now * 1.1) * .004 - nod * .008 - (1 - k) * .5, -D); guitar.scale.setScalar(1 - tall * .25);
   guitar.position.copy(T).applyMatrix4(camera.matrixWorld); guitar.quaternion.copy(camera.quaternion).multiply(gQ.setFromEuler(gE.set(-.82 + nod * .02, 0, 1.44 + nod * .012)));
 }
 

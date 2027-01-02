@@ -23,12 +23,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "./river.js": "./river.js?v=22", "./water.js": "./water.js?v=22", "./scenery.js": "./scenery.js?v=22", "./fish.js": "./fish.js?v=22", "./chart.js": "./chart.js?v=22", "./audio.js": "./audio.js?v=22", "./ink.js": "./ink.js?v=22", "./feel.js": "./feel.js?v=22", "./guitar.js": "./guitar.js?v=22", "./birds.js": "./birds.js?v=22", "./camera.js": "./camera.js?v=22", "./tackle.js": "./tackle.js?v=22", "./tuko-account.js": "./tuko-account.js?v=22"
+  "./river.js": "./river.js?v=23", "./water.js": "./water.js?v=23", "./scenery.js": "./scenery.js?v=23", "./fish.js": "./fish.js?v=23", "./chart.js": "./chart.js?v=23", "./audio.js": "./audio.js?v=23", "./ink.js": "./ink.js?v=23", "./feel.js": "./feel.js?v=23", "./guitar.js": "./guitar.js?v=23", "./birds.js": "./birds.js?v=23", "./camera.js": "./camera.js?v=23", "./tackle.js": "./tackle.js?v=23", "./tuko-account.js": "./tuko-account.js?v=23"
 } }
 </script>
 </head>
@@ -61,7 +61,7 @@
 </section>
 
 <section id="jam" aria-label="Guitar">
-  <button id="jAway" class="paper">Put guitar away</button><button id="jSong" class="paper"></button>
+  <button id="jAway" class="paper">Put guitar away</button><div id="jSet"><button id="jTune" class="paper"></button><button id="jSong" class="paper"></button></div>
   <div id="deck"><div id="chords"></div><div id="neck"></div></div>
 </section>
 
@@ -133,8 +133,9 @@
   <h3>How to play the guitar</h3><ul>
     <li>Tap the guitar to sit back and play. Tap a chord to strum it, or play notes on the three strings. Hold on to let a note ring, and slide your finger to run along the neck. Drag the scenery to look around.</li>
     <li>Everything is in the same key as the river's song, so any notes go together. While the song plays, the chord that fits it glows. Turn the song off to play on your own.</li>
-    <li>On a computer, press G to pick the guitar up and Escape to put it away. The number keys strum, the three rows of letters play the strings, and the space bar strums the last chord again.</li>
-    <li>With a game controller, the left trigger picks it up. Press up or down on the D-pad to choose the chords or a string, and play with the left bumper, X, A, Y, B and the right bumper. Menu puts it away.</li></ul>
+    <li>For a normal guitar, tap “Notes: in key” at the top to change it to “Notes: all”. You get six strings in standard tuning, from open to the fifth fret, and twelve chords. Light dots are in the river's key and dark ones aren't.</li>
+    <li>On a computer, press G to pick the guitar up and Escape to put it away. The number keys strum, the three rows of letters play the strings, and the space bar strums the last chord again. With all the notes, your left hand plays the three low strings and your right hand the three high ones.</li>
+    <li>With a game controller, the left trigger picks it up. Press up or down on the D-pad to choose the chords or a string, and play with the left bumper, X, A, Y, B and the right bumper. The left trigger changes between the two sets of notes, View turns the river's song on or off, and Menu puts the guitar away.</li></ul>
   <h3>How to photograph birds</h3><ul>
     <li>Tap the camera to look around from the canoe. Drag to look, tap a bird to center it, and pinch or use the slider to zoom. The brackets turn gold when a bird is in focus.</li>
     <li>Pictures score higher when nothing blocks the bird, it fills a good part of the frame, and it's centered or on one of the thin lines. Catching it singing, fishing or flying adds more.</li>
@@ -158,6 +159,6 @@
 
 <div id="fade"></div>
 <div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
-<script type="module" src="game.js?v=22"></script>
+<script type="module" src="game.js?v=23"></script>
 </body>
 </html>
