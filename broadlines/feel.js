@@ -19,7 +19,7 @@ export const feel = {
   // sticks and freshly pressed buttons, or null with no controller
   read() {
     const p = pad(); if (!p) { was = []; return null; } const dead = v => Math.abs(v) < .16 ? 0 : v, b = p.buttons.map(q => q.pressed), hit = i => b[i] && !was[i];
-    const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes, big = Math.hypot(rx, ry) > Math.hypot(lx, ly), r = { x: dead(lx), y: dead(ly), cx: big ? rx : lx, cy: big ? ry : ly, a: hit(0) || hit(7), b: hit(1), x3: hit(2), y3: hit(3), menu: hit(9), cam: hit(4), box: hit(5), rx: dead(rx), ry: dead(ry), up: hit(12), down: hit(13), left: hit(14), right: hit(15), step: hit(12) || hit(14) ? -1 : hit(13) || hit(15) ? 1 : 0, go: b[12] ? 1 : b[13] ? -.35 : 0, turn: b[14] ? -1 : b[15] ? 1 : 0 };
+    const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes, big = Math.hypot(rx, ry) > Math.hypot(lx, ly), r = { x: dead(lx), y: dead(ly), cx: big ? rx : lx, cy: big ? ry : ly, a: hit(0) || hit(7), b: hit(1), x3: hit(2), y3: hit(3), menu: hit(9), cam: hit(4), box: hit(5), rx: dead(rx), ry: dead(ry), up: hit(12), down: hit(13), left: hit(14), right: hit(15), gtr: hit(6), held: b, step: hit(12) || hit(14) ? -1 : hit(13) || hit(15) ? 1 : 0, go: b[12] ? 1 : b[13] ? -.35 : 0, turn: b[14] ? -1 : b[15] ? 1 : 0 };
     if (b.some(Boolean) || r.x || r.y || Math.hypot(r.cx, r.cy) > .3) live = true; was = b; return r;
   },
 };

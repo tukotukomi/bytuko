@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { PLACE, PLACES, HERE, mid, half, shore, height, shoalAt, SITES, WILD, ROCKS, LANDING, END, FT } from './river.js';
 import { U, toon, setHour, buildSky, buildWater } from './water.js';
-import { buildPlants, buildLand, buildRocks, buildLandmarks, buildGulls, buildCanoe, sift } from './scenery.js';
+import { buildPlants, buildLand, buildRocks, buildLandmarks, buildGulls, buildCanoe, buildGuitar, sift } from './scenery.js';
 import { FISH, KINDS, LOCAL, lives, hatch, fight as plan, lbs, inches, drawFish, buildFish, warmFish } from './fish.js';
 import { buildInk } from './ink.js';
 import { drawChart, place } from './chart.js';
 import { audio } from './audio.js';
 import { feel } from './feel.js';
+import { buildGuitarPads, notesOf, stringsOf } from './guitar.js';
 import { BIRDS, KINDS as WINGED, LOCAL as NEARBY, haunts, Flock, buildPerches, warmBirds, setLens, outline } from './birds.js';
 import { BY, TRAYS, PACKS, EARN, STOCK, SPOT, room, owned, called, match, picks, verdict, drawLure, picture, drawBox } from './tackle.js';
 import { createAccount } from './tuko-account.js';
@@ -56,7 +57,7 @@ THREE.ColorManagement.enabled = false;                          // colours are m
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .15, 1200); scene.fog = new THREE.FogExp2(0, .003);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x6d6650, 2), sun = new THREE.DirectionalLight(0xffffff, 2); scene.add(hemi, sun);
-let water, canoe, gulls, fish3, leaper, inked, flock, baseFov = 52, focus = 0, best = 1, step = 1;     // step: how much of the screen's best sharpness is in use
+let water, canoe, guitar, gulls, fish3, leaper, inked, flock, baseFov = 52, focus = 0, best = 1, step = 1;     // step: how much of the screen's best sharpness is in use
 // Changing size wipes the picture, so it only ever happens at the start of a frame, with a new one drawn straight after. Done any later, the screen flashes.
 let shape = '', stale = false;
 function resize() { stale = false; const w = innerWidth, h = innerHeight; shape = w + 'x' + h; best = min(devicePixelRatio, 2.5, Math.sqrt(3.4e6 / (w * h))); const ratio = best * step; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = baseFov = w < h ? 64 : 52; camera.updateProjectionMatrix(); water?.size(w * ratio, h * ratio); inked?.size(floor(w * ratio), floor(h * ratio)); }
@@ -145,7 +146,7 @@ function tilting(dt) {
   let t = 0; if (keys.ArrowUp || keys.KeyW) t = 1; if (keys.ArrowDown || keys.KeyS) t = -1; if (padIn && !padG && padIn.go) t = sign(padIn.go);
   if (sheet || mode !== 'ready') t = 0; rising = lerp(rising, t, ease(7, dt)); if (mode === 'ready' && abs(rising) > .01) tiltBy(rising * .8 * dt);
   document.body.classList.toggle('looking', mode === 'ready' && lookingUp() && !settle);
-  if (mode === 'photo') return; if (mode !== 'ready' || settle || !t && !pullG && abs(rising) < .05 && !lookingUp()) { gaze *= 1 - ease(5, dt); if (abs(gaze) < .002) { gaze = 0; settle = false; } }
+  if (mode === 'photo' || mode === 'guitar') return; if (mode !== 'ready' || settle || !t && !pullG && abs(rising) < .05 && !lookingUp()) { gaze *= 1 - ease(5, dt); if (abs(gaze) < .002) { gaze = 0; settle = false; } }
   if (mode === 'ready') buttons(lookingUp() && !settle ? 'Back to the water' : '', 'Paddle on');
 }
 function turnBy(d) { me.a += d; if (canoeTo) canoeTo.a += d; me.twist -= d; if ((spun += abs(d)) > .26) { spun = 0; feel.do('notch', .7); } if (!save.seen.turn && abs(me.twist) > .5) { save.seen.turn = 1; hint(''); } }
@@ -319,14 +320,14 @@ const hold = { id: null, x: 0, y: 0 }, keys = {}; let pullG = null, padG = null;
 const H = () => innerHeight, full = p => clamp((H() - p.y0) * .8, H() * .18, H() * LOAD), rodLoad = () => padG ? padG.load : pullG ? clamp((pullG.low.y - pullG.y0) / full(pullG), 0, 1) : 0;
 $('game').addEventListener('pointerdown', e => {
   audio.wake(); feel.touch(); if (sheet) return; if (mode === 'fight') return pull(); if (mode === 'strike') return hookSet();
-  if (mode === 'photo') return lookDown(e);
+  if (mode === 'photo') return lookDown(e); if (mode === 'guitar') { gazeG ||= { id: e.pointerId, x: e.clientX, y: e.clientY }; try { $('game').setPointerCapture(e.pointerId); } catch { /* lifted already */ } return; }
   if (mode === 'paddle' && hold.id === null) { hold.id = e.pointerId; hold.x = e.clientX; hold.y = e.clientY; }
   if (mode === 'ready' && !pullG && scenery(e)) pullG = { id: e.pointerId, turn: true, x0: e.clientX, y0: e.clientY };         // looking around
   else if (mode === 'ready' && !pullG) { pullG = { id: e.pointerId, x0: e.clientX, y0: e.clientY, low: { x: e.clientX, y: e.clientY }, path: [[e.timeStamp, e.clientX, e.clientY]] }; mode = 'load'; hint(''); $('swipe').classList.remove('on'); }
   try { $('game').setPointerCapture(e.pointerId); } catch { /* pen lifted already */ }
 });
 $('game').addEventListener('pointermove', e => {
-  if (mode === 'photo') return lookMove(e);
+  if (mode === 'photo') return lookMove(e); if (mode === 'guitar') { const g = gazeG; if (g?.id === e.pointerId) { glanceBy((e.clientX - g.x) * perPx() * 1.1, (e.clientY - g.y) * perPx() * 1.1); g.x = e.clientX; g.y = e.clientY; } return; }
   if (e.pointerType === 'mouse') { const c = mode !== 'ready' && !pullG?.turn ? '' : pullG?.turn ? 'grabbing' : !pullG && scenery(e) ? 'grab' : ''; if ($('game').style.cursor !== c) $('game').style.cursor = c; }
   if (e.pointerId === hold.id) { hold.x = e.clientX; hold.y = e.clientY; }
   if (pullG?.id === e.pointerId) { const p = pullG, dx = e.clientX - p.x0;
@@ -340,12 +341,12 @@ function release(e) {
   p.path.forEach((q, i) => { const s = p.path.slice(i + 1).find(r => r[0] - q[0] >= 100); if (s) v = max(v, (q[2] - s[2]) / (s[0] - q[0])); }); if (!v) v = up / 100;
   throwLine(load, clamp(up / (H() * SWEEP), 0, 1), clamp((v * 1000 / H() - .3) / (FAST - .3), 0, 1), p.low, { x: e.clientX, y: e.clientY });
 }
-const up = e => { if (fingers.size) lookUp(e); if (e.pointerId === hold.id) hold.id = null; if (pullG?.id === e.pointerId) { if (pullG.turn) pullG = null; else if (e.type === 'pointercancel') { pullG = null; ready(); } else release(e); } };
+const up = e => { if (fingers.size) lookUp(e); if (gazeG?.id === e.pointerId) gazeG = null; if (e.pointerId === hold.id) hold.id = null; if (pullG?.id === e.pointerId) { if (pullG.turn) pullG = null; else if (e.type === 'pointercancel') { pullG = null; ready(); } else release(e); } };
 for (const t of ['pointerup', 'pointercancel']) $('game').addEventListener(t, up);
 addEventListener('pointerup', () => audio.wake()); addEventListener('click', e => { if (e.detail || e.target.id === 'go') e.target.closest?.('button')?.blur(); });          // or Space would press the last button again
  addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault());
-addEventListener('keydown', e => { keys[e.code] = true; if (mode === 'photo' && !sheet && camKey(e)) return; if (e.repeat || e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && mode !== 'fight' && mode !== 'strike') return; audio.wake(); if (e.code === 'Escape' && sheet && !['catch', 'dusk'].includes(sheet)) return show(null); if (sheet) return; if (e.code === 'Space') { e.preventDefault(); if (mode === 'fight') pull(); else if (mode === 'strike') hookSet(); else if (mode === 'paddle' || mode === 'ready') $('bMain').click(); } if (e.code === 'KeyC' && ['paddle', 'ready'].includes(mode)) takeOut(); if (e.code === 'KeyT' && ['paddle', 'ready'].includes(mode)) show('box'); if (e.code === 'KeyM' && ['paddle', 'ready'].includes(mode)) show('map'); });
-addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; hold.id = null; });
+addEventListener('keydown', e => { keys[e.code] = true; if (mode === 'photo' && !sheet && camKey(e)) return; if (mode === 'guitar' && !sheet) return gtrKey(e); if (e.repeat || e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter') && mode !== 'fight' && mode !== 'strike') return; audio.wake(); if (e.code === 'Escape' && sheet && !['catch', 'dusk'].includes(sheet)) return show(null); if (sheet) return; if (e.code === 'Space') { e.preventDefault(); if (mode === 'fight') pull(); else if (mode === 'strike') hookSet(); else if (mode === 'paddle' || mode === 'ready') $('bMain').click(); } if (e.code === 'KeyC' && ['paddle', 'ready'].includes(mode)) takeOut(); if (e.code === 'KeyG' && ['paddle', 'ready'].includes(mode)) pickUp('keys'); if (e.code === 'KeyT' && ['paddle', 'ready'].includes(mode)) show('box'); if (e.code === 'KeyM' && ['paddle', 'ready'].includes(mode)) show('map'); });
+addEventListener('keyup', e => { keys[e.code] = false; jam.keyUp(e.code); }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; hold.id = null; });
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); store(); });
 
 // ---------- game controller ----------
@@ -359,11 +360,40 @@ function controller() {
   if (picked) pick(null);
   if (mode === 'fight') { if (p.a) pull(); return; } if (mode === 'strike') { if (p.a) hookSet(); return; }
   if (mode === 'photo') { if (p.b || p.cam) return putAway(); if (p.a) snap(); if (p.up || p.down) dial('shut', p.up ? 1 : -1); if (p.left || p.right) dial('stop', p.right ? 1 : -1); if (p.y3) dial('film', 1); return; }
-  if (p.cam && ['paddle', 'ready'].includes(mode)) return takeOut(); if (p.box && ['paddle', 'ready'].includes(mode)) return show('box');
+  if (mode === 'guitar') { if (p.menu) return putDown(); if (p.held[8] && !songKey) songOn(!playAlong); songKey = p.held[8]; glanceBy(-(p.rx || p.x) * .022, -(p.ry || p.y) * .015); return jam.controller(p.held, p.up ? -1 : p.down ? 1 : 0); }
+  if (p.gtr && ['paddle', 'ready'].includes(mode)) return pickUp('pad', p.held); if (p.cam && ['paddle', 'ready'].includes(mode)) return takeOut(); if (p.box && ['paddle', 'ready'].includes(mode)) return show('box');
   if (p.b && (mode === 'ready' || mode === 'wait')) return $('bBack').click();
   if (mode === 'ready' && p.a) $('bMain').click(); if (mode === 'paddle') { if (p.a) $('bMain').click(); if (p.x3) show('book'); if (p.menu) show('opts'); } if (p.y3 && ['paddle', 'ready'].includes(mode)) return show('map');
   if (mode === 'ready' && !pullG && p.cy > .3) { padG = { load: 0, top: 0, t: now }; mode = 'load'; hint(''); $('swipe').classList.remove('on'); }
   if (padG) { const g = padG, y = clamp((p.cy - .2) / .75, 0, 1); if (y >= g.top - .04) { g.top = max(g.top, y); g.t = now; } g.load = g.top; const dt = now - g.t; if (p.cy < -.55) { padG = null; const sp = clamp(1.15 - dt / .32, .1, 1); throwLine(g.load, lerp(.55, 1, sp), sp, null, null, clamp(p.cx, -1, 1) * .42); } else if (dt > .45 && abs(p.cy) < .2) { padG = null; ready(); } }
+}
+
+// ---------- the guitar ----------
+// Sit down, lay the paddle across the canoe and play. Six chords, three strings, and the river's song to play along with if you like.
+let seat = 'paddle', gazeG = null, lap = 0, nod = 0, playAlong = true, songKey = false, deckH = 0;
+// Every note goes through here: how it sounds, how the guitar moves, the buzz in the hand. near: 1 in your own lap, less for someone playing further off.
+function perform(e, who = 'me', near = 1) {
+  const by = who + e.by; if (!e.on) return audio.rest(by); audio.strum(by, notesOf(e), near); if (who !== 'me') return;
+  const all = stringsOf(e); for (const i of all) guitar.strings[i].wobble = 1; nod = min(1, nod + (all.length > 1 ? .8 : .35)); feel.do('notch', all.length > 1 ? 1 : .5); if (!save.seen.guitar) { save.seen.guitar = 1; store(); hint(''); }
+}
+const jam = buildGuitarPads($('chords'), $('neck'), e => perform(e));
+function pickUp(how = '', down) {
+  if (!['paddle', 'ready'].includes(mode)) return; seat = mode; mode = 'guitar'; me.v = 0; hold.id = null; gazeG = null; rising = 0; settle = false; quiet(); $('swipe').classList.remove('on'); buttons(); document.body.classList.remove('busy', 'fishing', 'looking'); document.body.classList.add('guitar');
+  songKey = true; jam.open(how, down); songOn(audio.level.music > 0 && save.playAlong !== false, true); deck(); audio.do('tap'); feel.do('tap'); hint(!audio.level.sound ? 'Sound Effects is off in Settings, so the guitar is silent' : save.seen.guitar ? '' : 'Tap a chord to strum it, or play the strings. Hold on to let it ring.', 8);
+}
+function putDown() { if (mode !== 'guitar') return; jam.letAll(); jam.glow(''); audio.song(null); gazeG = null; store(); document.body.classList.remove('guitar'); hint(''); if (seat === 'ready' && site) { document.body.classList.add('fishing'); ready(); } else { mode = 'paddle'; buttons(); } audio.do('tap'); }
+function songOn(on, first) { playAlong = on; if (!first) { save.playAlong = on; feel.do('tap'); } audio.song(on ? audio.level.music || .6 : 0); $('jSong').textContent = `River song: ${on ? 'on' : 'off'}`; $('jSong').setAttribute('aria-pressed', on); }
+function gtrKey(e) { if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'BUTTON' && ['Space', 'Enter'].includes(e.code)) return; audio.wake(); if (e.code === 'Escape') return putDown(); if (e.code.startsWith('Arrow')) return e.preventDefault(); if (e.repeat ? e.code === 'Space' : jam.key(e.code)) e.preventDefault(); }
+function glanceBy(dx, dy) { if (!dx && !dy) return; me.a += dx; me.twist -= dx; if (canoeTo) canoeTo.a += dx; gaze = clamp(gaze + dy, -.3, HIGH); }
+function deck() { deckH = mode === 'guitar' ? (innerHeight - $('deck').getBoundingClientRect().top) / innerHeight : deckH; }          // how much of the screen the pads cover
+addEventListener('resize', deck); $('bGtr').onclick = $('bGtr2').onclick = () => pickUp(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'keys' : ''); $('jAway').onclick = putDown; $('jSong').onclick = () => songOn(!playAlong);
+const gE = new THREE.Euler(), gQ = new THREE.Quaternion();
+function playing(dt) {
+  const on = mode === 'guitar'; if (on) { glanceBy(((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt, ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * dt * .8); jam.glow(audio.chord()); }
+  lap = toward(lap, on ? 1 : 0, dt * 2.6); guitar.visible = lap > 0; if (!lap) return; nod *= 1 - ease(7, dt); guitar.ring(dt);
+  // it sits just above the pads, whatever the screen: the neck runs off to the left and the top tips up toward you
+  const D = 1.02, h = tan(camera.fov * PI / 360) * D, tall = clamp(1.3 - camera.aspect, 0, .8), k = ease2(lap); T.set(h * min(camera.aspect, 1.5) * .3, h * (2 * deckH - 1) + .1 + sin(now * 1.1) * .004 - nod * .008 - (1 - k) * .5, -D); guitar.scale.setScalar(1 - tall * .25);
+  guitar.position.copy(T).applyMatrix4(camera.matrixWorld); guitar.quaternion.copy(camera.quaternion).multiply(gQ.setFromEuler(gE.set(-.82 + nod * .02, 0, 1.44 + nod * .012)));
 }
 
 // ---------- the camera ----------
@@ -451,7 +481,7 @@ const ease2 = x => x * x * (3 - 2 * x), bladeX = V(), poseA = V(), poseB = V(), 
 // The paddle. swing: which side it's on, 1 right to -1 left, passing over the bow in between. idle: 0 working, 1 laid across the boat.
 let swing = 1, idle = 1, atWork = false; const set = () => idle < .02 && abs(swing - side) < .02, toward = (v, to, d) => v < to ? min(to, v + d) : max(to, v - d), restA = V(-.25, .42, .25), restB = V(.72, .37, -.95);
 function movePaddle(dt) {
-  const p = canoe.paddle; p.visible = stand < .4 && mode !== 'photo'; const t = stroke % 1;
+  const p = canoe.paddle; p.visible = stand < .4 && mode !== 'photo'; const t = stroke % 1;        // (it lies across the canoe while you play the guitar)
   if (atWork) { idle = toward(idle, 0, dt * 3); if (!idle) swing = toward(swing, side, dt * 3.6); } else { swing = toward(swing, 1, dt * 3.6); if (swing === 1) idle = toward(idle, 1, dt * 1.8); } atWork = false;
   const wet = t < .16 ? 0 : t < .62 ? sin((t - .16) / .46 * PI) ** .9 : 0, f = t < .16 ? 0 : t < .62 ? (t - .16) / .46 : 1 - ease2((t - .62) / .38), s = sin(swing * PI / 2), over = 1 - s * s, tall = clamp(1.5 - camera.aspect, 0, 1), z = lerp(-.55, .5 - tall * .35, f) - tall * .85;          // a tall screen sees less to the sides, so reach further ahead
   poseA.set(s * .45, .98 - over * .24, z * (.45 + tall * .4) + .28); poseB.set(s * (.89 - wet * .1 - tall * .08), .2 - wet * .54 + over * .62, z - .35 - over * .2);
@@ -461,12 +491,12 @@ function movePaddle(dt) {
 
 let snapCam = true; const eye = V(), look = V(), R = V(), F = V(), T = V(), tip = V();
 function seeing(dt) {
-  const s = ['title', 'paddle'].includes(mode) || mode === 'photo' && from === 'paddle' ? 0 : 1; stand = snapCam ? s : lerp(stand, s, ease(2.4, dt)); const b = sin(now * 1.1) * .012 + sin(now * .7) * .01;
+  const s = ['title', 'paddle', 'guitar'].includes(mode) || mode === 'photo' && from === 'paddle' ? 0 : 1; stand = snapCam ? s : lerp(stand, s, ease(2.4, dt)); const b = sin(now * 1.1) * .012 + sin(now * .7) * .01;
   canoe.position.set(me.x, b, me.z); canoe.rotation.set(sin(now * .8) * .006 - me.v * .0015, me.a + me.twist, sin(now * 1.3) * .012 + me.turn * .035);
   if (mode === 'photo') {
     F.set(-sin(me.a) * cos(pitch), sin(pitch), -cos(me.a) * cos(pitch)); eye.set(me.x, 1.45 + b * .8, me.z); const sway = .0011; look.copy(eye).add(F); look.x += sin(now * .83) * sway; look.y += sin(now * 1.17) * sway; look.z += cos(now * .71) * sway; camera.position.lerp(eye, snapCam ? 1 : ease(7, dt)); camera.lookAt(look.sub(eye).add(camera.position)); const f = frame(), v = fovOf(lens.mm) * PI / 360; camera.fov = 2 * atan(tan(v) * innerHeight / f.h) * 180 / PI; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); setLens(camera.fov); snapCam = false; return;
   }
-  const back = lerp(1.5, .25, stand), hgt = lerp(1.0, 1.72, stand), ti = mode === 'title'; F.set(-sin(me.a), 0, -cos(me.a)); eye.set(me.x, hgt + b * 1.4 + (ti ? .25 : 0), me.z).addScaledVector(F, -back);
+  const back = lerp(1.5, .25, stand), hgt = lerp(1.0, 1.72, stand), ti = mode === 'title'; F.set(-sin(me.a), 0, -cos(me.a)); eye.set(me.x, hgt + b * 1.4 + (ti ? .25 : 0), me.z).addScaledVector(F, -.25); { const way = me.a + me.twist; eye.x += sin(way) * (back - .25); eye.z += cos(way) * (back - .25); }       // the seat is in the stern, whichever way you look
   look.copy(eye).addScaledVector(F, 10); look.y = eye.y - lerp(.75, 1.75, stand); if (ti) { look.addScaledVector(R.set(F.z, 0, -F.x), 1.4 * cos(now * .05) + 1.6); look.y += .9; }
   focus = lerp(focus, mode === 'fight' ? 1 : 0, ease(1.8, dt)); if (cast) { look.lerp(T.set(cast.x, .6, cast.z), .3 * focus); }      // lean in on a hooked fish
   const far = cast ? clamp((hypot(cast.x - me.x, cast.z - me.z) - 5) / 14, 0, 1) : 0, fov = baseFov * (1 - focus * lerp(.1, .48, far)); if (abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -474,7 +504,7 @@ function seeing(dt) {
 }
 function tackle(dt) {
   lure.visible = false; const hooked = !afloat() && rig().tray !== 'bait';
-  const vis = stand > .55 && mode !== 'card' && mode !== 'photo', kz = tan(camera.fov * PI / 360) / tan(baseFov * PI / 360); rod.visible = line.visible = reel.visible = vis; reach3();
+  const vis = stand > .55 && !['card', 'photo', 'guitar'].includes(mode), kz = tan(camera.fov * PI / 360) / tan(baseFov * PI / 360); rod.visible = line.visible = reel.visible = vis; reach3();
   if (mode === 'card') { line.visible = true; fish3.localToWorld(T.set(-.445, -.012, 0)); tip.set(T.x, T.y, T.z).addScaledVector(up3, -3); for (let i = 0; i < 26; i++) lineP[i].lerpVectors(tip, T, i / 25); line.draw(lineP, () => .0014); if (hooked) showLure(T, .15, true); }
   if (!vis) { float.visible = false; return; }
   const load = mode === 'load' ? rodLoad() : 0; let a = .82, y = 0; if (mode === 'load') a = lerp(.95, 1.75, load); if (mode === 'fly') a = lerp(.35, .55, cast.t); if (mode === 'wait') a = .62; if (mode === 'strike') a = .5; if (mode === 'fight') a = 1.02 + bout.pull * .16; if (mode === 'lift') a = 1.15; if (mode === 'reelin') a = .75;
@@ -554,13 +584,13 @@ function hud(dt) { if ((hudT -= dt) > 0) return; hudT = .12; edges(); $('time').
 let frames = 0;
 function tick(dt) {
   if (stale) resize(); controller(); now += dt; U.uTime.value += dt; const live = !sheet && mode !== 'title' && !document.body.classList.contains('loading');
-  if (live) { save.hour = min(20, save.hour + dt * HOURS_PER_SEC); checkSpots(); if (save.hour >= DUSK && ['paddle', 'ready', 'photo'].includes(mode)) { if (mode === 'photo') putAway(); dusk(); } }
+  if (live) { save.hour = min(20, save.hour + dt * HOURS_PER_SEC); checkSpots(); if (save.hour >= DUSK && ['paddle', 'ready', 'photo', 'guitar'].includes(mode)) { if (mode === 'photo') putAway(); putDown(); dusk(); } }
   setHour(save.hour); scene.fog.color.copy(U.uLow.value).lerp(U.uMid.value, .3); scene.fog.density = U.uFog.value * .9; hemi.color.copy(U.uAmb.value).lerp(U.uTop.value, .22); sun.color.copy(U.uSunCol.value); sun.position.copy(U.uSunDir.value).multiplyScalar(50); sun.position.y += 12;
   if (canoeTo && live) { const k = ease(1.7, dt); me.x = lerp(me.x, canoeTo.x, k); me.z = lerp(me.z, canoeTo.z, k); me.a += wrap(canoeTo.a - me.a) * k; me.turn *= 1 - k; }
-  if (mode === 'title') me.a = aim(HERE.look[0], mid(HERE.look[0]) + HERE.look[1]); if (mode === 'paddle') paddling(dt); turning(dt); tilting(dt); if (mode === 'photo') shooting(dt); if (!sheet) flock.step(dt, me, save.day, save.hour); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); if (mode === 'card') holdUp(dt); life(dt); tackle(dt); movePaddle(dt); drops.step(dt); labels(); hud(dt);
+  if (mode === 'title') me.a = aim(HERE.look[0], mid(HERE.look[0]) + HERE.look[1]); if (mode === 'paddle') paddling(dt); turning(dt); tilting(dt); if (mode === 'photo') shooting(dt); if (!sheet) flock.step(dt, me, save.day, save.hour); fish3.visible = false; seeing(dt); if (!sheet) fishing(dt); if (mode === 'card') holdUp(dt); life(dt); tackle(dt); movePaddle(dt); playing(dt); drops.step(dt); labels(); hud(dt);
   water.u.uCanoe.value.set(me.x, me.z, -sin(me.a + me.twist), cos(me.a + me.twist)); audio.tick(dt, max(shoalAt(me.x), PLACE === 'gorge' ? .9 * exp(-(((me.x + 214) / 80) ** 2)) : 0), me.v);
 }
-function render() { if (mode === 'photo') glass(); scene.updateMatrixWorld(); sift(camera); water.mirror(renderer, scene, camera, [rod, line, arc, reel, canoe.paddle, drops.m]); const lined = line.visible; line.visible = false; renderer.setRenderTarget(inked.target); renderer.render(scene, camera); inked.show(renderer); if (lined) { line.visible = true; renderer.autoClear = false; renderer.render(line, camera); renderer.autoClear = true; } }      // the line goes on last, with the finest brush
+function render() { if (mode === 'photo') glass(); scene.updateMatrixWorld(); sift(camera); water.mirror(renderer, scene, camera, [rod, line, arc, reel, canoe.paddle, guitar, drops.m]); const lined = line.visible; line.visible = false; renderer.setRenderTarget(inked.target); renderer.render(scene, camera); inked.show(renderer); if (lined) { line.visible = true; renderer.autoClear = false; renderer.render(line, camera); renderer.autoClear = true; } }      // the line goes on last, with the finest brush
 let last = 0;
 function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (raw < .25) pace60(raw); tick(min(.05, raw)); render(); }
 // If frames come slowly, try a little less sharpness. If that doesn't make them any quicker, the device is holding the speed down itself (an iPad saving power runs at 30), so put the sharpness back.
@@ -574,19 +604,19 @@ function pace60(raw) {
 }
 // Everything that turns up later (a fish, the lure, the camera's glass) is drawn once behind the loading screen. Otherwise the game stops for a moment the first time each one appears.
 function rehearse() {
-  showLure(T.set(me.x, 1, me.z - 3), .3, true); const all = [lure, float, fish3, leaper, rod, line, arc, reel, drops.m], was = all.map(o => o.visible); all.forEach(o => { o.visible = true; });
+  showLure(T.set(me.x, 1, me.z - 3), .3, true); guitar.position.set(me.x, 1, me.z - 3); const all = [lure, float, fish3, leaper, rod, line, arc, reel, guitar, drops.m], was = all.map(o => o.visible); all.forEach(o => { o.visible = true; });
   render(); for (const kind of LOCAL) { riderOf(kind); fish3.set({ kind, len: 15 }); renderer.setRenderTarget(inked.target); renderer.render(fish3, camera); } glass(); inked.show(renderer); inked.lens(false); all.forEach((o, i) => { o.visible = was[i]; }); lure.visible = false;
 }
 
 // ---------- begin ----------
 // Scenery never moves, so its place is worked out once instead of twice a frame. render() does the rest.
 const still = build => { const n = scene.children.length; build(); for (const o of scene.children.slice(n)) { o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; } }; scene.matrixWorldAutoUpdate = false;
-const steps = [() => still(() => scene.add(buildSky())), () => still(() => buildLand(scene)), () => still(() => buildPlants(scene)), () => still(() => { buildRocks(scene); buildLandmarks(scene); }), () => { water = buildWater(); inked = buildInk(camera); scene.add(water.mesh); gulls = buildGulls(scene); flock = new Flock(scene, buildPerches(scene), world); canoe = buildCanoe(); scene.add(canoe); }, () => { warmFish(); fish3 = buildFish(); leaper = buildFish(); scene.add(fish3, leaper); }, ...NEARBY.map(k => () => warmBirds(k)), () => { resize(); tieUI(); freshSpots(); checkSpots(); tick(.016); rehearse(); tick(.016); render(); }];
+const steps = [() => still(() => scene.add(buildSky())), () => still(() => buildLand(scene)), () => still(() => buildPlants(scene)), () => still(() => { buildRocks(scene); buildLandmarks(scene); }), () => { water = buildWater(); inked = buildInk(camera); scene.add(water.mesh); gulls = buildGulls(scene); flock = new Flock(scene, buildPerches(scene), world); canoe = buildCanoe(); guitar = buildGuitar(); guitar.visible = false; scene.add(canoe, guitar); }, () => { warmFish(); fish3 = buildFish(); leaper = buildFish(); scene.add(fish3, leaper); }, ...NEARBY.map(k => () => warmBirds(k)), () => { resize(); tieUI(); freshSpots(); checkSpots(); tick(.016); rehearse(); tick(.016); render(); }];
 (async () => {
   save.hour = clamp(save.hour, DAWN, DUSK); try { await Promise.race([Promise.all(['500 20px "Libre Franklin"', '700 20px "Libre Franklin"', '30px "IM Fell Double Pica"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch { /* fallbacks will do */ }
   for (let i = 0; i < steps.length; i++) { steps[i](); $('load').querySelector('i').style.width = (i + 1) / steps.length * 100 + '%'; if (i < 6 || i % 3 === 0) await new Promise(r => setTimeout(r, 16)); }
   document.body.classList.remove('loading'); document.body.classList.add('title'); slim(); acctUI(); if (acct && !acct.state.user) acct.prepare();       // have Google ready before the tap, or browsers block its window
   try { if (sessionStorage.getItem('tl-go')) { sessionStorage.removeItem('tl-go'); $('go').click(); call(HERE.name, HERE.state, 3.5); } } catch { /* start from the title */ }
   requestAnimationFrame(t => { last = t; loop(t); });
-  if (DEBUG) window.G = { PLACE, LOCAL, NEARBY, goTo, mid, half, me, save, box, acct, packed, adopt, ahead, get album() { return album; }, get sheet() { return sheet; }, BY, rig, lure, float, boxSheet, tieUI, match, picks, suited, owned, waterAt, fishedHere, gifts, get card() { return $('cNote').textContent; }, get mode() { return mode; }, get spots() { return spots; }, get rises() { return rises; }, get bout() { return bout; }, get cast() { return cast; }, travel, fishHere, show, SITES, wilds, here, fish3, leaper, jumpA, feel, flock, lens, snap, takeOut, putAway, lookBy, setZoom(mm) { zoomTo = lens.mm = mm; }, get gaze() { return gaze; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get shot() { return lastShot; }, scene, get site() { return site; }, ratio: () => best * step, pace60, get step1() { return step; }, canoe, get swing() { return swing; }, get idle() { return idle; }, get stroke() { return stroke; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); render(); }, spotAt(id) { const s = { site: SITES.find(q => q.id === id), from: save.hour, until: 19, len: 4 }; spots[0] = s; return s; }, camera, renderer };
+  if (DEBUG) window.G = { PLACE, LOCAL, NEARBY, goTo, mid, half, me, save, box, acct, packed, adopt, ahead, get album() { return album; }, get sheet() { return sheet; }, BY, rig, lure, float, boxSheet, tieUI, match, picks, suited, owned, waterAt, fishedHere, gifts, get card() { return $('cNote').textContent; }, get mode() { return mode; }, get spots() { return spots; }, get rises() { return rises; }, get bout() { return bout; }, get cast() { return cast; }, travel, fishHere, show, SITES, wilds, here, fish3, leaper, jumpA, feel, flock, lens, snap, takeOut, putAway, pickUp, putDown, guitar, audio, lookBy, setZoom(mm) { zoomTo = lens.mm = mm; }, get gaze() { return gaze; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get shot() { return lastShot; }, scene, get site() { return site; }, ratio: () => best * step, pace60, get step1() { return step; }, canoe, get swing() { return swing; }, get idle() { return idle; }, get stroke() { return stroke; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); render(); }, spotAt(id) { const s = { site: SITES.find(q => q.id === id), from: save.hour, until: 19, len: 4 }; spots[0] = s; return s; }, camera, renderer };
 })();
