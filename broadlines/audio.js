@@ -1,5 +1,6 @@
 // The river, the reel and a slow guitar, all made in the browser. Nothing plays until the first touch.
-let ac, out, musicG, soundG, birdG, water, reelT = 0, birdT = 3, step = 0, next = 0, strings = {};
+import { CHORDS, NECK } from './guitar.js';
+let ac, out, musicG, soundG, birdG, guitarG, water, solo = null, reelT = 0, birdT = 3, step = 0, next = 0, strings = {};
 const level = { music: .6, sound: .8 };                                         // the two sliders, 0 to 1
 // Sounds start a moment from now, never "now": by the time the sound card gets to "now" it has already passed, and a sound that starts late skips its soft beginning and pops.
 const soon = () => ac.currentTime + .01 + Math.min(.03, ac.baseLatency || .01);
@@ -8,7 +9,7 @@ function pluck(n) {                                                          // 
   if (strings[n]) return strings[n];
   const sr = ac.sampleRate, N = Math.round(sr / hz(n)), len = Math.round(sr * 2.6), b = ac.createBuffer(1, len, sr), d = b.getChannelData(0); let lp = 0;
   for (let i = 0; i < N; i++) { lp += (rnd() * 2 - 1 - lp) * .42; d[i] = lp; } for (let i = N; i < len; i++) d[i] = (d[i - N] * .5 + d[i - N + (i > N ? -1 : 0)] * .5) * .9962;
-  for (let i = 0; i < 2000; i++) d[len - 1 - i] *= i / 2000; return strings[n] = b;
+  for (let i = 0; i < 2000; i++) d[len - 1 - i] *= i / 2000; b.tune = hz(n) * (N + .5) / sr; return strings[n] = b;       // tune: a string can only be a whole number of samples long, so this much faster or slower puts it exactly on the note
 }
 function noiseBuf(s) { const b = ac.createBuffer(1, ac.sampleRate * s, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .96 + (rnd() * 2 - 1) * .2; d[i] = l; } return b; }
 let nb;
@@ -18,19 +19,36 @@ function tone(f0, f1, len, vol, type = 'sine', t = soon(), to = soundG) { const 
 const CH = [[43, 55, 59, 62], [43, 55, 59, 62], [48, 55, 60, 64], [43, 55, 59, 62], [40, 55, 59, 64], [40, 55, 59, 64], [50, 57, 62, 66], [50, 57, 60, 66], [43, 55, 59, 62], [47, 54, 59, 62], [48, 55, 60, 64], [48, 55, 60, 64], [43, 55, 59, 62], [50, 57, 60, 66], [43, 55, 59, 62], [43, 55, 59, 62]];
 const TUNE = { 0: 71, 3: 74, 6: 71, 8: 69, 11: 67, 16: 72, 19: 71, 22: 69, 24: 67, 32: 67, 35: 71, 38: 74, 40: 76, 44: 74, 48: 74, 52: 69, 56: 72, 60: 69, 64: 71, 67: 74, 70: 79, 72: 78, 75: 74, 80: 76, 84: 72, 88: 67, 91: 69, 96: 71, 100: 67, 104: 69, 107: 66, 112: 67 };
 // Every string the guitar uses. They're plucked one a frame ahead of time, so making them never holds up the game or the sound.
-const ALL = [...new Set([...CH.flat(), ...Object.values(TUNE), 55, 62, 67, 71, 74, 79])];
-function play(n, t, v, to = musicG) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = pluck(n); g.gain.value = v; s.connect(g).connect(to); s.start(t); }
+const ALL = [...new Set([...CH.flat(), ...Object.values(TUNE), 55, 62, 67, 71, 74, 79, ...NECK, ...CHORDS.flatMap(c => c[1])])];
+function play(n, t, v, to = musicG) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = pluck(n); s.playbackRate.value = s.buffer.tune; g.gain.value = v; s.connect(g).connect(to); s.start(t); return { n, s, g }; }
+// The chord in each bar, and the bars on their way to the speakers.
+const NAMES = ['G', 'G', 'C', 'G', 'Em', 'Em', 'D', 'D', 'G', 'Bm', 'C', 'C', 'G', 'D', 'G', 'G'], bars = [];
+// The guitar in your hands. ringing: who is holding which strings down.
+const ringing = new Map(), MOST = 16;
+function damp(v, slow) { const t = ac.currentTime; v.g.gain.setTargetAtTime(0, t, slow); try { v.s.stop(t + slow * 7); } catch { /* it has already rung out */ } }
 function band() {
   while (next < ac.currentTime + .6) { const bar = CH[(step >> 3) % 16], e = step % 8, rest = Math.floor(step / 128) % 2; const t = next + (rnd() * .012);
+    if (e === 0) { bars.push([next, NAMES[(step >> 3) % 16]]); if (bars.length > 4) bars.shift(); }
     if (e === 0) play(bar[0], t, .34); if (e === 4) play(bar[1], t, .2); if (e === 2 || e === 6) play(bar[2], t, .13); if (e === 3 || e === 7) play(bar[3], t, .12);
     const m = TUNE[step % 128]; if (m && !rest) play(m, t, .26); step++; next += .29; }
 }
 export const audio = {
   level,
   wake() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); out = ac.createGain(); out.gain.value = .85; const cap = ac.createDynamicsCompressor(); cap.threshold.value = -9; cap.knee.value = 6; cap.ratio.value = 12; cap.attack.value = .003; cap.release.value = .2; const even = ac.createGain(); even.gain.value = .653; out.connect(cap).connect(even).connect(ac.destination);       // keeps loud moments from crackling. The limiter adds 3.7 dB of its own, so take that back off
-    musicG = ac.createGain(); musicG.gain.value = 0; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600; musicG.connect(lp).connect(out); soundG = ac.createGain(); soundG.gain.value = 0; soundG.connect(out); birdG = ac.createGain(); birdG.gain.value = 2; birdG.connect(soundG); nb = noiseBuf(3); water = ac.createGain(); water.gain.value = .1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .4; s.connect(f).connect(water).connect(soundG); s.start(); next = ac.currentTime + 1; this.apply(); } if (ac.state !== 'running') ac.resume(); } catch { ac = null; } },
-  apply() { if (!ac) return; musicG.gain.setTargetAtTime(level.music ** 2, ac.currentTime, .05); soundG.gain.setTargetAtTime(level.sound ** 2 * 1.5625, ac.currentTime, .05); },
+    musicG = ac.createGain(); musicG.gain.value = 0; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600; musicG.connect(lp).connect(out); soundG = ac.createGain(); soundG.gain.value = 0; soundG.connect(out); birdG = ac.createGain(); birdG.gain.value = 2; birdG.connect(soundG); guitarG = ac.createGain(); const wood = ac.createBiquadFilter(); wood.type = 'peaking'; wood.frequency.value = 190; wood.Q.value = .8; wood.gain.value = 4; guitarG.connect(wood).connect(soundG); nb = noiseBuf(3); water = ac.createGain(); water.gain.value = .1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .4; s.connect(f).connect(water).connect(soundG); s.start(); next = ac.currentTime + 1; this.apply(); } if (ac.state !== 'running') ac.resume(); } catch { ac = null; } },
+  apply() { if (!ac) return; musicG.gain.setTargetAtTime((solo ?? level.music) ** 2, ac.currentTime, .05); soundG.gain.setTargetAtTime(level.sound ** 2 * 1.5625, ac.currentTime, .05); },
   hush(h) { if (ac) h ? ac.suspend() : ac.resume(); },
+  // While the guitar is out, the river's song can play along or rest. null gives it back to the Music slider.
+  song(at) { solo = at; this.apply(); },
+  // Pluck some strings, and let them go. by: whose finger it is. These start at once instead of a moment from now: a plucked string needs no soft beginning, and your hands notice a delay.
+  strum(by, notes, k = 1) {
+    if (!ac) return; this.rest(by, .03); for (const [who, vs] of ringing) if (notes.length > 1 && vs.length > 1) this.rest(who, .05); else for (const v of vs) if (notes.includes(v.n)) damp(v, .03);          // a new chord takes over from the old one
+    while ([...ringing.values()].reduce((a, vs) => a + vs.length, 0) > MOST) this.rest(ringing.keys().next().value, .05);
+    ringing.set(by, notes.map((n, i) => play(n, i ? ac.currentTime + i * .017 : 0, (notes.length > 1 ? .2 : .42) * k, guitarG)));
+  },
+  rest(by, slow = .5) { const vs = ringing.get(by); if (!vs || !ac) return; ringing.delete(by); for (const v of vs) damp(v, slow); },
+  // The chord you can hear in the river's song right now, or nothing when it isn't playing
+  chord() { if (!ac || ac.state !== 'running' || !(solo ?? level.music)) return ''; const t = ac.currentTime - (ac.outputLatency || ac.baseLatency || 0); return bars.findLast?.(b => b[0] <= t)?.[1] || ''; },
   tick(dt, rough, speed) { if (!ac || ac.state !== 'running') return; if (next < ac.currentTime) next = ac.currentTime + .1; const n = ALL.find(n => !strings[n]); if (n) pluck(n); band(); water.gain.setTargetAtTime(.07 + rough * .5 + speed * .012, ac.currentTime, .4); if ((birdT -= dt) < 0) { birdT = 3 + rnd() * 9; const b = 2300 + rnd() * 1700, n = 2 + Math.floor(rnd() * 4), v = .012 + rnd() * .02; for (let i = 0; i < n; i++) tone(b * (1 + rnd() * .1), b * (.8 + rnd() * .5), .09 + rnd() * .1, v, 'sine', soon() + i * .17, birdG); } },
   // bird calls. pan: -1 left to 1 right. near: 0 to 1
   sing(what, pan, near) { if (!ac || ac.state !== 'running') return; const t = soon() + .01, p = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (p.pan) p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(birdG); setTimeout(() => p.disconnect(), 5000); const v = .02 + near * .07, n = (a, b, at, len, k = 1, type = 'sine') => tone(a, b, len, v * k, type, t + at, p), rep = (c, gap, f) => { for (let i = 0; i < c; i++) f(i * gap, i); };

@@ -23,12 +23,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+Double+Pica:ital@0;1&family=Libre+Franklin:wght@500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <!-- Every script carries a version, so Safari never mixes old and new files. Bump them all together. -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "./river.js": "./river.js?v=20", "./water.js": "./water.js?v=20", "./scenery.js": "./scenery.js?v=20", "./fish.js": "./fish.js?v=20", "./chart.js": "./chart.js?v=20", "./audio.js": "./audio.js?v=20", "./ink.js": "./ink.js?v=20", "./feel.js": "./feel.js?v=20", "./birds.js": "./birds.js?v=20", "./camera.js": "./camera.js?v=20", "./tackle.js": "./tackle.js?v=20", "./tuko-account.js": "./tuko-account.js?v=20"
+  "./river.js": "./river.js?v=21", "./water.js": "./water.js?v=21", "./scenery.js": "./scenery.js?v=21", "./fish.js": "./fish.js?v=21", "./chart.js": "./chart.js?v=21", "./audio.js": "./audio.js?v=21", "./ink.js": "./ink.js?v=21", "./feel.js": "./feel.js?v=21", "./guitar.js": "./guitar.js?v=21", "./birds.js": "./birds.js?v=21", "./camera.js": "./camera.js?v=21", "./tackle.js": "./tackle.js?v=21", "./tuko-account.js": "./tuko-account.js?v=21"
 } }
 </script>
 </head>
@@ -38,7 +38,7 @@
 <div id="top">
   <div id="clock" class="paper"><b id="time"></b><span id="day"></span></div>
   <div id="guide" class="paper" hidden><svg id="needle" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l10 31-10-7-10 7z"/></svg><p><b id="gName"></b><span id="gInfo"></span></p></div>
-  <nav><button id="bCam" class="paper" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button><button id="bBox" class="paper">Tackle</button><button id="bMap" class="paper">Chart</button><button id="bBook" class="paper">Journal</button><button id="bSet" class="paper">Settings</button><button id="bFull" class="paper" aria-label="Full screen" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><path class="grow" d="M6 15V6h9M25 6h9v9M34 25v9h-9M15 34H6v-9"/><path class="shrink" d="M15 6v9H6M34 15h-9V6M25 34v-9h9M6 25h9v9"/></svg></button></nav>
+  <nav><button id="bCam" class="paper" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button><button id="bGtr" class="paper" aria-label="Guitar"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M25.500 15.500L40 4l3.500 4.300L29 20M24 14c3.500-.5 7.500 3.500 7 7.500-.4 3-4 3-5 5.500-1.300 3.300-2 6.500-7 8-6 1.800-13.500-5-12-11.500 1.200-5 5-5 8-6.500 3-1.400 5.500-2.500 9-3z"/><circle cx="19.500" cy="25" r="3.200"/></svg></button><button id="bBox" class="paper">Tackle</button><button id="bMap" class="paper">Chart</button><button id="bBook" class="paper">Journal</button><button id="bSet" class="paper">Settings</button><button id="bFull" class="paper" aria-label="Full screen" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><path class="grow" d="M6 15V6h9M25 6h9v9M34 25v9h-9M15 34H6v-9"/><path class="shrink" d="M15 6v9H6M34 15h-9V6M25 34v-9h9M6 25h9v9"/></svg></button></nav>
 </div>
 
 <div id="marks" aria-hidden="true"></div>
@@ -49,7 +49,7 @@
 <div id="acts"><button id="bMain" class="btn"></button><button id="bBack" class="btn quiet"></button></div>
 <button id="bTie" class="btn quiet"><img alt=""><b></b></button>
 
-<div id="turn"><button id="bCam2" class="btn quiet" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button></div>
+<div id="turn"><button id="bGtr2" class="btn quiet" aria-label="Guitar"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M25.500 15.500L40 4l3.500 4.300L29 20M24 14c3.500-.5 7.500 3.500 7 7.500-.4 3-4 3-5 5.500-1.300 3.300-2 6.500-7 8-6 1.800-13.500-5-12-11.500 1.200-5 5-5 8-6.500 3-1.400 5.500-2.500 9-3z"/><circle cx="19.500" cy="25" r="3.200"/></svg></button><button id="bCam2" class="btn quiet" aria-label="Camera"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M5 11h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="22" r="8"/></svg></button></div>
 
 <section id="viewer" aria-label="Camera">
   <div id="vf"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><u class="v1"></u><u class="v2"></u><u class="h1"></u><u class="h2"></u><b id="af"></b><svg id="caller" viewBox="0 0 40 40" aria-hidden="true"><path d="M10 6l20 14-20 14z"/></svg><div id="blink"></div>
@@ -58,6 +58,11 @@
   <div id="zoom"><button id="zIn" class="paper" aria-label="Zoom in">+</button><div id="zTrack"><i id="zKnob"></i></div><button id="zOut" class="paper" aria-label="Zoom out">−</button></div>
   <button id="bSnap" aria-label="Take the picture"><i></i></button>
   <div id="dials"><div class="paper"><button id="stopD" aria-label="Lower f-number">−</button><p>Aperture<b id="vStop"></b></p><button id="stopU" aria-label="Higher f-number">+</button></div><div class="paper"><button id="shutD" aria-label="Slower shutter speed">−</button><p>Shutter<b id="vShut"></b></p><button id="shutU" aria-label="Faster shutter speed">+</button></div></div>
+</section>
+
+<section id="jam" aria-label="Guitar">
+  <button id="jAway" class="paper">Put guitar away</button><button id="jSong" class="paper"></button>
+  <div id="deck"><div id="chords"></div><div id="neck"></div></div>
 </section>
 
 <section id="fight" hidden aria-label="Reeling">
@@ -107,7 +112,7 @@
   <header><h2>Settings</h2><button class="shut btn quiet">Close</button></header>
   <div class="vol"><label for="musicVol">Music</label><b id="musicAt"></b><button id="musicLess" aria-label="Music quieter">−</button><input id="musicVol" type="range" min="0" max="100" step="5"><button id="musicMore" aria-label="Music louder">+</button></div>
   <div class="vol"><label for="soundVol">Sound Effects</label><b id="soundAt"></b><button id="soundLess" aria-label="Sound Effects quieter">−</button><input id="soundVol" type="range" min="0" max="100" step="5"><button id="soundMore" aria-label="Sound Effects louder">+</button></div>
-  <p class="fine" id="volNote">Sound Effects covers the birds, the river, your paddle and the reel.</p>
+  <p class="fine" id="volNote">Sound Effects covers the birds, the river, your paddle, the reel and your guitar.</p>
   <div id="acct" hidden><h3>Your progress</h3>
     <div id="aOut"><button id="aSign" class="gBtn"><svg class="gLogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></button><p class="fine">Saves your fish, tackle box and bird pictures to your Google account, so they’re safe and you can play on any device.</p></div>
     <div id="aIn" hidden><p id="aWho"></p><p id="aState"></p><div class="pick"><button id="aPick" hidden>Choose which progress to keep</button><button id="aLeave">Sign out</button></div></div>
@@ -125,6 +130,11 @@
     <li>Every fish you land counts toward an upgrade, which adds more lures or bait to the box.</li>
     <li>To reel, tap when the fish is inside the marked range. On a computer, the space bar works too.</li>
     <li>With a game controller, paddle with the left stick, lean it sideways to turn while fishing, press up or down on the D-pad to look up or down, pull a stick down and flick it up to cast, and press A to set the hook and reel. B goes back, Y opens the chart and the right bumper opens the tackle box.</li></ul>
+  <h3>How to play the guitar</h3><ul>
+    <li>Tap the guitar to sit back and play. Tap a chord to strum it, or play notes on the three strings. Hold on to let a note ring, and slide your finger to run along the neck. Drag the scenery to look around.</li>
+    <li>Everything is in the same key as the river's song, so any notes go together. While the song plays, the chord that fits it glows. Turn the song off to play on your own.</li>
+    <li>On a computer, press G to pick the guitar up and Escape to put it away. The number keys strum, the three rows of letters play the strings, and the space bar strums the last chord again.</li>
+    <li>With a game controller, the left trigger picks it up. Press up or down on the D-pad to choose the chords or a string, and play with the left bumper, X, A, Y, B and the right bumper. Menu puts it away.</li></ul>
   <h3>How to photograph birds</h3><ul>
     <li>Tap the camera to look around from the canoe. Drag to look, tap a bird to center it, and pinch or use the slider to zoom. The brackets turn gold when a bird is in focus.</li>
     <li>Pictures score higher when nothing blocks the bird, it fills a good part of the frame, and it's centered or on one of the thin lines. Catching it singing, fishing or flying adds more.</li>
@@ -148,6 +158,6 @@
 
 <div id="fade"></div>
 <div id="load"><p>Putting the canoe in the water</p><div><i></i></div></div>
-<script type="module" src="game.js?v=20"></script>
+<script type="module" src="game.js?v=21"></script>
 </body>
 </html>
